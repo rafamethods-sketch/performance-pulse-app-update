@@ -5,6 +5,28 @@ export type ClusterConfig = {
   repsPerMiniSet?: Array<number | string> | null;
 };
 
+export type ClusterRepsInputResult = {
+  message: string;
+  valid: boolean;
+  values: number[];
+};
+
+export function parseClusterRepsInput(value: string): ClusterRepsInputResult {
+  const normalized = value.trim();
+  if (!normalized) {
+    return { message: "Introduce una estructura, por ejemplo 2+2+2.", valid: false, values: [] };
+  }
+  if (!/^\d+\s*(?:\+\s*\d+\s*)*$/.test(normalized)) {
+    return { message: "Usa números enteros positivos separados por +.", valid: false, values: [] };
+  }
+
+  const values = normalized.split("+").map((part) => Number(part.trim()));
+  if (values.some((item) => !Number.isInteger(item) || item <= 0)) {
+    return { message: "Cada bloque debe contener al menos una repetición.", valid: false, values: [] };
+  }
+  return { message: "", valid: true, values };
+}
+
 type PrescriptionInput = {
   clusterConfig?: ClusterConfig | null;
   plannedReps?: number | string | null;
