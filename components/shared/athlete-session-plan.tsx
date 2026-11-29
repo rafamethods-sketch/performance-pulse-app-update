@@ -3,6 +3,7 @@
 import { ExternalLink } from "lucide-react";
 import { formatExerciseTempo, type ExerciseTempo } from "@/lib/exercise-tempo";
 import { getExerciseById } from "@/lib/exercises";
+import { getExerciseSelectionDisplay } from "@/lib/exercise-variant-options";
 import type { ClusterConfig, SetMethod } from "@/lib/training-prescription";
 import {
   getExerciseGroupMethodLabel,
@@ -50,12 +51,6 @@ export type AthleteSessionPlanExercise = {
   videoNote?: string | null;
   videoUrl?: string | null;
 };
-
-const equipmentOnlySessionVariantIds = new Set([
-  "push-press-variant-dumbbells",
-  "push-press-variant-kettlebells",
-  "push-press-variant-landmine"
-]);
 
 type BlockKey = "activation" | "main" | "complementary";
 
@@ -171,12 +166,9 @@ export function AthleteSessionPlan({ exerciseGroups = [], exercises }: { exercis
                 const intensity = getIntensity(exercise);
                 const tempo = formatExerciseTempo(exercise.tempo);
                 const libraryExercise = getExerciseById(exercise.exerciseId || "");
-                const selectedVariant = libraryExercise?.variants?.find((variant) =>
-                  variant.id === exercise.selectedVariantId || (!exercise.selectedVariantId && variant.name === exercise.selectedVariantName)
-                );
-                const equipmentOnlyVariant = selectedVariant && equipmentOnlySessionVariantIds.has(selectedVariant.id) ? selectedVariant : null;
-                const equipment = equipmentOnlyVariant?.equipment?.[0] ?? exercise.selectedEquipment;
-                const variant = equipmentOnlyVariant ? "" : exercise.selectedVariantName;
+                const selectionDisplay = getExerciseSelectionDisplay(libraryExercise, exercise);
+                const equipment = selectionDisplay.equipment;
+                const variant = selectionDisplay.variant;
                 const material = [equipment, exercise.bandColor, exercise.bandResistance].filter(hasValue).join(" · ");
                 const hasDetail = method !== "straight" || sequence.length > 0 || Boolean(tempo) || Boolean(exercise.videoNote) || Boolean(exercise.videoUrl) || Boolean(variant);
                 const group = exercise.exerciseGroupId ? blockGroups.find((candidate) => candidate.id === exercise.exerciseGroupId) : undefined;

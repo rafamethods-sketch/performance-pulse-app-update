@@ -141,6 +141,12 @@ import {
   type ExerciseVariantType
 } from "@/lib/exercises";
 import {
+  getEquipmentAfterVariantChange,
+  getExerciseSelectionDisplay,
+  getExerciseVariantOptions,
+  materialsMatch
+} from "@/lib/exercise-variant-options";
+import {
   hasPlyometricProfile,
   plyometricDemandLabels,
   plyometricDirectionLabels,
@@ -12700,11 +12706,6 @@ type PlannedStrengthExerciseDraft = {
   videoUrl?: string;
 };
 type SessionTemplateExercise = PlannedStrengthExerciseDraft;
-const equipmentOnlySessionVariantIds = new Set([
-  "push-press-variant-dumbbells",
-  "push-press-variant-kettlebells",
-  "push-press-variant-landmine"
-]);
 type SessionTemplateCategory = "Fuerza" | "Potencia" | "Resistencia" | "Mixto" | "Recuperación";
 type SessionTemplate = {
   cardioPlanDraft?: CardioPlanDraft;
@@ -14120,8 +14121,9 @@ function CoachTrainingPlanner({
     const prescription = [volume, intensity, intraClusterRest, rest].filter(Boolean).join(" · ");
     const advanced = [method !== "straight" ? getSetMethodLabel(method) : "", tempo ? `Tempo ${tempo}` : ""].filter(Boolean).join(" · ");
     const bandSummary = getBandSummary(exercise);
+    const selectionDisplay = getExerciseSelectionDisplay(getExerciseById(exercise.exerciseId), exercise);
     const variantLine = [
-      exercise.selectedVariantName ? `Variante: ${exercise.selectedVariantName}` : "",
+      selectionDisplay.variant ? `Variante: ${selectionDisplay.variant}` : "",
       bandSummary ? `Banda elástica: ${bandSummary}` : ""
     ].filter(Boolean).join(" · ");
 
@@ -14204,18 +14206,13 @@ function CoachTrainingPlanner({
             const exerciseSuggestions = searchExercises(exercise.exerciseSearch, { section: sessionSection });
             const selectedLibraryExercise = getExerciseById(exercise.exerciseId);
             const effectiveIntensityMethod = exercise.intensityMethod ?? "";
-            const libraryVariants = selectedLibraryExercise?.variants ?? [];
-            const equipmentOptions = Array.from(new Set([
-              ...(selectedLibraryExercise?.equipment ?? []),
-              ...libraryVariants.flatMap((variant) => variant.equipment ?? [])
-            ]));
-            const selectedEquipmentOnlyVariant = libraryVariants.find((variant) =>
-              equipmentOnlySessionVariantIds.has(variant.id) &&
-              (variant.id === exercise.selectedVariantId || (!exercise.selectedVariantId && variant.name === exercise.selectedVariantName))
-            ) ?? null;
-            const selectableVariants = libraryVariants.filter((variant) => !equipmentOnlySessionVariantIds.has(variant.id));
-            const selectedVariant = selectableVariants.find((variant) => variant.id === exercise.selectedVariantId) ?? null;
-            const selectedEquipmentValue = selectedEquipmentOnlyVariant?.equipment?.[0] ?? exercise.selectedEquipment ?? "";
+            const variantOptions = selectedLibraryExercise
+              ? getExerciseVariantOptions(selectedLibraryExercise, exercise)
+              : null;
+            const equipmentOptions = variantOptions?.equipmentOptions ?? [];
+            const selectableVariants = variantOptions?.technicalVariants ?? [];
+            const selectedVariant = variantOptions?.selectedTechnicalVariant ?? null;
+            const selectedEquipmentValue = variantOptions?.selectedEquipment ?? exercise.selectedEquipment ?? "";
             const isExpanded = expandedStrengthExerciseId === exercise.id;
             const exerciseSummary = getExerciseSummaryLine(exercise);
             const prescriptionRules = getContextualPrescriptionRules(exercise.sessionBlock);
@@ -14334,8 +14331,8 @@ function CoachTrainingPlanner({
                     <select
                       className="h-8 rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink outline-none focus:border-moss"
                       onChange={(event) => {
-                        const currentVariant = libraryVariants.find((variant) => variant.id === exercise.selectedVariantId);
-                        const variantSupportsEquipment = !currentVariant?.equipment?.length || currentVariant.equipment.includes(event.target.value);
+                        const currentVariant = variantOptions?.selectedMaterialVariant ?? selectedVariant;
+                        const variantSupportsEquipment = !currentVariant?.equipment?.length || currentVariant.equipment.some((material) => materialsMatch(material, event.target.value));
                         updateStrengthExercise(exercise.id, {
                           bandColor: isElasticBandEquipment(event.target.value) ? exercise.bandColor ?? "" : "",
                           bandResistance: isElasticBandEquipment(event.target.value) ? exercise.bandResistance ?? "" : "",
@@ -14359,7 +14356,7 @@ function CoachTrainingPlanner({
                       onChange={(event) => {
                         const variant = selectableVariants.find((item) => item.id === event.target.value);
                         updateStrengthExercise(exercise.id, {
-                          selectedEquipment: variant?.equipment?.length === 1 ? variant.equipment[0] : exercise.selectedEquipment,
+                          selectedEquipment: getEquipmentAfterVariantChange(variant ?? null, exercise.selectedEquipment ?? ""),
                           selectedVariantId: variant?.id ?? "",
                           selectedVariantName: variant?.name ?? ""
                         });
@@ -15569,9 +15566,10 @@ function getSetDetailsReps(entry?: ReviewSessionExercise) {
 
 function getExerciseMetaLabel(entry?: ReviewSessionExercise) {
   const bandSummary = getBandSummaryLabel(entry);
+  const selectionDisplay = getExerciseSelectionDisplay(getExerciseById(entry?.exerciseId ?? ""), entry ?? {});
   const meta = [
-    entry?.selectedEquipment ? `Material: ${entry.selectedEquipment}` : "",
-    entry?.selectedVariantName ? `Variante: ${entry.selectedVariantName}` : "",
+    selectionDisplay.equipment ? `Material: ${selectionDisplay.equipment}` : "",
+    selectionDisplay.variant ? `Variante: ${selectionDisplay.variant}` : "",
     bandSummary ? `Banda elástica: ${bandSummary}` : ""
   ].filter(Boolean);
 
