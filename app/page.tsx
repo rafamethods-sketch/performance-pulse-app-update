@@ -9970,6 +9970,10 @@ function ExerciseDetailCard({ selectedExercise }: { selectedExercise?: ExerciseD
   const olympicNextSteps = selectedExercise && isOlympicExercise(selectedExercise)
     ? getOlympicNextSteps(selectedExercise, exerciseLibrary)
     : [];
+  const variantOptions = selectedExercise ? getExerciseVariantOptions(selectedExercise) : null;
+  const materialVariants = variantOptions?.materialVariants ?? [];
+  const technicalVariants = sortExerciseVariantsByDifficulty(variantOptions?.displayTechnicalVariants ?? []);
+  const specialConfigurations = sortExerciseVariantsByDifficulty(variantOptions?.specialConfigurations ?? []);
 
   return (
     <section className="coach-surface rounded-md p-4">
@@ -9984,9 +9988,25 @@ function ExerciseDetailCard({ selectedExercise }: { selectedExercise?: ExerciseD
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {selectedExercise.coreLimbMovement ? <span className="rounded-md border border-line bg-panel/50 px-3 py-1 text-xs font-semibold text-ink/65">Extremidades en movimiento</span> : null}
-              <span className="rounded-md bg-mint px-3 py-1 text-xs font-semibold text-moss">{selectedExercise.equipment.join(" / ")}</span>
             </div>
           </div>
+
+          <section className="mt-4 rounded-md border border-line bg-panel/20 p-3">
+            <h3 className="text-sm font-semibold text-ink">Material disponible</h3>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(variantOptions?.availableMaterials ?? selectedExercise.equipment).map((material) => (
+                <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/65" key={material}>{material}</span>
+              ))}
+            </div>
+            {materialVariants.length ? (
+              <details className="mt-3 border-t border-line pt-2">
+                <summary className="cursor-pointer text-xs font-semibold text-ink/55">Indicaciones por material · {materialVariants.length}</summary>
+                <div className="mt-2 grid gap-2">
+                  {sortExerciseVariantsByDifficulty(materialVariants).map((variant) => <ExerciseVariantDetailRow key={variant.id} variant={variant} />)}
+                </div>
+              </details>
+            ) : null}
+          </section>
 
           <div className="mt-5 rounded-md bg-panel/45 p-4">
             <h3 className="text-sm font-semibold text-ink">Ejecución</h3>
@@ -10079,26 +10099,21 @@ function ExerciseDetailCard({ selectedExercise }: { selectedExercise?: ExerciseD
             </div>
           ) : null}
 
-          {selectedExercise.variants?.length ? (
-            <details className="mt-4 rounded-md border border-line p-4">
-              <summary className="cursor-pointer text-sm font-semibold text-ink">Variantes · {selectedExercise.variants.length}</summary>
-              <div className="mt-3 grid gap-3">
-                {sortExerciseVariantsByDifficulty(selectedExercise.variants).map((variant) => (
-                  <article className="rounded-md bg-panel/45 p-3" key={variant.id}>
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                      <div>
-                        <h4 className="text-sm font-semibold text-ink">{variant.name}</h4>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/65">{exerciseVariantTypeLabels[variant.type]}</span>
-                          {variant.difficulty ? <span className="rounded-md bg-mint px-2 py-1 text-xs font-semibold text-moss">{exerciseVariantDifficultyLabels[variant.difficulty]}</span> : null}
-                        </div>
-                      </div>
-                      {variant.equipment?.length ? <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/55">{variant.equipment.join(" / ")}</span> : null}
-                    </div>
-                    {variant.description ? <p className="mt-3 text-sm leading-6 text-ink/70">{variant.description}</p> : null}
-                    {variant.coachingNotes ? <p className="mt-2 rounded-md bg-white px-3 py-2 text-sm text-ink/65">{variant.coachingNotes}</p> : null}
-                  </article>
-                ))}
+          {technicalVariants.length ? (
+            <section className="mt-4 rounded-md border border-line p-3">
+              <h3 className="text-sm font-semibold text-ink">Variantes técnicas · {technicalVariants.length}</h3>
+              <div className="mt-2 grid gap-2">
+                {technicalVariants.map((variant) => <ExerciseVariantDetailRow key={variant.id} variant={variant} />)}
+              </div>
+            </section>
+          ) : null}
+
+          {specialConfigurations.length ? (
+            <details className="mt-4 rounded-md border border-line p-3">
+              <summary className="cursor-pointer text-sm font-semibold text-ink">Configuraciones especiales · {specialConfigurations.length}</summary>
+              <p className="mt-2 text-xs text-ink/50">Configuraciones conservadas sin interpretar sus materiales como alternativas.</p>
+              <div className="mt-2 grid gap-2">
+                {specialConfigurations.map((variant) => <ExerciseVariantDetailRow key={variant.id} variant={variant} />)}
               </div>
             </details>
           ) : null}
@@ -10107,6 +10122,25 @@ function ExerciseDetailCard({ selectedExercise }: { selectedExercise?: ExerciseD
         <div className="mt-4 rounded-md border border-dashed border-line bg-panel/35 p-6 text-center text-sm text-ink/50">Selecciona un ejercicio para ver su ficha.</div>
       )}
     </section>
+  );
+}
+
+function ExerciseVariantDetailRow({ variant }: { variant: ExerciseVariant }) {
+  return (
+    <details className="rounded-md border border-line bg-panel/30 px-3 py-2">
+      <summary className="cursor-pointer list-none">
+        <span className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-ink">{variant.name}</span>
+          <span className="flex flex-wrap items-center justify-end gap-1.5">
+            <span className="rounded-md border border-line bg-white px-2 py-0.5 text-[11px] font-semibold text-ink/60">{exerciseVariantTypeLabels[variant.type]}</span>
+            {variant.difficulty ? <span className="rounded-md bg-mint px-2 py-0.5 text-[11px] font-semibold text-moss">{exerciseVariantDifficultyLabels[variant.difficulty]}</span> : null}
+            {variant.equipment?.length ? <span className="rounded-md border border-line bg-white px-2 py-0.5 text-[11px] font-semibold text-ink/50">{variant.equipment.join(" / ")}</span> : null}
+          </span>
+        </span>
+      </summary>
+      {variant.description ? <p className="mt-2 text-sm leading-6 text-ink/70">{variant.description}</p> : null}
+      {variant.coachingNotes ? <p className="mt-2 rounded-md bg-white px-3 py-2 text-sm text-ink/65">{variant.coachingNotes}</p> : null}
+    </details>
   );
 }
 function formatFatigueKey(key: string) {

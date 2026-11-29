@@ -37,12 +37,19 @@ export function isUnambiguousMaterialVariant(variant: ExerciseVariant) {
 
 export function getExerciseVariantOptions(exercise: ExerciseDefinition, selection: ExerciseSelection = {}) {
   const variants = exercise.variants ?? [];
+  const materialVariants = variants.filter(isUnambiguousMaterialVariant);
+  const specialConfigurations = variants.filter((variant) => variant.type === "material" && !isUnambiguousMaterialVariant(variant));
+  const displayTechnicalVariants = variants.filter((variant) => variant.type !== "material");
   const selectedVariant = findSelectedVariant(variants, selection);
   const selectedMaterialVariant = selectedVariant && isUnambiguousMaterialVariant(selectedVariant)
     ? selectedVariant
     : null;
   const selectedTechnicalVariant = selectedVariant && !selectedMaterialVariant ? selectedVariant : null;
   const technicalVariants = variants.filter((variant) => !isUnambiguousMaterialVariant(variant));
+  const availableMaterials = uniqueMaterials([
+    ...exercise.equipment,
+    ...materialVariants.flatMap((variant) => variant.equipment ?? [])
+  ]);
   const allMaterials = uniqueMaterials([
     ...exercise.equipment,
     ...variants.flatMap((variant) => variant.equipment ?? [])
@@ -57,10 +64,14 @@ export function getExerciseVariantOptions(exercise: ExerciseDefinition, selectio
     : compatibleMaterials;
 
   return {
+    availableMaterials,
+    displayTechnicalVariants,
     equipmentOptions,
+    materialVariants,
     selectedEquipment,
     selectedMaterialVariant,
     selectedTechnicalVariant,
+    specialConfigurations,
     technicalVariants
   };
 }
