@@ -79,7 +79,7 @@ import { formatAssessmentAge } from "@/lib/assessment-age";
 import { formatAssessmentReassessmentPeriod, getAssessmentReassessmentState } from "@/lib/assessment-reassessment";
 import { getNextSessionCompatibility, getSessionCompatibilityStyle } from "@/lib/session-compatibility";
 import { groupSessionsByBlockAndWeek } from "@/lib/session-grouping";
-import { formatRepetitionTotal, getPlannedRepetitionTotal, type ClusterConfig, type SetMethod } from "@/lib/training-prescription";
+import { formatRepetitionTotal, getPlannedRepetitionTotal, parseClusterRepsInput, type ClusterConfig, type SetMethod } from "@/lib/training-prescription";
 import { formatExerciseTempo, isCompleteExerciseTempo, normalizeExerciseTempo, type ExerciseTempo } from "@/lib/exercise-tempo";
 import { formatPrescriptionRest, getContextualPrescriptionRules, isContextualPrescriptionComplete, isPrescriptionIntensityInputAllowed } from "@/lib/session-prescription";
 import { getExerciseGroupRestDefaults, resolveSessionRest, type SessionRestSource } from "@/lib/session-rest-defaults";
@@ -12689,6 +12689,8 @@ type PlannedStrengthExerciseDraft = {
   plannedSetReps?: string[];
   setMethod?: SetMethod;
   clusterConfig?: ClusterConfig;
+  clusterRepsDraft?: string;
+  clusterRepsError?: string;
   tempo?: ExerciseTempo;
   sets: string;
   targetRir: string;
@@ -13434,6 +13436,8 @@ function CoachTrainingPlanner({
         plannedSetReps: exercise.plannedSetReps?.map(String),
         setMethod: exercise.setMethod ?? undefined,
         clusterConfig: exercise.clusterConfig ?? undefined,
+        clusterRepsDraft: (exercise.clusterConfig?.repsPerMiniSet ?? []).join("+"),
+        clusterRepsError: "",
         tempo: exercise.tempo ?? undefined,
         reps: String(exercise.plannedReps ?? ""),
         rest: formatPrescriptionRest(String(exercise.plannedRest ?? "")),
@@ -13569,6 +13573,8 @@ function CoachTrainingPlanner({
         setMethod: "straight",
         plannedSetReps: [],
         clusterConfig: { intraClusterRestSeconds: "", repsPerMiniSet: [] },
+        clusterRepsDraft: "",
+        clusterRepsError: "",
         tempo: undefined,
         sets: "",
         targetRir: "",
@@ -13601,11 +13607,31 @@ function CoachTrainingPlanner({
       restSource: "custom"
     });
   };
+  const updateClusterRepsDraft = (exerciseId: string, value: string) => {
+    updateStrengthExercise(exerciseId, { clusterRepsDraft: value, clusterRepsError: "" });
+  };
+  const commitClusterRepsDraft = (exerciseId: string) => {
+    const exercise = strengthExercises.find((candidate) => candidate.id === exerciseId);
+    if (!exercise) return;
+    const draft = exercise.clusterRepsDraft ?? (exercise.clusterConfig?.repsPerMiniSet ?? []).join("+");
+    const parsed = parseClusterRepsInput(draft);
+    if (!parsed.valid) {
+      updateStrengthExercise(exerciseId, { clusterRepsDraft: draft, clusterRepsError: parsed.message });
+      return;
+    }
+    updateStrengthPrescription(exerciseId, {
+      clusterConfig: { ...exercise.clusterConfig, repsPerMiniSet: parsed.values },
+      clusterRepsDraft: parsed.values.join("+"),
+      clusterRepsError: ""
+    });
+  };
   const changeStrengthSetMethod = (exerciseId: string, setMethod: SetMethod) => {
     const exercise = strengthExercises.find((candidate) => candidate.id === exerciseId);
     if (!exercise || (exercise.setMethod ?? "straight") === setMethod) return;
     updateStrengthPrescription(exerciseId, {
       clusterConfig: exercise.clusterConfig ?? { intraClusterRestSeconds: "", repsPerMiniSet: [] },
+      clusterRepsDraft: exercise.clusterRepsDraft ?? (exercise.clusterConfig?.repsPerMiniSet ?? []).join("+"),
+      clusterRepsError: "",
       plannedSetReps: exercise.plannedSetReps ?? [],
       prescriptionMode: "custom",
       setMethod
@@ -13697,7 +13723,7 @@ function CoachTrainingPlanner({
   };
   const createExerciseGroup = (sessionBlock: SessionExerciseBlock) => {
     const selectedIds = groupSelectionByBlock[sessionBlock] ?? [];
-    const method = groupMethodByBlock[sessionBlock] ?? "superset";
+    const method = groupMethodByBlock[sessionBlock] ?? "series";
     if (!isExerciseGroupCardinalityValid(method, selectedIds.length)) return;
     const selectedExercises = strengthExercises.filter((exercise) => selectedIds.includes(exercise.id));
     const restDefaults = getExerciseGroupRestDefaults(selectedExercises.map((exercise) => exercise.rest));
@@ -13714,7 +13740,7 @@ function CoachTrainingPlanner({
     setStrengthExercises(next.exercises);
     setExerciseGroups(next.groups);
     setGroupSelectionByBlock((current) => ({ ...current, [sessionBlock]: [] }));
-    setGroupMethodByBlock((current) => ({ ...current, [sessionBlock]: "superset" }));
+    setGroupMethodByBlock((current) => ({ ...current, [sessionBlock]: "series" }));
     setGroupPickerBlock(null);
   };
   const updateExerciseGroup = (groupId: string, updates: Partial<ExerciseGroup>) => {
@@ -13837,6 +13863,18 @@ function CoachTrainingPlanner({
       return;
     }
 
+    const invalidClusterExercise = strengthExercises.find((exercise) => {
+      if (exercise.setMethod !== "cluster") return false;
+      const draft = exercise.clusterRepsDraft ?? (exercise.clusterConfig?.repsPerMiniSet ?? []).join("+");
+      return !parseClusterRepsInput(draft).valid;
+    });
+    if (invalidClusterExercise) {
+      setSessionWizardStep(2);
+      setExpandedStrengthExerciseId(invalidClusterExercise.id);
+      setSessionSendMessage("Completa una estructura cluster válida, por ejemplo 2+2+2.");
+      return;
+    }
+
     const incompleteMainExercise = strengthExercises.find((exercise) =>
       exercise.sessionBlock === "main" && !isContextualPrescriptionComplete(exercise)
     );
@@ -13883,7 +13921,9 @@ function CoachTrainingPlanner({
       setMethod: exercise.setMethod,
       clusterConfig: exercise.clusterConfig ? {
         intraClusterRestSeconds: Number(exercise.clusterConfig.intraClusterRestSeconds) || undefined,
-        repsPerMiniSet: (exercise.clusterConfig.repsPerMiniSet ?? []).map(Number).filter((value) => Number.isFinite(value) && value > 0)
+        repsPerMiniSet: exercise.setMethod === "cluster"
+          ? parseClusterRepsInput(exercise.clusterRepsDraft ?? (exercise.clusterConfig.repsPerMiniSet ?? []).join("+")).values
+          : (exercise.clusterConfig.repsPerMiniSet ?? []).map(Number).filter((value) => Number.isFinite(value) && value > 0)
       } : undefined,
       tempo: normalizeExerciseTempo(exercise.tempo),
       plannedLoad: exercise.load,
@@ -14017,6 +14057,8 @@ function CoachTrainingPlanner({
           bandColor: exercise.bandColor ?? "",
           bandResistance: exercise.bandResistance ?? "",
           percent1RM: exercise.percent1RM ?? "",
+          clusterRepsDraft: (exercise.clusterConfig?.repsPerMiniSet ?? []).join("+"),
+          clusterRepsError: "",
           prescriptionBlockId: undefined,
           prescriptionSource,
           rest: formatPrescriptionRest(exercise.rest ?? ""),
@@ -14104,7 +14146,7 @@ function CoachTrainingPlanner({
     const blockSummary = `${exerciseCountLabel}${hasReliableSeriesTotal ? ` · ${validSeries.reduce((total, sets) => total + sets, 0)} series` : ""}`;
     const sectionGroups = sessionBlock === "unclassified" ? [] : getExplicitGroupsForSection(exerciseGroups, sessionBlock, blockExercises);
     const groupSelection = sessionBlock === "unclassified" ? [] : groupSelectionByBlock[sessionBlock] ?? [];
-    const groupPickerMethod = sessionBlock === "unclassified" ? "superset" : groupMethodByBlock[sessionBlock] ?? "superset";
+    const groupPickerMethod = sessionBlock === "unclassified" ? "series" : groupMethodByBlock[sessionBlock] ?? "series";
 
     return (
       <section className="mt-5 rounded-md border border-line bg-panel/35 p-4">
@@ -14141,15 +14183,15 @@ function CoachTrainingPlanner({
               {(getExerciseById(exercise.exerciseId)?.name ?? exercise.exerciseSearch) || "Ejercicio sin especificar"}
             </label>)}
           </div>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <select className="h-8 rounded-md border border-line bg-panel/35 px-2 text-xs font-semibold text-ink" onChange={(event) => setGroupMethodByBlock((current) => ({ ...current, [sessionBlock]: event.target.value as ExerciseGroupMethod }))} value={groupPickerMethod}>
+              <option value="series">Agrupación normal · {groupSelection.length >= 2 ? getExerciseGroupMethodLabel("series", groupSelection.length) : "automática"}</option>
               <option value="alternating">Alternado</option>
-              <option disabled={groupSelection.length !== 2} value="superset">Biserie</option>
               <option disabled={groupSelection.length !== 2} value="contrast">Contraste</option>
-              <option value="circuit">Circuito</option>
             </select>
             <button className="rounded-md bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40" disabled={!isExerciseGroupCardinalityValid(groupPickerMethod, groupSelection.length)} onClick={() => createExerciseGroup(sessionBlock)} type="button">Crear grupo</button>
             <button className="rounded-md border border-line px-3 py-1.5 text-xs font-semibold text-ink/60" onClick={() => setGroupPickerBlock(null)} type="button">Cancelar</button>
+            {!isExerciseGroupCardinalityValid(groupPickerMethod, groupSelection.length) && groupSelection.length >= 2 ? <p className="basis-full text-xs font-semibold text-coral">{groupPickerMethod === "contrast" ? "Contraste requiere exactamente dos ejercicios." : "La selección no es compatible con este método."}</p> : null}
           </div>
         </div> : null}
         <div className="mt-4 grid gap-3">
@@ -14192,7 +14234,10 @@ function CoachTrainingPlanner({
                 <p className="text-xs font-bold uppercase tracking-wide text-moss">{groupLabel} · {getExerciseGroupMethodLabel(group.method, groupMembers.length)}</p>
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   <select className="h-8 rounded-md border border-line bg-panel/35 px-2 text-xs font-semibold text-ink" onChange={(event) => updateExerciseGroup(group.id, { method: event.target.value as ExerciseGroupMethod })} value={group.method}>
-                    <option value="alternating">Alternado</option><option disabled={groupMembers.length !== 2} value="superset">Biserie</option><option disabled={groupMembers.length !== 2} value="contrast">Contraste</option><option value="circuit">Circuito</option>
+                    {group.method === "superset" || group.method === "circuit" ? <option value={group.method}>{getExerciseGroupMethodLabel(group.method, groupMembers.length)} · histórico</option> : null}
+                    <option value="series">Agrupación normal · {getExerciseGroupMethodLabel("series", groupMembers.length)}</option>
+                    <option value="alternating">Alternado</option>
+                    <option disabled={groupMembers.length !== 2} value="contrast">Contraste</option>
                   </select>
                   <button className="text-xs font-semibold text-steel" onClick={() => restoreExerciseGroupRestDefaults(group.id)} type="button">Restaurar descansos</button>
                   <button className="text-xs font-semibold text-clay" onClick={() => removeExerciseGroup(group.id)} type="button">Desagrupar</button>
@@ -14526,7 +14571,18 @@ function CoachTrainingPlanner({
                 ) : null}
                 {exercise.setMethod === "cluster" ? (
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    <label className="text-xs font-semibold text-ink/55">Estructura cluster<input className="mt-1 h-9 w-full rounded-md border border-line bg-white px-3 text-sm font-semibold text-ink" onChange={(event) => updateStrengthPrescription(exercise.id, { clusterConfig: { ...exercise.clusterConfig, repsPerMiniSet: event.target.value.split("+").map((value) => value.trim()).filter(Boolean) } })} placeholder="2+2+2" value={(exercise.clusterConfig?.repsPerMiniSet ?? []).join("+")} /></label>
+                    <label className="text-xs font-semibold text-ink/55">
+                      Estructura cluster
+                      <input
+                        aria-invalid={Boolean(exercise.clusterRepsError)}
+                        className="mt-1 h-9 w-full rounded-md border border-line bg-white px-3 text-sm font-semibold text-ink"
+                        onBlur={() => commitClusterRepsDraft(exercise.id)}
+                        onChange={(event) => updateClusterRepsDraft(exercise.id, event.target.value)}
+                        placeholder="2+2+2"
+                        value={exercise.clusterRepsDraft ?? (exercise.clusterConfig?.repsPerMiniSet ?? []).join("+")}
+                      />
+                      {exercise.clusterRepsError ? <span className="mt-1 block text-[11px] font-medium text-coral">{exercise.clusterRepsError}</span> : null}
+                    </label>
                     <label className="text-xs font-semibold text-ink/55">Pausa intra-cluster<input className="mt-1 h-9 w-full rounded-md border border-line bg-white px-3 text-sm font-semibold text-ink" inputMode="numeric" onChange={(event) => updateStrengthPrescription(exercise.id, { clusterConfig: { ...exercise.clusterConfig, intraClusterRestSeconds: event.target.value } })} placeholder="20 s" value={exercise.clusterConfig?.intraClusterRestSeconds ?? ""} /></label>
                   </div>
                 ) : null}
