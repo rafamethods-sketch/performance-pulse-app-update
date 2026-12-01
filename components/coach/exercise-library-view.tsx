@@ -27,9 +27,10 @@ import {
   getNormalizedEquipmentLabel,
   getStrengthLibraryRegion,
   exerciseMatchesNormalizedEquipment,
+  exerciseMatchesExerciseLibraryGroup,
+  exerciseMatchesExerciseLibrarySection,
   resolveExerciseLibraryFamily,
   resolveExerciseLibraryGroup,
-  resolveExerciseLibrarySection,
   scoreExerciseLibrarySearch,
   strengthLibraryRegionLabels,
   type ExerciseLibraryFamilyResolution,
@@ -127,8 +128,8 @@ export function ExerciseLibraryView({
     const family = resolveExerciseLibraryFamily(exercise);
     const matchesFamily = activeFamily === "all" || family === activeFamily;
     const matchesStrengthRegion = activeFamily !== "strength" || getStrengthLibraryRegion(exercise) === strengthRegion;
-    const matchesGroup = activeFamily === "all" || activeGroup === "all" || resolveExerciseLibraryGroup(exercise) === activeGroup;
-    const matchesSection = activeFamily !== "mobility" || activeSection === "all" || resolveExerciseLibrarySection(exercise) === activeSection;
+    const matchesGroup = activeFamily === "all" || activeGroup === "all" || exerciseMatchesExerciseLibraryGroup(exercise, family, activeGroup);
+    const matchesSection = activeFamily !== "mobility" || activeSection === "all" || exerciseMatchesExerciseLibrarySection(exercise, family, activeSection);
     const matchesBodyRegion = bodyRegionFilter === "all" || exercise.bodyRegion === bodyRegionFilter;
     const matchesExerciseType = exerciseTypeFilter === "all" || exercise.exerciseType === exerciseTypeFilter;
     const matchesPattern = patternFilter === "all" || exercise.pattern === patternFilter;
@@ -226,7 +227,7 @@ export function ExerciseLibraryView({
   const getGroupCount = (groupKey: string) => exerciseLibrary.filter((exercise) =>
     resolveExerciseLibraryFamily(exercise) === activeFamily &&
     (activeFamily !== "strength" || getStrengthLibraryRegion(exercise) === strengthRegion) &&
-    resolveExerciseLibraryGroup(exercise) === groupKey
+    exerciseMatchesExerciseLibraryGroup(exercise, activeFamily, groupKey)
   ).length;
   const visibleActiveGroups = activeGroups.filter((group) => getGroupCount(group.key) > 0);
   const activeGroupTotal = activeGroups.reduce((total, group) => total + getGroupCount(group.key), 0);
@@ -235,8 +236,8 @@ export function ExerciseLibraryView({
     : [];
   const getSectionCount = (sectionKey: string) => exerciseLibrary.filter((exercise) =>
     resolveExerciseLibraryFamily(exercise) === activeFamily &&
-    resolveExerciseLibraryGroup(exercise) === activeGroup &&
-    resolveExerciseLibrarySection(exercise) === sectionKey
+    exerciseMatchesExerciseLibraryGroup(exercise, activeFamily, activeGroup) &&
+    exerciseMatchesExerciseLibrarySection(exercise, activeFamily, sectionKey)
   ).length;
   const visibleActiveSections = activeSections.filter((section) => getSectionCount(section.key) > 0);
   const getVisibleGroupLabel = (group: (typeof activeGroups)[number]) => {

@@ -1,8 +1,10 @@
 import type { ExerciseDefinition, ExercisePattern } from "@/lib/exercises";
 import {
+  exerciseMatchesLibraryTaxonomy,
   getExerciseLibrarySections as getTaxonomySections,
   getExerciseLibrarySubfamilies,
-  getExerciseLibraryTaxonomyPath
+  getExerciseLibraryTaxonomyPath,
+  getExerciseLibraryTaxonomyPaths
 } from "@/lib/exercise-library-taxonomy";
 
 export const exerciseLibraryFamilyOrder = [
@@ -187,6 +189,24 @@ export function resolveExerciseLibrarySection(exercise: ExerciseDefinition): str
   return getExerciseLibraryTaxonomyPath("mobility", exercise.libraryTaxonomyKey)?.[2]?.key ?? null;
 }
 
+export function exerciseMatchesExerciseLibraryGroup(
+  exercise: ExerciseDefinition,
+  family: ExerciseLibraryFamilyResolution,
+  groupKey: string
+) {
+  return family === "mobility"
+    ? exerciseMatchesLibraryTaxonomy(exercise, "mobility", groupKey)
+    : resolveExerciseLibraryFamily(exercise) === family && resolveExerciseLibraryGroup(exercise) === groupKey;
+}
+
+export function exerciseMatchesExerciseLibrarySection(
+  exercise: ExerciseDefinition,
+  family: ExerciseLibraryFamilyResolution,
+  sectionKey: string
+) {
+  return family === "mobility" && exerciseMatchesLibraryTaxonomy(exercise, "mobility", sectionKey);
+}
+
 export function getExerciseLibraryGroups(
   family: ExerciseLibraryFamily,
   strengthRegion?: StrengthLibraryRegion
@@ -214,6 +234,15 @@ export function getExerciseLibrarySectionLabel(exercise: ExerciseDefinition) {
   }
 
   return getExerciseLibraryTaxonomyPath("mobility", exercise.libraryTaxonomyKey)?.[2]?.label ?? null;
+}
+
+export function getExerciseLibraryTaxonomySearchLabels(exercise: ExerciseDefinition) {
+  if (resolveExerciseLibraryFamily(exercise) !== "mobility") return [];
+
+  return Array.from(new Set(
+    getExerciseLibraryTaxonomyPaths(exercise, "mobility")
+      .flatMap((path) => path.map((node) => node.label))
+  ));
 }
 
 export function getStrengthLibraryRegion(exercise: ExerciseDefinition): StrengthLibraryRegion | null {
@@ -296,6 +325,7 @@ export function scoreExerciseLibrarySearch(exercise: ExerciseDefinition, query: 
     getExerciseLibraryFamilyLabel(exercise),
     getExerciseLibraryGroupLabel(exercise),
     getExerciseLibrarySectionLabel(exercise) ?? "",
+    ...getExerciseLibraryTaxonomySearchLabels(exercise),
     exercise.pattern,
     exercise.block
   ].join(" "));

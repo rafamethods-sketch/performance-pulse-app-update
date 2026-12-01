@@ -64,11 +64,31 @@ export function getExerciseLibrarySections(
 }
 
 export function exerciseMatchesLibraryTaxonomy(
-  exercise: { libraryTaxonomyKey?: ExerciseLibraryTaxonomyKey },
+  exercise: {
+    libraryTaxonomyKey?: ExerciseLibraryTaxonomyKey;
+    libraryTaxonomyReferences?: readonly ExerciseLibraryTaxonomyKey[];
+  },
   family: ExerciseLibraryTaxonomyFamilyKey,
   taxonomyKey: string
 ) {
-  if (!exercise.libraryTaxonomyKey) return false;
-  const path = getExerciseLibraryTaxonomyPath(family, exercise.libraryTaxonomyKey);
-  return path?.some((node) => node.key === taxonomyKey) ?? false;
+  return getExerciseLibraryTaxonomyPaths(exercise, family).some((path) =>
+    path.some((node) => node.key === taxonomyKey)
+  );
+}
+
+export function getExerciseLibraryTaxonomyPaths(
+  exercise: {
+    libraryTaxonomyKey?: ExerciseLibraryTaxonomyKey;
+    libraryTaxonomyReferences?: readonly ExerciseLibraryTaxonomyKey[];
+  },
+  family: ExerciseLibraryTaxonomyFamilyKey
+) {
+  const keys = new Set([
+    ...(exercise.libraryTaxonomyKey ? [exercise.libraryTaxonomyKey] : []),
+    ...(exercise.libraryTaxonomyReferences ?? [])
+  ]);
+
+  return [...keys]
+    .map((key) => getExerciseLibraryTaxonomyPath(family, key))
+    .filter((path): path is NonNullable<typeof path> => path !== null);
 }

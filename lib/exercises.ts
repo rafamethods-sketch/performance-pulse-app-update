@@ -148,6 +148,7 @@ export type ExerciseDefinition = {
   id: string;
   intentCue?: string;
   libraryTaxonomyKey?: ExerciseLibraryTaxonomyKey;
+  libraryTaxonomyReferences?: ExerciseLibraryTaxonomyKey[];
   name: string;
   olympicCatch?: OlympicCatch;
   olympicFamily?: OlympicFamily;
@@ -5783,13 +5784,27 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       squatExercise({
         id: "mobility-movement-prep-upper-body-3",
         name: "Wall slide",
+        libraryTaxonomyReferences: ["foam_roller_mobility"],
         equipment: ["Pared", "Banda elástica"],
         technicalDescription:
           "Desliza brazos por la pared manteniendo costillas controladas y escápulas activas. Busca elevación limpia sin arquear la espalda.",
         errorsToAvoid: ["Arquear lumbar", "Elevar hombros en exceso", "Perder contacto con la pared"],
         primaryMuscles: ["Hombros", "Serrato anterior"],
         secondaryMuscles: ["Trapecio inferior", "Core"],
-        fatigueMap: { shoulders: 0.4, serratusAnterior: 0.3, lowerTraps: 0.2, core: 0.1 }
+        fatigueMap: { shoulders: 0.4, serratusAnterior: 0.3, lowerTraps: 0.2, core: 0.1 },
+        variants: [
+          {
+            id: "wall-slide-variant-foam-roller",
+            name: "Wall slide con foam roller",
+            type: "support",
+            difficulty: "intermediate",
+            equipment: ["Pared", "Foam roller"],
+            description:
+              "Variante con los antebrazos apoyados sobre un foam roller contra la pared para guiar el deslizamiento y mantener una presión suave y continua.",
+            coachingNotes:
+              "Mantener costillas y pelvis controladas; desplazar el rodillo sin elevar los hombros ni compensar con extensión lumbar."
+          }
+        ]
       }),
       squatExercise({
         id: "mobility-movement-prep-shoulder-mobility-activation-7",
@@ -6239,6 +6254,273 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         primaryMuscles: ["Hombros", "Caderas"],
         secondaryMuscles: ["Isquios", "Gemelos", "Core"],
         fatigueMap: { shoulders: 0.3, hips: 0.3, hamstrings: 0.2, calves: 0.2, core: 0.2 }
+      })
+    ]
+  },
+  {
+    slug: "mobility-foam-roller-myofascial-lower-body",
+    pattern: "Mobility / Movement Prep",
+    block: "Hip mobility & activation",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "foam_roller_myofascial_release",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-quadriceps",
+        name: "Automasaje de cuádriceps",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "En apoyo prono, colocar el foam roller bajo el muslo y desplazar el cuerpo lentamente por la zona muscular del cuádriceps con una presión tolerable. Ajustar la carga con brazos y pierna contraria, sin buscar dolor intenso ni atribuir al ejercicio cambios estructurales permanentes.",
+        errorsToAvoid: ["Rodar directamente sobre la rótula", "Aplicar una presión dolorosa", "Moverse rápido sin control", "Perder estabilidad del tronco"],
+        primaryMuscles: ["Cuádriceps"],
+        secondaryMuscles: ["Flexores cadera"],
+        fatigueMap: { quadriceps: 0.1, hipFlexors: 0.05 },
+        variants: [{
+          id: "foam-roller-quadriceps-variant-single-side",
+          name: "Cuádriceps con énfasis unilateral",
+          type: "stance",
+          difficulty: "intermediate",
+          equipment: ["Foam roller"],
+          description: "Desplazar ligeramente el peso hacia un muslo para trabajar una zona más concreta sin perder control.",
+          coachingNotes: "Regular la presión con los apoyos y evitar pasar sobre la rótula o la pelvis."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-hamstrings",
+        name: "Automasaje de isquiosurales",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "Sentado con el foam roller bajo la parte posterior del muslo, sostener el cuerpo con las manos y realizar desplazamientos lentos entre la zona inferior del glúteo y la parte proximal de la rodilla. Mantener una presión tolerable y evitar comprimir directamente el hueco poplíteo.",
+        errorsToAvoid: ["Rodar sobre el hueco poplíteo", "Aplicar una presión dolorosa", "Encoger los hombros durante el apoyo", "Moverse con impulso"],
+        primaryMuscles: ["Isquiosurales"],
+        secondaryMuscles: ["Glúteos"],
+        fatigueMap: { hamstrings: 0.1, glutes: 0.05 },
+        variants: [{
+          id: "foam-roller-hamstrings-variant-single-side",
+          name: "Isquiosurales con énfasis unilateral",
+          type: "stance",
+          difficulty: "intermediate",
+          equipment: ["Foam roller"],
+          description: "Cruzar o retirar parcialmente la pierna contraria para concentrar de forma gradual el apoyo en un muslo.",
+          coachingNotes: "Mantener suficiente apoyo de manos para modular la presión."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-glutes",
+        name: "Automasaje de glúteos",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "Sentado sobre el foam roller, orientar suavemente el peso hacia un glúteo y realizar desplazamientos cortos y controlados sobre tejido muscular. Mantener apoyos estables y evitar presión directa sobre sacro, cóccix o prominencias óseas.",
+        errorsToAvoid: ["Rodar directamente sobre el sacro o el cóccix", "Aplicar una presión dolorosa", "Perder el apoyo de las manos", "Usar recorridos rápidos y amplios"],
+        primaryMuscles: ["Glúteos"],
+        secondaryMuscles: ["Glúteo medio", "Rotadores de cadera"],
+        fatigueMap: { glutes: 0.1, gluteMed: 0.05, hips: 0.05 },
+        variants: [{
+          id: "foam-roller-glutes-variant-figure-four",
+          name: "Glúteos en posición de cuatro",
+          type: "stance",
+          difficulty: "intermediate",
+          equipment: ["Foam roller"],
+          description: "Cruzar el tobillo sobre la rodilla contraria para modificar la posición de la cadera y orientar el apoyo.",
+          coachingNotes: "Usar un rango cómodo y mantener la presión lejos de referencias óseas."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-adductors",
+        name: "Automasaje de aductores",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "En posición prona o semiprona, colocar el foam roller bajo la cara interna del muslo con la cadera abierta y la rodilla flexionada. Realizar desplazamientos cortos y controlados sobre la masa muscular, evitando la región inguinal y la cara interna de la rodilla.",
+        errorsToAvoid: ["Presionar la región inguinal", "Rodar sobre la cara interna de la rodilla", "Forzar la apertura de cadera", "Aplicar una presión dolorosa"],
+        primaryMuscles: ["Aductores"],
+        secondaryMuscles: ["Caderas"],
+        fatigueMap: { adductors: 0.1, hips: 0.05 },
+        variants: [{
+          id: "foam-roller-adductors-variant-bent-knee",
+          name: "Aductores con ajuste de flexión de rodilla",
+          type: "range",
+          difficulty: "basic",
+          equipment: ["Foam roller"],
+          description: "Modificar de forma cómoda la flexión de rodilla para acceder a distintas zonas del muslo sin cambiar la finalidad del ejercicio.",
+          coachingNotes: "La posición debe permitir control pélvico y una presión tolerable."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-lateral-hip",
+        name: "Automasaje de región lateral de cadera",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "En apoyo lateral y ligeramente rotado, situar el foam roller sobre la musculatura lateral y posterolateral de la cadera. Usar recorridos cortos con presión moderada, evitando presión intensa directa sobre el trocánter mayor, la cresta ilíaca u otras prominencias óseas.",
+        errorsToAvoid: ["Presionar intensamente el trocánter mayor", "Rodar sobre la cresta ilíaca", "Confundir dolor intenso con eficacia", "Perder el control de los apoyos"],
+        primaryMuscles: ["Glúteo medio"],
+        secondaryMuscles: ["Glúteos", "Caderas"],
+        fatigueMap: { gluteMed: 0.1, glutes: 0.05, hips: 0.05 },
+        variants: [{
+          id: "foam-roller-lateral-hip-variant-trunk-angle",
+          name: "Región lateral con ajuste del ángulo del tronco",
+          type: "stance",
+          difficulty: "intermediate",
+          equipment: ["Foam roller"],
+          description: "Rotar ligeramente el tronco hacia delante o atrás para orientar el apoyo hacia tejido muscular tolerable.",
+          coachingNotes: "Evitar usar el ángulo para aumentar presión sobre referencias óseas."
+        }]
+      })
+    ]
+  },
+  {
+    slug: "mobility-foam-roller-myofascial-calf",
+    pattern: "Mobility / Movement Prep",
+    block: "Ankle mobility",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "foam_roller_myofascial_release",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-calves-soleus",
+        name: "Automasaje de gemelos y sóleo",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "Sentado con el foam roller bajo la pantorrilla, elevar ligeramente la pierna con apoyo de las manos y recorrer de forma lenta la masa muscular de gemelos y sóleo. Cambiar suavemente la rotación de la pierna sin comprimir la parte posterior de la rodilla ni el tendón de Aquiles.",
+        errorsToAvoid: ["Rodar sobre el hueco poplíteo", "Comprimir directamente el tendón de Aquiles", "Aplicar una presión dolorosa", "Moverse rápido sin control"],
+        primaryMuscles: ["Gemelos", "Sóleo"],
+        secondaryMuscles: ["Tobillos"],
+        fatigueMap: { calves: 0.1, soleus: 0.1, ankles: 0.05 },
+        variants: [{
+          id: "foam-roller-calves-variant-cross-leg",
+          name: "Pantorrilla con pierna cruzada",
+          type: "stance",
+          difficulty: "intermediate",
+          equipment: ["Foam roller"],
+          description: "Apoyar la pierna contraria de forma progresiva para modificar la presión sobre la pantorrilla.",
+          coachingNotes: "Mantener la carga tolerable y retirar el cruce si reduce el control."
+        }]
+      })
+    ]
+  },
+  {
+    slug: "mobility-foam-roller-myofascial-upper-body",
+    pattern: "Mobility / Movement Prep",
+    block: "Thoracic & trunk mobility",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "foam_roller_myofascial_release",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-latissimus-dorsi",
+        name: "Automasaje de dorsal ancho",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "En apoyo lateral, colocar el foam roller bajo la región muscular situada por debajo y detrás de la axila. Realizar desplazamientos lentos y cortos sobre el dorsal ancho, regulando la presión con piernas y brazo de apoyo y evitando comprimir directamente la axila o las costillas.",
+        errorsToAvoid: ["Presionar directamente la axila", "Rodar de forma agresiva sobre las costillas", "Elevar el hombro sin control", "Aplicar una presión dolorosa"],
+        primaryMuscles: ["Dorsal ancho"],
+        secondaryMuscles: ["Espalda alta", "Hombros"],
+        fatigueMap: { lats: 0.1, upperBack: 0.05, shoulders: 0.05 },
+        variants: [{
+          id: "foam-roller-latissimus-variant-arm-position",
+          name: "Dorsal ancho con ajuste de posición del brazo",
+          type: "range",
+          difficulty: "intermediate",
+          equipment: ["Foam roller"],
+          description: "Modificar gradualmente la elevación del brazo para orientar el contacto sin perder estabilidad escapular.",
+          coachingNotes: "Evitar posiciones que provoquen síntomas en hombro o brazo."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-upper-back",
+        name: "Automasaje de espalda alta",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "En decúbito supino con el foam roller transversal bajo la región torácica alta, sostener la cabeza si es necesario y realizar desplazamientos cortos mediante las piernas. Mantener la pelvis controlada y evitar rodar sobre la región cervical o lumbar.",
+        errorsToAvoid: ["Rodar sobre la columna cervical", "Desplazarse hacia la zona lumbar", "Tirar del cuello con las manos", "Usar recorridos rápidos"],
+        primaryMuscles: ["Espalda alta"],
+        secondaryMuscles: ["Columna torácica", "Trapecio"],
+        fatigueMap: { upperBack: 0.1, thoracicSpine: 0.05, traps: 0.05 },
+        variants: [{
+          id: "foam-roller-upper-back-variant-arm-position",
+          name: "Espalda alta con brazos cruzados",
+          type: "stance",
+          difficulty: "basic",
+          equipment: ["Foam roller"],
+          description: "Cruzar los brazos sobre el pecho para separar ligeramente las escápulas y cambiar el contacto con la musculatura de la espalda alta.",
+          coachingNotes: "Mantener la cabeza apoyada o sostenida sin flexionar bruscamente el cuello."
+        }]
+      })
+    ]
+  },
+  {
+    slug: "mobility-foam-roller-mobility-shoulder",
+    pattern: "Mobility / Movement Prep",
+    block: "Shoulder mobility & activation",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "foam_roller_mobility",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-foam-roller-pectoral-opening-longitudinal",
+        name: "Apertura pectoral sobre foam roller longitudinal",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "Tumbado en decúbito supino con el foam roller longitudinal alineado bajo cabeza y tronco, mantener pelvis y pies apoyados y colocar los brazos en una posición cómoda de apertura. Se puede mantener de forma estática o explorar posiciones T, W y cactus sin forzar el hombro.",
+        errorsToAvoid: ["Dejar la cabeza sin apoyo", "Arquear en exceso la zona lumbar", "Forzar los hombros contra el suelo", "Perder estabilidad sobre el rodillo"],
+        primaryMuscles: ["Pectoral", "Hombros"],
+        secondaryMuscles: ["Columna torácica", "Core"],
+        fatigueMap: { chest: 0.1, shoulders: 0.05, thoracicSpine: 0.05, core: 0.05 },
+        variants: [
+          { id: "foam-roller-pectoral-opening-variant-t", name: "Apertura en T", type: "stance", difficulty: "basic", equipment: ["Foam roller"], description: "Colocar los brazos abiertos aproximadamente a la altura de los hombros dentro de un rango cómodo.", coachingNotes: "Mantener apoyo de cabeza y tronco y evitar empujar los brazos contra el suelo." },
+          { id: "foam-roller-pectoral-opening-variant-w", name: "Apertura en W", type: "stance", difficulty: "basic", equipment: ["Foam roller"], description: "Flexionar codos y colocar los brazos en W para variar la posición de apertura.", coachingNotes: "Conservar costillas controladas y reducir el ángulo si aparece molestia anterior de hombro." },
+          { id: "foam-roller-pectoral-opening-variant-cactus", name: "Apertura en cactus", type: "stance", difficulty: "intermediate", equipment: ["Foam roller"], description: "Usar una posición de hombros y codos cercana a noventa grados cuando el rango sea tolerable.", coachingNotes: "No forzar el contacto de manos o codos con el suelo." },
+          { id: "foam-roller-pectoral-opening-variant-static", name: "Mantenimiento estático", type: "tempo", difficulty: "basic", equipment: ["Foam roller"], description: "Mantener una posición de brazos cómoda con respiración tranquila y sin desplazamiento.", coachingNotes: "La duración se define en la prescripción, no en la variante." }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-foam-roller-shoulder-angels-longitudinal",
+        name: "Ángeles de hombro sobre foam roller longitudinal",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "Tumbado sobre el foam roller longitudinal con cabeza y tronco apoyados, deslizar los brazos de forma controlada desde una posición baja hacia elevación y regreso. Mantener costillas y pelvis estables, utilizando únicamente el rango que no requiera compensación lumbar.",
+        errorsToAvoid: ["Arquear la zona lumbar", "Forzar manos o codos contra el suelo", "Elevar los hombros hacia las orejas", "Mover los brazos sin control"],
+        primaryMuscles: ["Hombros", "Serrato anterior"],
+        secondaryMuscles: ["Pectoral", "Trapecio inferior", "Core"],
+        fatigueMap: { shoulders: 0.15, serratusAnterior: 0.1, chest: 0.05, lowerTraps: 0.05, core: 0.05 },
+        variants: [{
+          id: "foam-roller-shoulder-angels-variant-partial-range",
+          name: "Ángeles de hombro en rango parcial",
+          type: "range",
+          difficulty: "basic",
+          equipment: ["Foam roller"],
+          description: "Limitar el recorrido al rango en el que costillas, pelvis y hombros permanecen controlados.",
+          coachingNotes: "Ampliar el rango solo si no aparecen compensaciones lumbares ni molestias."
+        }]
+      })
+    ]
+  },
+  {
+    slug: "mobility-foam-roller-mobility-thoracic",
+    pattern: "Mobility / Movement Prep",
+    block: "Thoracic & trunk mobility",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "foam_roller_mobility",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-foam-roller-thoracic-extension-transverse",
+        name: "Extensión torácica sobre foam roller transversal",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "En decúbito supino, colocar el foam roller transversal bajo una zona de la columna torácica y sostener la cabeza con las manos. Realizar una extensión torácica pequeña y controlada alrededor del rodillo, manteniendo pelvis y costillas inferiores controladas y sin buscar extensión lumbar forzada.",
+        errorsToAvoid: ["Convertir el gesto en extensión lumbar", "Forzar el cuello hacia atrás", "Realizar rebotes", "Colocar el rodillo sobre la región lumbar"],
+        primaryMuscles: ["Columna torácica"],
+        secondaryMuscles: ["Espalda alta", "Core"],
+        fatigueMap: { thoracicSpine: 0.15, upperBack: 0.05, core: 0.05 },
+        variants: [{
+          id: "foam-roller-thoracic-extension-variant-arms-crossed",
+          name: "Extensión torácica con brazos cruzados",
+          type: "support",
+          difficulty: "intermediate",
+          equipment: ["Foam roller"],
+          description: "Cruzar los brazos sobre el pecho cuando exista control cervical suficiente sin apoyo manual de la cabeza.",
+          coachingNotes: "Volver al apoyo de cabeza si el cuello participa o aparece fatiga."
+        }]
       })
     ]
   },
