@@ -1,4 +1,5 @@
 import { assertValidExerciseCatalog } from "@/lib/exercise-catalog-validation";
+import type { ExerciseLibraryTaxonomyKey } from "@/lib/exercise-library-taxonomy";
 
 export type ExercisePattern =
   | "Squat / Vertical Force"
@@ -146,6 +147,7 @@ export type ExerciseDefinition = {
   fatigueMap: FatigueMap;
   id: string;
   intentCue?: string;
+  libraryTaxonomyKey?: ExerciseLibraryTaxonomyKey;
   name: string;
   olympicCatch?: OlympicCatch;
   olympicFamily?: OlympicFamily;
@@ -173,12 +175,13 @@ export type WeeklyExerciseSetInput = {
 
 type ExerciseSeed = Omit<
   ExerciseDefinition,
-  "allowedSessionSections" | "block" | "bodyRegion" | "exerciseType" | "pattern" | "rank"
+  "allowedSessionSections" | "block" | "bodyRegion" | "exerciseType" | "libraryTaxonomyKey" | "pattern" | "rank"
 >;
 
 type ExerciseGroupSeed = {
   block: ExerciseBlock;
   exerciseType?: ExerciseType;
+  libraryTaxonomyKey?: ExerciseLibraryTaxonomyKey;
   allowedSessionSections?: SessionExerciseSection[];
   pattern: ExercisePattern;
   slug: string;
@@ -5697,6 +5700,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     pattern: "Mobility / Movement Prep",
     block: "Neck and spine mobility",
     exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
     allowedSessionSections: ["activation"],
     exercises: [
       squatExercise({
@@ -5734,6 +5738,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     pattern: "Mobility / Movement Prep",
     block: "Shoulder mobility & activation",
     exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
     allowedSessionSections: ["activation"],
     exercises: [
       squatExercise({
@@ -5878,6 +5883,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     pattern: "Mobility / Movement Prep",
     block: "Hip mobility & activation",
     exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
     allowedSessionSections: ["activation"],
     exercises: [
       squatExercise({
@@ -6068,6 +6074,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     pattern: "Mobility / Movement Prep",
     block: "Ankle mobility",
     exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
     allowedSessionSections: ["activation"],
     exercises: [
       squatExercise({
@@ -6121,6 +6128,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     pattern: "Mobility / Movement Prep",
     block: "Thoracic & trunk mobility",
     exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
     allowedSessionSections: ["activation"],
     exercises: [
       squatExercise({
@@ -6207,6 +6215,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     pattern: "Mobility / Movement Prep",
     block: "Integrated mobility",
     exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
     allowedSessionSections: ["activation"],
     exercises: [
       squatExercise({
@@ -6879,6 +6888,7 @@ export const exerciseLibrary: ExerciseDefinition[] = exerciseGroups.flatMap((gro
     bodyRegion: patternBodyRegions[group.pattern],
     exerciseType,
     id: exercise.id,
+    ...(group.libraryTaxonomyKey ? { libraryTaxonomyKey: group.libraryTaxonomyKey } : {}),
     pattern: group.pattern,
     block: group.block,
     rank: index + 1

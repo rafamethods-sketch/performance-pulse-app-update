@@ -1,4 +1,9 @@
 import type { ExerciseDefinition, ExercisePattern } from "@/lib/exercises";
+import {
+  getExerciseLibrarySections as getTaxonomySections,
+  getExerciseLibrarySubfamilies,
+  getExerciseLibraryTaxonomyPath
+} from "@/lib/exercise-library-taxonomy";
 
 export const exerciseLibraryFamilyOrder = [
   "strength",
@@ -50,14 +55,11 @@ export const exerciseLibraryGroups: Record<ExerciseLibraryFamily, readonly Exerc
     { family: "core", key: "anti_lateral_flexion", label: "Antilateralización" },
     { family: "core", key: "ground_support", label: "Apoyos y transiciones" }
   ],
-  mobility: [
-    { family: "mobility", key: "hip", label: "Cadera" },
-    { family: "mobility", key: "shoulder", label: "Hombro" },
-    { family: "mobility", key: "ankle", label: "Tobillo" },
-    { family: "mobility", key: "thoracic_trunk", label: "Columna torácica y tronco" },
-    { family: "mobility", key: "neck_spine", label: "Cuello y columna" },
-    { family: "mobility", key: "integrated", label: "Integrada" }
-  ],
+  mobility: getExerciseLibrarySubfamilies("mobility").map(({ key, label }) => ({
+    family: "mobility",
+    key,
+    label
+  })),
   plyometric: [
     { family: "plyometric", key: "jump", label: "Saltos" },
     { family: "plyometric", key: "reactive", label: "Reactivos" },
@@ -148,15 +150,10 @@ export function resolveExerciseLibraryGroup(exercise: ExerciseDefinition): strin
   }
 
   if (family === "mobility") {
-    const groupsByBlock: Record<string, string> = {
-      "Ankle mobility": "ankle",
-      "Hip mobility & activation": "hip",
-      "Integrated mobility": "integrated",
-      "Neck and spine mobility": "neck_spine",
-      "Shoulder mobility & activation": "shoulder",
-      "Thoracic & trunk mobility": "thoracic_trunk"
-    };
-    return groupsByBlock[exercise.block] ?? "unclassified";
+    const path = exercise.libraryTaxonomyKey
+      ? getExerciseLibraryTaxonomyPath("mobility", exercise.libraryTaxonomyKey)
+      : null;
+    return path?.[1]?.key ?? "unclassified";
   }
 
   if (family === "power_olympic") {
@@ -182,6 +179,14 @@ export function resolveExerciseLibraryGroup(exercise: ExerciseDefinition): strin
   return "unclassified";
 }
 
+export function resolveExerciseLibrarySection(exercise: ExerciseDefinition): string | null {
+  if (resolveExerciseLibraryFamily(exercise) !== "mobility" || !exercise.libraryTaxonomyKey) {
+    return null;
+  }
+
+  return getExerciseLibraryTaxonomyPath("mobility", exercise.libraryTaxonomyKey)?.[2]?.key ?? null;
+}
+
 export function getExerciseLibraryGroups(
   family: ExerciseLibraryFamily,
   strengthRegion?: StrengthLibraryRegion
@@ -192,11 +197,23 @@ export function getExerciseLibraryGroups(
     : groups;
 }
 
+export function getExerciseLibrarySections(family: ExerciseLibraryFamily, groupKey: string) {
+  return family === "mobility" ? getTaxonomySections("mobility", groupKey) : [];
+}
+
 export function getExerciseLibraryGroupLabel(exercise: ExerciseDefinition) {
   const family = resolveExerciseLibraryFamily(exercise);
   if (family === "unclassified") return "Sin clasificar";
   const groupKey = resolveExerciseLibraryGroup(exercise);
   return exerciseLibraryGroups[family].find((group) => group.key === groupKey)?.label ?? "Sin clasificar";
+}
+
+export function getExerciseLibrarySectionLabel(exercise: ExerciseDefinition) {
+  if (resolveExerciseLibraryFamily(exercise) !== "mobility" || !exercise.libraryTaxonomyKey) {
+    return null;
+  }
+
+  return getExerciseLibraryTaxonomyPath("mobility", exercise.libraryTaxonomyKey)?.[2]?.label ?? null;
 }
 
 export function getStrengthLibraryRegion(exercise: ExerciseDefinition): StrengthLibraryRegion | null {
@@ -212,10 +229,13 @@ export function getExerciseLibraryFamilyLabel(exercise: ExerciseDefinition) {
 
 export function getExerciseLibraryCompactAttribute(exercise: ExerciseDefinition) {
   const groupLabel = getExerciseLibraryGroupLabel(exercise);
+  const sectionLabel = getExerciseLibrarySectionLabel(exercise);
   const strengthRegion = getStrengthLibraryRegion(exercise);
   return strengthRegion
     ? `${strengthLibraryRegionLabels[strengthRegion]} · ${groupLabel}`
-    : groupLabel;
+    : sectionLabel
+      ? `${groupLabel} · ${sectionLabel}`
+      : groupLabel;
 }
 
 const equipmentAliases: Record<string, string> = {
@@ -275,6 +295,7 @@ export function scoreExerciseLibrarySearch(exercise: ExerciseDefinition, query: 
   const navigationText = normalizeSearchValue([
     getExerciseLibraryFamilyLabel(exercise),
     getExerciseLibraryGroupLabel(exercise),
+    getExerciseLibrarySectionLabel(exercise) ?? "",
     exercise.pattern,
     exercise.block
   ].join(" "));

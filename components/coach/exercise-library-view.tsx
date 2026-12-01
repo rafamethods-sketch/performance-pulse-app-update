@@ -23,11 +23,13 @@ import {
   getExerciseLibraryEquipmentOptions,
   getExerciseLibraryFamilyLabel,
   getExerciseLibraryGroups,
+  getExerciseLibrarySections,
   getNormalizedEquipmentLabel,
   getStrengthLibraryRegion,
   exerciseMatchesNormalizedEquipment,
   resolveExerciseLibraryFamily,
   resolveExerciseLibraryGroup,
+  resolveExerciseLibrarySection,
   scoreExerciseLibrarySearch,
   strengthLibraryRegionLabels,
   type ExerciseLibraryFamilyResolution,
@@ -71,6 +73,7 @@ export function ExerciseLibraryView({
 }) {
   const [activeFamily, setActiveFamily] = useState<ActiveExerciseLibraryFamily>("all");
   const [activeGroup, setActiveGroup] = useState<"all" | string>("all");
+  const [activeSection, setActiveSection] = useState<"all" | string>("all");
   const [strengthRegion, setStrengthRegion] = useState<StrengthLibraryRegion>("lower");
   const [search, setSearch] = useState("");
   const [bodyRegionFilter, setBodyRegionFilter] = useState<BodyRegion | "all">("all");
@@ -125,6 +128,7 @@ export function ExerciseLibraryView({
     const matchesFamily = activeFamily === "all" || family === activeFamily;
     const matchesStrengthRegion = activeFamily !== "strength" || getStrengthLibraryRegion(exercise) === strengthRegion;
     const matchesGroup = activeFamily === "all" || activeGroup === "all" || resolveExerciseLibraryGroup(exercise) === activeGroup;
+    const matchesSection = activeFamily !== "mobility" || activeSection === "all" || resolveExerciseLibrarySection(exercise) === activeSection;
     const matchesBodyRegion = bodyRegionFilter === "all" || exercise.bodyRegion === bodyRegionFilter;
     const matchesExerciseType = exerciseTypeFilter === "all" || exercise.exerciseType === exerciseTypeFilter;
     const matchesPattern = patternFilter === "all" || exercise.pattern === patternFilter;
@@ -139,6 +143,7 @@ export function ExerciseLibraryView({
     return matchesFamily &&
       matchesStrengthRegion &&
       matchesGroup &&
+      matchesSection &&
       matchesBodyRegion &&
       matchesExerciseType &&
       matchesPattern &&
@@ -156,6 +161,7 @@ export function ExerciseLibraryView({
   ).map(({ exercise }) => exercise), [
     activeFamily,
     activeGroup,
+    activeSection,
     bodyRegionFilter,
     coreLimbMovementFilter,
     equipmentFilter,
@@ -176,7 +182,7 @@ export function ExerciseLibraryView({
 
   useEffect(() => {
     setVisibleResultCount(30);
-  }, [activeFamily, activeGroup, bodyRegionFilter, coreLimbMovementFilter, equipmentFilter, exerciseTypeFilter, olympicFamilyFilter, olympicStageFilter, patternFilter, plyometricDemandFilter, plyometricDirectionFilter, plyometricSupportFilter, search, strengthRegion]);
+  }, [activeFamily, activeGroup, activeSection, bodyRegionFilter, coreLimbMovementFilter, equipmentFilter, exerciseTypeFilter, olympicFamilyFilter, olympicStageFilter, patternFilter, plyometricDemandFilter, plyometricDirectionFilter, plyometricSupportFilter, search, strengthRegion]);
 
   useEffect(() => {
     if (!selectedExercise) {
@@ -207,6 +213,7 @@ export function ExerciseLibraryView({
   const selectFamily = (family: ActiveExerciseLibraryFamily) => {
     setActiveFamily(family);
     setActiveGroup("all");
+    setActiveSection("all");
     setStrengthRegion("lower");
     clearAdvancedFilters();
     setShowMobileDetail(false);
@@ -221,7 +228,17 @@ export function ExerciseLibraryView({
     (activeFamily !== "strength" || getStrengthLibraryRegion(exercise) === strengthRegion) &&
     resolveExerciseLibraryGroup(exercise) === groupKey
   ).length;
+  const visibleActiveGroups = activeGroups.filter((group) => getGroupCount(group.key) > 0);
   const activeGroupTotal = activeGroups.reduce((total, group) => total + getGroupCount(group.key), 0);
+  const activeSections = activeFamily === "mobility" && activeGroup !== "all"
+    ? getExerciseLibrarySections(activeFamily, activeGroup)
+    : [];
+  const getSectionCount = (sectionKey: string) => exerciseLibrary.filter((exercise) =>
+    resolveExerciseLibraryFamily(exercise) === activeFamily &&
+    resolveExerciseLibraryGroup(exercise) === activeGroup &&
+    resolveExerciseLibrarySection(exercise) === sectionKey
+  ).length;
+  const visibleActiveSections = activeSections.filter((section) => getSectionCount(section.key) > 0);
   const getVisibleGroupLabel = (group: (typeof activeGroups)[number]) => {
     if (activeFamily !== "strength" || !group.key.endsWith("_accessory")) return group.label;
     return strengthRegion === "lower" ? "Accesorios inferiores" : "Accesorios superiores";
@@ -387,6 +404,7 @@ export function ExerciseLibraryView({
                     onClick={() => {
                       setStrengthRegion(region);
                       setActiveGroup("all");
+                      setActiveSection("all");
                       setShowMobileDetail(false);
                     }}
                     type="button"
@@ -400,18 +418,20 @@ export function ExerciseLibraryView({
                   className={`shrink-0 rounded-md px-3 py-2 text-sm font-semibold transition ${activeGroup === "all" ? "bg-moss text-white" : "border border-line bg-white text-ink/65"}`}
                   onClick={() => {
                     setActiveGroup("all");
+                    setActiveSection("all");
                     setShowMobileDetail(false);
                   }}
                   type="button"
                 >
                   Todos · {activeGroupTotal}
                 </button>
-                {activeGroups.map((group) => (
+                {visibleActiveGroups.map((group) => (
                   <button
                     className={`shrink-0 rounded-md px-3 py-2 text-sm font-semibold transition ${activeGroup === group.key ? "bg-moss text-white" : "border border-line bg-white text-ink/65"}`}
                     key={group.key}
                     onClick={() => {
                       setActiveGroup(group.key);
+                      setActiveSection("all");
                       setShowMobileDetail(false);
                     }}
                     type="button"
@@ -420,11 +440,13 @@ export function ExerciseLibraryView({
                   </button>
                 ))}
               </div>
-            ) : <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+            ) : <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 whitespace-nowrap">
+              {activeFamily === "mobility" ? <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-ink/45">Subfamilia</span> : null}
               <button
                 className={`shrink-0 rounded-md px-3 py-2 text-sm font-semibold transition ${activeGroup === "all" ? "bg-moss text-white" : "border border-line bg-white text-ink/65"}`}
                 onClick={() => {
                   setActiveGroup("all");
+                  setActiveSection("all");
                   setOlympicFamilyFilter("all");
                   setOlympicStageFilter("all");
                   setShowMobileDetail(false);
@@ -433,12 +455,13 @@ export function ExerciseLibraryView({
               >
                 Todos · {activeGroupTotal}
               </button>
-              {activeGroups.map((group) => (
+              {visibleActiveGroups.map((group) => (
                 <button
                   className={`shrink-0 rounded-md px-3 py-2 text-sm font-semibold transition ${activeGroup === group.key ? "bg-moss text-white" : "border border-line bg-white text-ink/65"}`}
                   key={group.key}
                   onClick={() => {
                     setActiveGroup(group.key);
+                    setActiveSection("all");
                     setOlympicFamilyFilter("all");
                     setOlympicStageFilter("all");
                     setShowMobileDetail(false);
@@ -449,6 +472,34 @@ export function ExerciseLibraryView({
                 </button>
               ))}
             </div>}
+            {visibleActiveSections.length > 0 ? (
+              <div className="mt-3 flex items-center gap-2 overflow-x-auto border-t border-line pt-3 pb-1 whitespace-nowrap">
+                <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-ink/45">Apartado</span>
+                <button
+                  className={`shrink-0 rounded-md px-3 py-2 text-sm font-semibold transition ${activeSection === "all" ? "bg-steel text-white" : "border border-line bg-white text-ink/65"}`}
+                  onClick={() => {
+                    setActiveSection("all");
+                    setShowMobileDetail(false);
+                  }}
+                  type="button"
+                >
+                  Todos
+                </button>
+                {visibleActiveSections.map((section) => (
+                  <button
+                    className={`shrink-0 rounded-md px-3 py-2 text-sm font-semibold transition ${activeSection === section.key ? "bg-steel text-white" : "border border-line bg-white text-ink/65"}`}
+                    key={section.key}
+                    onClick={() => {
+                      setActiveSection(section.key);
+                      setShowMobileDetail(false);
+                    }}
+                    type="button"
+                  >
+                    {section.label} · {getSectionCount(section.key)}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             {activeFamily === "power_olympic" && activeGroup === "olympic" ? (
               <div className="mt-3 grid gap-2 border-t border-line pt-3">
                 <div className="flex items-center gap-2 overflow-x-auto pb-1 whitespace-nowrap">
