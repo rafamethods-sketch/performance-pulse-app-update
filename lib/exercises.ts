@@ -173,8 +173,8 @@ export type WeeklyExerciseSetInput = {
 
 type ExerciseSeed = Omit<
   ExerciseDefinition,
-  "allowedSessionSections" | "block" | "bodyRegion" | "exerciseType" | "id" | "pattern" | "rank"
-> & { id?: string };
+  "allowedSessionSections" | "block" | "bodyRegion" | "exerciseType" | "pattern" | "rank"
+>;
 
 type ExerciseGroupSeed = {
   block: ExerciseBlock;
@@ -286,6 +286,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Control / tolerancia",
     exercises: [
       squatExercise({
+        id: "squat-vertical-force-control-1",
         name: "Triple flexo-extensión en supino con resistencia manual",
         equipment: ["Manual"],
         technicalDescription:
@@ -296,6 +297,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.6, glutes: 0.5, adductors: 0.2, hamstrings: 0.1, core: 0.1, calves: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-control-2",
         name: "Sentadilla asistida con feedback manual",
         intentCue: "Empuja el suelo",
         equipment: ["Manual", "Soporte"],
@@ -307,6 +309,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.7, glutes: 0.6, adductors: 0.3, hamstrings: 0.1, spinalErectors: 0.2, core: 0.2, calves: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-control-3",
         name: "Wall sit iso",
         equipment: ["Peso corporal", "Pared"],
         technicalDescription:
@@ -317,6 +320,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.85, glutes: 0.35, adductors: 0.2, hamstrings: 0.1, core: 0.1, calves: 0.15 }
       }),
       squatExercise({
+        id: "squat-vertical-force-control-4",
         name: "Spanish squat",
         equipment: ["Banda", "Soporte"],
         technicalDescription:
@@ -334,6 +338,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Fuerza base",
     exercises: [
       squatExercise({
+        id: "squat-vertical-force-strength-1",
         name: "Sit to Stand",
         intentCue: "Levántate empujando el suelo",
         equipment: ["Peso corporal", "Cajon"],
@@ -345,6 +350,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.7, glutes: 0.6, adductors: 0.3, core: 0.2, calves: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-strength-2",
         name: "Goblet squat",
         intentCue: "Empuja el suelo",
         equipment: ["Mancuerna", "Kettlebell"],
@@ -356,6 +362,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.8, adductors: 0.4, core: 0.3, spinalErectors: 0.3, calves: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-strength-3",
         name: "Smith squat",
         equipment: ["Multipower"],
         technicalDescription:
@@ -366,6 +373,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.7, adductors: 0.4, core: 0.2, calves: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-strength-4",
         name: "Front squat",
         intentCue: "Empuja el suelo",
         equipment: ["Barra"],
@@ -377,6 +385,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.7, core: 0.5, spinalErectors: 0.5, adductors: 0.4, calves: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-strength-5",
         name: "Back squat",
         intentCue: "Empuja el suelo",
         equipment: ["Barra"],
@@ -395,6 +404,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Hipertrofia",
     exercises: [
       squatExercise({
+        id: "squat-vertical-force-hypertrophy-1",
         name: "Leg press",
         intentCue: "Empuja la plataforma",
         equipment: ["Máquina"],
@@ -423,6 +433,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.85, glutes: 0.75, adductors: 0.35, hamstrings: 0.2, calves: 0.2, core: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-hypertrophy-3",
         name: "Hack squat",
         intentCue: "Empuja la plataforma",
         equipment: ["Máquina"],
@@ -434,6 +445,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.6, adductors: 0.4, calves: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-hypertrophy-4",
         name: "Pendulum squat",
         equipment: ["Máquina"],
         technicalDescription:
@@ -451,6 +463,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Potencia",
     exercises: [
       squatExercise({
+        id: "squat-vertical-force-power-1",
         name: "Countermovement jump",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -461,6 +474,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, calves: 0.8, adductors: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "squat-vertical-force-power-2",
         name: "Squat jump",
         intentCue: "Proyecta el cuerpo hacia arriba",
         equipment: ["Peso corporal"],
@@ -472,6 +486,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, calves: 0.7, core: 0.3, adductors: 0.3 }
       }),
       squatExercise({
+        id: "squat-vertical-force-power-3",
         name: "Box jump",
         equipment: ["Peso corporal", "Cajon"],
         technicalDescription:
@@ -482,6 +497,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.7, glutes: 0.8, calves: 0.7, core: 0.3, adductors: 0.3 }
       }),
       squatExercise({
+        id: "squat-vertical-force-power-4",
         name: "Jump squat con carga",
         equipment: ["Mancuerna", "Barra"],
         technicalDescription:
@@ -520,6 +536,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.55, glutes: 0.45, calves: 0.4, hamstrings: 0.25, gluteMed: 0.25, core: 0.25 }
       }),
       squatExercise({
+        id: "squat-vertical-force-plyometrics-2",
         name: "Drop landing",
         intentCue: "Absorbe la caída",
         plyometricType: "landing",
@@ -579,6 +596,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.6, glutes: 0.5, calves: 0.45, gluteMed: 0.4, hamstrings: 0.25, core: 0.3 }
       }),
       squatExercise({
+        id: "squat-vertical-force-plyometrics-4",
         name: "Pogo jump bilateral",
         intentCue: "Rebota rápido contra el suelo",
         plyometricType: "reactive",
@@ -698,6 +716,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { calves: 0.8, soleus: 0.7, quadriceps: 0.35, gluteMed: 0.35, glutes: 0.25, core: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-plyometrics-6",
         name: "Low hurdle hop",
         plyometricType: "reactive",
         plyometricDirection: "vertical",
@@ -711,6 +730,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { calves: 0.9, quadriceps: 0.6, glutes: 0.6, adductors: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "squat-vertical-force-plyometrics-7",
         name: "Depth jump",
         plyometricType: "reactive",
         plyometricSupport: "bilateral",
@@ -725,6 +745,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, calves: 0.9, adductors: 0.4, core: 0.4, hamstrings: 0.3 }
       }),
       squatExercise({
+        id: "squat-vertical-force-plyometrics-8",
         name: "Drop jump",
         plyometricType: "reactive",
         plyometricSupport: "bilateral",
@@ -799,6 +820,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Control / tolerancia",
     exercises: [
       squatExercise({
+        id: "hinge-horizontal-force-control-1",
         name: "Puente de gluteo con resistencia manual",
         equipment: ["Manual"],
         technicalDescription:
@@ -809,6 +831,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.7, hamstrings: 0.4, core: 0.2, adductors: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-control-2",
         name: "Hip hinge con feedback manual",
         equipment: ["Manual", "Soporte"],
         technicalDescription:
@@ -819,6 +842,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.5, hamstrings: 0.5, spinalErectors: 0.3, core: 0.2, adductors: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-control-3",
         name: "Hip hinge con palo",
         intentCue: "Aleja la cadera hacia atrás",
         equipment: ["Peso corporal", "Palo"],
@@ -830,6 +854,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.4, hamstrings: 0.4, spinalErectors: 0.3, core: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-control-4",
         name: "Wall hinge drill",
         intentCue: "Lleva la cadera hacia la pared",
         equipment: ["Peso corporal", "Pared"],
@@ -848,6 +873,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Fuerza base",
     exercises: [
       squatExercise({
+        id: "hinge-horizontal-force-strength-1",
         name: "Glute bridge",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -858,6 +884,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.4, core: 0.2, adductors: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-strength-2",
         name: "Hip thrust",
         equipment: ["Peso corporal", "Barra"],
         technicalDescription:
@@ -928,6 +955,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 1, hamstrings: 0.5, adductors: 0.3, core: 0.3, spinalErectors: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-strength-3",
         name: "Kettlebell deadlift",
         intentCue: "Empuja el suelo",
         equipment: ["Kettlebell"],
@@ -939,6 +967,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.7, spinalErectors: 0.4, core: 0.3, adductors: 0.3 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-strength-4",
         name: "Romanian deadlift",
         intentCue: "Aleja la cadera hacia atrás",
         equipment: ["Mancuernas", "Barra"],
@@ -1041,6 +1070,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { hamstrings: 0.75, glutes: 0.65, spinalErectors: 0.65, adductors: 0.25, core: 0.35, upperBack: 0.25 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-strength-6",
         name: "Peso muerto con barra hexagonal",
         intentCue: "Empuja el suelo",
         equipment: ["Barra hexagonal"],
@@ -1083,6 +1113,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, hamstrings: 0.8, quadriceps: 0.5, spinalErectors: 0.5, core: 0.3, adductors: 0.3 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-strength-7",
         name: "Conventional deadlift",
         intentCue: "Empuja el suelo",
         equipment: ["Barra"],
@@ -1133,6 +1164,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Hipertrofia",
     exercises: [
       squatExercise({
+        id: "hinge-horizontal-force-hypertrophy-1",
         name: "Back extension",
         equipment: ["Banco 45", "Banco romano"],
         technicalDescription:
@@ -1143,6 +1175,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.7, spinalErectors: 0.5, core: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-hypertrophy-2",
         name: "Hip thrust machine",
         equipment: ["Máquina"],
         technicalDescription:
@@ -1153,6 +1186,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 1, hamstrings: 0.4, adductors: 0.3, core: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-hypertrophy-3",
         name: "Romanian deadlift unilateral",
         equipment: ["Mancuerna", "Kettlebell"],
         technicalDescription:
@@ -1170,6 +1204,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Potencia",
     exercises: [
       squatExercise({
+        id: "hinge-horizontal-force-power-1",
         name: "Hip thrust explosivo",
         equipment: ["Peso corporal", "Barra"],
         technicalDescription:
@@ -1180,6 +1215,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, hamstrings: 0.5, core: 0.3, adductors: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-power-2",
         name: "Hip thrust con salto",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -1190,6 +1226,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.5, core: 0.3, calves: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-power-3",
         name: "Kettlebell swing",
         equipment: ["Kettlebell"],
         technicalDescription:
@@ -1200,6 +1237,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, hamstrings: 0.8, spinalErectors: 0.4, core: 0.3, adductors: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-power-4",
         name: "Broad jump",
         intentCue: "Proyecta el cuerpo hacia delante",
         equipment: ["Peso corporal"],
@@ -1211,6 +1249,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, hamstrings: 0.8, calves: 0.7, quadriceps: 0.4, core: 0.3, adductors: 0.3 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-power-5",
         name: "Romanian deadlift + Step up contralateral",
         equipment: ["Mancuerna", "Cajon"],
         technicalDescription:
@@ -1228,6 +1267,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Pliometria",
     exercises: [
       squatExercise({
+        id: "hinge-horizontal-force-plyometrics-1",
         name: "Broad jump landing",
         plyometricType: "landing",
         plyometricSupport: "bilateral",
@@ -1366,6 +1406,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.6, hamstrings: 0.55, calves: 0.45, quadriceps: 0.35, gluteMed: 0.3, core: 0.25 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-plyometrics-4",
         name: "Repeated broad jump",
         plyometricType: "reactive",
         plyometricSupport: "bilateral",
@@ -1380,6 +1421,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.8, calves: 0.8, quadriceps: 0.4, core: 0.3, adductors: 0.3 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-plyometrics-5",
         name: "Horizontal hurdle hop",
         plyometricType: "reactive",
         plyometricDirection: "horizontal",
@@ -1452,6 +1494,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Control / tolerancia",
     exercises: [
       squatExercise({
+        id: "lunge-unilateral-force-control-1",
         name: "Split stance hold con resistencia manual",
         equipment: ["Manual"],
         technicalDescription:
@@ -1462,6 +1505,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.5, glutes: 0.5, adductors: 0.4, hamstrings: 0.2, calves: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-control-2",
         name: "Split squat iso asistido",
         equipment: ["Peso corporal", "Soporte"],
         technicalDescription:
@@ -1472,6 +1516,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.7, glutes: 0.6, adductors: 0.4, hamstrings: 0.2, calves: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-control-3",
         name: "Assisted split squat",
         equipment: ["Peso corporal", "Soporte"],
         technicalDescription:
@@ -1482,6 +1527,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.7, glutes: 0.7, adductors: 0.4, hamstrings: 0.3, calves: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-control-4",
         name: "Step-down controlado",
         equipment: ["Cajon", "Step"],
         technicalDescription:
@@ -1516,6 +1562,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Fuerza base",
     exercises: [
       squatExercise({
+        id: "lunge-unilateral-force-strength-1",
         name: "Split squat",
         equipment: ["Peso corporal", "Mancuernas"],
         technicalDescription:
@@ -1526,6 +1573,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.9, glutes: 0.8, adductors: 0.4, hamstrings: 0.3, calves: 0.2, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-strength-2",
         name: "Reverse lunge",
         intentCue: "Empuja el suelo para volver",
         equipment: ["Peso corporal", "Mancuernas"],
@@ -1577,6 +1625,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, adductors: 0.4, hamstrings: 0.3, calves: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-strength-3",
         name: "Walking lunge",
         equipment: ["Mancuernas"],
         technicalDescription:
@@ -1617,6 +1666,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.9, glutes: 0.8, adductors: 0.4, hamstrings: 0.3, calves: 0.4, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-strength-4",
         name: "Step-up",
         intentCue: "Eleva el cuerpo sobre el cajón",
         equipment: ["Cajon", "Mancuernas"],
@@ -1666,6 +1716,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Hipertrofia",
     exercises: [
       squatExercise({
+        id: "lunge-unilateral-force-hypertrophy-1",
         name: "Unilateral leg press",
         intentCue: "Empuja la plataforma con una pierna",
         equipment: ["Máquina"],
@@ -1677,6 +1728,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.7, adductors: 0.4, calves: 0.2 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-hypertrophy-2",
         name: "Smith split squat",
         equipment: ["Multipower"],
         technicalDescription:
@@ -1687,6 +1739,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.8, adductors: 0.4, hamstrings: 0.3, calves: 0.2, core: 0.2 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-hypertrophy-3",
         name: "Front foot elevated split squat",
         equipment: ["Mancuernas", "Plataforma"],
         technicalDescription:
@@ -1727,6 +1780,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.8, adductors: 0.5, hamstrings: 0.3, calves: 0.2, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-hypertrophy-4",
         name: "Bulgarian split squat",
         intentCue: "Empuja el suelo manteniendo el dedo gordo apoyado",
         equipment: ["Mancuernas", "Banco"],
@@ -1769,6 +1823,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.9, adductors: 0.5, hamstrings: 0.3, calves: 0.2, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-hypertrophy-5",
         name: "Deficit split squat",
         equipment: ["Mancuernas", "Plataformas"],
         technicalDescription:
@@ -1786,6 +1841,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Potencia",
     exercises: [
       squatExercise({
+        id: "lunge-unilateral-force-power-1",
         name: "Explosive step-up",
         equipment: ["Cajon"],
         technicalDescription:
@@ -1796,6 +1852,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, calves: 0.5, adductors: 0.4, core: 0.3, hamstrings: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-power-2",
         name: "Step-up jump",
         equipment: ["Cajon"],
         technicalDescription:
@@ -1806,6 +1863,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, calves: 0.6, adductors: 0.4, core: 0.3, hamstrings: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-power-3",
         name: "Split squat jump",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -1816,6 +1874,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, calves: 0.7, adductors: 0.4, hamstrings: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-power-4",
         name: "Lunge jump",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -1826,6 +1885,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, calves: 0.7, adductors: 0.4, hamstrings: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-power-5",
         name: "Lateral push-off",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -1843,6 +1903,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Pliometria",
     exercises: [
       squatExercise({
+        id: "lunge-unilateral-force-plyometrics-1",
         name: "Lateral bound landing",
         plyometricType: "landing",
         plyometricSupport: "unilateral",
@@ -1857,6 +1918,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, quadriceps: 0.7, adductors: 0.5, calves: 0.5, hamstrings: 0.3, core: 0.4 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-plyometrics-2",
         name: "Skater bound",
         intentCue: "Proyecta el cuerpo hacia el lado",
         plyometricType: "reactive",
@@ -1904,6 +1966,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, quadriceps: 0.8, adductors: 0.5, calves: 0.6, hamstrings: 0.4, core: 0.4 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-plyometrics-3",
         name: "Alternating bounds",
         plyometricType: "jump",
         plyometricSupport: "alternating",
@@ -1918,6 +1981,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, quadriceps: 0.8, calves: 0.7, adductors: 0.4, hamstrings: 0.4, core: 0.4 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-plyometrics-4",
         name: "Single-leg bound",
         plyometricType: "jump",
         plyometricSupport: "unilateral",
@@ -1963,6 +2027,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, quadriceps: 0.8, calves: 0.8, adductors: 0.4, hamstrings: 0.4, core: 0.4 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-plyometrics-5",
         name: "Lateral hurdle hop",
         plyometricType: "reactive",
         plyometricDirection: "lateral",
@@ -2013,6 +2078,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Quad accessories",
     exercises: [
       squatExercise({
+        id: "lower-body-accessories-quads-1",
         name: "Leg extension",
         equipment: ["Máquina"],
         technicalDescription:
@@ -2069,6 +2135,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Hamstring accessories",
     exercises: [
       squatExercise({
+        id: "lower-body-accessories-hamstrings-1",
         name: "Lying leg curl",
         equipment: ["Máquina"],
         technicalDescription:
@@ -2117,6 +2184,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "lower-body-accessories-hamstrings-2",
         name: "Seated leg curl",
         equipment: ["Máquina"],
         technicalDescription:
@@ -2165,6 +2233,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "lower-body-accessories-hamstrings-3",
         name: "Nordic curl",
         intentCue: "Frena la caída",
         equipment: ["Peso corporal", "Soporte"],
@@ -2274,6 +2343,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "lower-body-accessories-glutes-2",
         name: "Hip extension machine",
         equipment: ["Máquina"],
         technicalDescription:
@@ -2329,6 +2399,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Abductor accessories",
     exercises: [
       squatExercise({
+        id: "lower-body-accessories-abductor-accessories-1",
         name: "Abducción de cadera en decúbito lateral",
         equipment: ["Peso corporal", "Miniband", "Tobillera"],
         technicalDescription:
@@ -2440,6 +2511,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "lower-body-accessories-abductor-accessories-3",
         name: "Abducción de cadera unilateral de pie en polea baja",
         equipment: ["Polea baja", "Tobillera"],
         technicalDescription:
@@ -2788,6 +2860,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Calf & ankle accessories",
     exercises: [
       squatExercise({
+        id: "lower-body-accessories-calf-ankle-1",
         name: "Standing calf raise",
         intentCue: "Empuja el suelo con el antepié",
         equipment: ["Máquina", "Mancuernas"],
@@ -2837,6 +2910,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "lower-body-accessories-calf-ankle-2",
         name: "Seated calf raise",
         equipment: ["Máquina"],
         technicalDescription:
@@ -2886,6 +2960,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "lower-body-accessories-calf-ankle-3",
         name: "Tibialis raise",
         equipment: ["Peso corporal", "Máquina"],
         technicalDescription:
@@ -2941,6 +3016,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Potencia",
     exercises: [
       squatExercise({
+        id: "olympic-derivatives-power-1",
         name: "Jump shrug desde hang",
         intentCue: "Empuja el suelo y extiéndete",
         olympicCatch: "none",
@@ -2957,6 +3033,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.7, quadriceps: 0.7, traps: 0.6, calves: 0.4, spinalErectors: 0.4, core: 0.3, forearms: 0.2 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-2",
         name: "Hang clean pull",
         intentCue: "Acelera la barra cerca del cuerpo",
         olympicCatch: "none",
@@ -2973,6 +3050,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.7, quadriceps: 0.7, traps: 0.7, spinalErectors: 0.4, core: 0.3, calves: 0.4, forearms: 0.3, upperBack: 0.4 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-3",
         name: "Hang high pull",
         olympicCatch: "none",
         olympicFamily: "general",
@@ -2988,6 +3066,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.7, quadriceps: 0.7, traps: 0.8, upperBack: 0.6, calves: 0.4, spinalErectors: 0.4, core: 0.3, forearms: 0.3 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-4",
         name: "Clean pull desde suelo",
         olympicCatch: "none",
         olympicFamily: "clean",
@@ -3003,6 +3082,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, hamstrings: 0.8, quadriceps: 0.8, traps: 0.7, spinalErectors: 0.5, core: 0.4, calves: 0.4, forearms: 0.3, upperBack: 0.5 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-5",
         name: "Hang muscle clean",
         olympicCatch: "high",
         olympicFamily: "clean",
@@ -3018,6 +3098,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, quadriceps: 0.7, traps: 0.7, upperBack: 0.5, hamstrings: 0.6, spinalErectors: 0.4, core: 0.4, forearms: 0.3, calves: 0.3 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-6",
         name: "Hang power clean",
         olympicCatch: "high",
         olympicFamily: "clean",
@@ -3073,6 +3154,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, quadriceps: 0.8, hamstrings: 0.7, traps: 0.7, spinalErectors: 0.5, core: 0.4, calves: 0.4, forearms: 0.3, upperBack: 0.5 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-7",
         name: "Power clean",
         intentCue: "Extiéndete y entra bajo la barra",
         olympicCatch: "high",
@@ -3140,6 +3222,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, hamstrings: 0.7, quadriceps: 0.8, traps: 0.7, spinalErectors: 0.5, calves: 0.4, core: 0.4, forearms: 0.3, upperBack: 0.5 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-8",
         name: "Clean",
         olympicCatch: "full",
         olympicFamily: "clean",
@@ -3236,6 +3319,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.45, quadriceps: 0.4, hamstrings: 0.3, calves: 0.25, shoulders: 0.4, upperBack: 0.3, traps: 0.3, rotatorCuff: 0.2, core: 0.25 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-10",
         name: "Hang power snatch",
         olympicCatch: "high",
         olympicFamily: "snatch",
@@ -3291,6 +3375,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, quadriceps: 0.7, hamstrings: 0.7, traps: 0.8, upperBack: 0.7, spinalErectors: 0.4, core: 0.5, calves: 0.4, forearms: 0.3 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-11",
         name: "Power snatch",
         intentCue: "Extiéndete y entra bajo la barra",
         olympicCatch: "high",
@@ -3852,6 +3937,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Reeducación de la marcha",
     exercises: [
       squatExercise({
+        id: "gait-carry-gait-reeducation-1",
         name: "Talon-punta con pasos normales",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -3862,6 +3948,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { calves: 0.4, glutes: 0.2, core: 0.2, quadriceps: 0.2 }
       }),
       squatExercise({
+        id: "gait-carry-gait-reeducation-2",
         name: "Talon-punta con pasos largos",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -3872,6 +3959,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { calves: 0.5, glutes: 0.4, hamstrings: 0.3, quadriceps: 0.3, core: 0.2 }
       }),
       squatExercise({
+        id: "gait-carry-gait-reeducation-3",
         name: "Talon-punta con pasos cortos",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -3882,6 +3970,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { calves: 0.4, core: 0.2, glutes: 0.2, quadriceps: 0.1 }
       }),
       squatExercise({
+        id: "gait-carry-gait-reeducation-4",
         name: "Talon-punta con pasos lentos",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -3899,6 +3988,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Fuerza base",
     exercises: [
       squatExercise({
+        id: "gait-carry-strength-1",
         name: "Farmer hold",
         equipment: ["Mancuernas", "Kettlebells"],
         technicalDescription:
@@ -3909,6 +3999,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { forearms: 1, traps: 0.8, core: 0.6, upperBack: 0.5, glutes: 0.2 }
       }),
       squatExercise({
+        id: "gait-carry-strength-2",
         name: "Suitcase hold",
         equipment: ["Mancuerna", "Kettlebell"],
         technicalDescription:
@@ -3919,6 +4010,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { core: 0.9, obliques: 1, forearms: 0.9, traps: 0.6, glutes: 0.2 }
       }),
       squatExercise({
+        id: "gait-carry-strength-3",
         name: "Farmer carry",
         equipment: ["Mancuernas", "Kettlebells"],
         technicalDescription:
@@ -3929,6 +4021,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { forearms: 1, traps: 0.9, core: 0.8, upperBack: 0.6, glutes: 0.4, calves: 0.3 }
       }),
       squatExercise({
+        id: "gait-carry-strength-4",
         name: "Suitcase carry",
         equipment: ["Mancuerna", "Kettlebell"],
         technicalDescription:
@@ -3939,6 +4032,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 1, core: 0.9, forearms: 0.9, traps: 0.7, glutes: 0.4, calves: 0.3 }
       }),
       squatExercise({
+        id: "gait-carry-strength-5",
         name: "Front rack carry",
         equipment: ["Kettlebells", "Mancuernas"],
         technicalDescription:
@@ -3949,6 +4043,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { core: 0.9, upperBack: 0.7, traps: 0.6, forearms: 0.5, glutes: 0.3, quadriceps: 0.2 }
       }),
       squatExercise({
+        id: "gait-carry-strength-6",
         name: "Zercher carry",
         equipment: ["Barra", "Sandbag"],
         technicalDescription:
@@ -3959,6 +4054,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { core: 0.9, upperBack: 0.7, forearms: 0.5, glutes: 0.4, quadriceps: 0.3, spinalErectors: 0.4 }
       }),
       squatExercise({
+        id: "gait-carry-strength-7",
         name: "Overhead carry",
         equipment: ["Mancuerna", "Kettlebell", "Barra"],
         technicalDescription:
@@ -3976,6 +4072,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Conditioning",
     exercises: [
       squatExercise({
+        id: "gait-carry-conditioning-1",
         name: "Sled push",
         equipment: ["Trineo"],
         technicalDescription:
@@ -3986,6 +4083,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.8, calves: 0.7, hamstrings: 0.4, core: 0.4, upperBack: 0.3 }
       }),
       squatExercise({
+        id: "gait-carry-conditioning-2",
         name: "Backward sled drag",
         equipment: ["Trineo"],
         technicalDescription:
@@ -3996,6 +4094,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, calves: 0.7, glutes: 0.5, core: 0.3, forearms: 0.3 }
       }),
       squatExercise({
+        id: "gait-carry-conditioning-3",
         name: "Sled pull con arnes",
         equipment: ["Trineo", "Arnes"],
         technicalDescription:
@@ -4006,6 +4105,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.7, calves: 0.7, quadriceps: 0.5, core: 0.4, spinalErectors: 0.3 }
       }),
       squatExercise({
+        id: "gait-carry-conditioning-4",
         name: "Loaded carry intervals",
         equipment: ["Mancuernas", "Kettlebells"],
         technicalDescription:
@@ -4016,6 +4116,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { forearms: 1, core: 0.8, traps: 0.8, upperBack: 0.6, glutes: 0.5, calves: 0.4 }
       }),
       squatExercise({
+        id: "gait-carry-conditioning-5",
         name: "Carry medley",
         equipment: ["Material variado"],
         technicalDescription:
@@ -4033,6 +4134,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Control / tolerancia",
     exercises: [
       squatExercise({
+        id: "push-upper-body-press-control-1",
         name: "Scapular retraction-protraction drill",
         equipment: ["Peso corporal", "Pared", "Cuadrupedia"],
         technicalDescription:
@@ -4043,6 +4145,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { serratusAnterior: 0.8, upperBack: 0.5, traps: 0.4, chest: 0.2, anteriorDelts: 0.2, core: 0.3 }
       }),
       squatExercise({
+        id: "push-upper-body-press-control-2",
         name: "Horizontal press manual/banded",
         equipment: ["Manual", "Banda elástica"],
         technicalDescription:
@@ -4053,6 +4156,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.6, triceps: 0.5, anteriorDelts: 0.4, serratusAnterior: 0.3, core: 0.2 }
       }),
       squatExercise({
+        id: "push-upper-body-press-control-3",
         name: "Vertical press manual/banded",
         equipment: ["Manual", "Banda elástica"],
         technicalDescription:
@@ -4063,6 +4167,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { anteriorDelts: 0.7, triceps: 0.5, lateralDelts: 0.4, upperTraps: 0.3, core: 0.4 }
       }),
       squatExercise({
+        id: "push-upper-body-press-control-4",
         name: "Push-up hold",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -4073,6 +4178,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.5, triceps: 0.5, serratusAnterior: 0.5, anteriorDelts: 0.4, core: 0.6 }
       }),
       squatExercise({
+        id: "push-upper-body-press-control-5",
         name: "Bottom-up kettlebell hold",
         equipment: ["Kettlebell"],
         technicalDescription:
@@ -4090,6 +4196,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Fuerza base",
     exercises: [
       squatExercise({
+        id: "push-upper-body-press-strength-1",
         name: "Incline push-up",
         intentCue: "Aleja el cuerpo del apoyo",
         equipment: ["Peso corporal", "Soporte"],
@@ -4101,6 +4208,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.7, triceps: 0.6, anteriorDelts: 0.5, serratusAnterior: 0.4, core: 0.4 }
       }),
       squatExercise({
+        id: "push-upper-body-press-strength-2",
         name: "Push-up",
         intentCue: "Empuja intentando juntar los codos",
         equipment: ["Peso corporal"],
@@ -4152,6 +4260,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.8, triceps: 0.7, anteriorDelts: 0.6, serratusAnterior: 0.5, core: 0.5 }
       }),
       squatExercise({
+        id: "push-upper-body-press-strength-3",
         name: "Bench press",
         intentCue: "Empuja intentando juntar los codos",
         equipment: ["Barra", "Mancuernas"],
@@ -4212,6 +4321,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 1, triceps: 0.8, anteriorDelts: 0.7, core: 0.2, upperBack: 0.2 }
       }),
       squatExercise({
+        id: "push-upper-body-press-strength-4",
         name: "Incline bench press",
         equipment: ["Barra", "Mancuernas"],
         technicalDescription:
@@ -4260,6 +4370,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.9, anteriorDelts: 0.8, triceps: 0.7, upperBack: 0.2, core: 0.2 }
       }),
       squatExercise({
+        id: "push-upper-body-press-strength-5",
         name: "Landmine press",
         intentCue: "Empuja la carga en diagonal",
         equipment: ["Barra", "Landmine"],
@@ -4309,6 +4420,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { anteriorDelts: 0.8, chest: 0.6, triceps: 0.6, serratusAnterior: 0.4, core: 0.4, upperTraps: 0.3 }
       }),
       squatExercise({
+        id: "push-upper-body-press-strength-6",
         name: "Overhead press / Press militar",
         intentCue: "Empuja la barra hacia arriba",
         equipment: ["Barra", "Mancuernas"],
@@ -4366,6 +4478,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Hipertrofia",
     exercises: [
       squatExercise({
+        id: "push-upper-body-press-hypertrophy-1",
         name: "Chest press",
         intentCue: "Empuja las asas hacia delante",
         equipment: ["Máquina"],
@@ -4377,6 +4490,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.9, triceps: 0.7, anteriorDelts: 0.5, serratusAnterior: 0.2 }
       }),
       squatExercise({
+        id: "push-upper-body-press-hypertrophy-2",
         name: "Incline chest press",
         equipment: ["Máquina"],
         technicalDescription:
@@ -4387,6 +4501,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.9, anteriorDelts: 0.7, triceps: 0.6, serratusAnterior: 0.2 }
       }),
       squatExercise({
+        id: "push-upper-body-press-hypertrophy-3",
         name: "Shoulder press",
         equipment: ["Máquina"],
         technicalDescription:
@@ -4404,6 +4519,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Potencia",
     exercises: [
       squatExercise({
+        id: "push-upper-body-press-power-1",
         name: "Medicine ball chest pass",
         equipment: ["Balón medicinal"],
         technicalDescription:
@@ -4414,6 +4530,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.8, triceps: 0.7, anteriorDelts: 0.6, serratusAnterior: 0.4, core: 0.3 }
       }),
       squatExercise({
+        id: "push-upper-body-press-power-2",
         name: "Medicine ball overhead throw",
         equipment: ["Balón medicinal"],
         technicalDescription:
@@ -4424,6 +4541,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { anteriorDelts: 0.8, triceps: 0.7, chest: 0.6, core: 0.5, upperTraps: 0.3, serratusAnterior: 0.3 }
       }),
       squatExercise({
+        id: "push-upper-body-press-power-3",
         name: "Explosive push-up",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -4434,6 +4552,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.8, triceps: 0.8, anteriorDelts: 0.6, serratusAnterior: 0.4, core: 0.4 }
       }),
       squatExercise({
+        id: "push-upper-body-press-power-4",
         name: "Push press",
         equipment: ["Barra", "Mancuernas"],
         technicalDescription:
@@ -4444,6 +4563,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { anteriorDelts: 0.8, triceps: 0.7, quadriceps: 0.4, glutes: 0.3, core: 0.5, upperTraps: 0.4 }
       }),
       squatExercise({
+        id: "push-upper-body-press-power-5",
         name: "Landmine push press",
         equipment: ["Barra", "Landmine"],
         technicalDescription:
@@ -4461,6 +4581,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Pliometria",
     exercises: [
       squatExercise({
+        id: "push-upper-body-press-plyometrics-1",
         name: "Push-up landing",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -4471,6 +4592,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.7, triceps: 0.7, serratusAnterior: 0.5, anteriorDelts: 0.5, core: 0.4 }
       }),
       squatExercise({
+        id: "push-upper-body-press-plyometrics-2",
         name: "Plyo push-up",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -4512,6 +4634,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.9, triceps: 0.8, anteriorDelts: 0.7, core: 0.4, serratusAnterior: 0.4 }
       }),
       squatExercise({
+        id: "push-upper-body-press-plyometrics-3",
         name: "Depth push-up",
         equipment: ["Cajones", "Soportes"],
         technicalDescription:
@@ -4522,6 +4645,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.9, triceps: 0.8, anteriorDelts: 0.7, serratusAnterior: 0.5, core: 0.5 }
       }),
       squatExercise({
+        id: "push-upper-body-press-plyometrics-4",
         name: "Reactive medicine ball chest pass",
         equipment: ["Balón medicinal"],
         technicalDescription:
@@ -4539,6 +4663,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Control / tolerancia",
     exercises: [
       squatExercise({
+        id: "pull-upper-body-pull-control-1",
         name: "Scapular retraction-depression drill",
         equipment: ["Peso corporal", "Banda elástica"],
         technicalDescription:
@@ -4549,6 +4674,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.6, lowerTraps: 0.6, lats: 0.3, upperBack: 0.5, core: 0.2 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-control-2",
         name: "Horizontal pull manual/banded",
         equipment: ["Manual", "Banda elástica"],
         technicalDescription:
@@ -4559,6 +4685,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.6, lats: 0.5, biceps: 0.3, rearDelts: 0.3, core: 0.2 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-control-3",
         name: "External shoulder rotation manual/banded",
         equipment: ["Manual", "Banda elástica"],
         technicalDescription:
@@ -4569,6 +4696,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { rotatorCuff: 0.8, rearDelts: 0.3, lowerTraps: 0.2 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-control-4",
         name: "Vertical pull manual/banded",
         equipment: ["Manual", "Banda elástica"],
         technicalDescription:
@@ -4579,6 +4707,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { lats: 0.6, biceps: 0.4, lowerTraps: 0.4, midBack: 0.3, core: 0.2 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-control-5",
         name: "Dead hang",
         equipment: ["Peso corporal", "Barra"],
         technicalDescription:
@@ -4589,6 +4718,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { forearms: 0.8, lats: 0.5, lowerTraps: 0.3, core: 0.2 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-control-6",
         name: "Scapular pull-up hold",
         equipment: ["Peso corporal", "Barra"],
         technicalDescription:
@@ -4606,6 +4736,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Fuerza base",
     exercises: [
       squatExercise({
+        id: "pull-upper-body-pull-strength-1",
         name: "Supported dumbbell row",
         intentCue: "Lleva el codo hacia la cadera",
         equipment: ["Mancuerna", "Banco"],
@@ -4617,6 +4748,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { lats: 0.8, midBack: 0.9, rearDelts: 0.5, biceps: 0.5, forearms: 0.4, core: 0.3 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-strength-2",
         name: "Inverted row / Australian pull-up",
         intentCue: "Acerca el pecho a la barra",
         equipment: ["Peso corporal", "Barra"],
@@ -4628,6 +4760,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.8, lats: 0.7, biceps: 0.5, rearDelts: 0.5, core: 0.5, forearms: 0.4 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-strength-3",
         name: "Seated cable row",
         intentCue: "Junta los codos atrás",
         equipment: ["Polea"],
@@ -4677,6 +4810,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.9, lats: 0.8, biceps: 0.5, rearDelts: 0.4, forearms: 0.4 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-strength-4",
         name: "T-bar row",
         equipment: ["Barra T", "Landmine"],
         technicalDescription:
@@ -4716,6 +4850,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.9, lats: 0.8, biceps: 0.5, spinalErectors: 0.5, forearms: 0.5, rearDelts: 0.4 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-strength-5",
         name: "Assisted pull-up / Chin-up",
         intentCue: "Intenta partir la barra",
         equipment: ["Banda", "Máquina asistida"],
@@ -4758,6 +4893,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { lats: 0.8, biceps: 0.6, midBack: 0.5, lowerTraps: 0.4, forearms: 0.5, core: 0.3 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-strength-6",
         name: "Pull-up / Chin-up",
         intentCue: "Intenta partir la barra",
         equipment: ["Peso corporal"],
@@ -4824,6 +4960,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Hipertrofia",
     exercises: [
       squatExercise({
+        id: "pull-upper-body-pull-hypertrophy-1",
         name: "Chest-supported horizontal row machine",
         equipment: ["Máquina"],
         technicalDescription:
@@ -4834,6 +4971,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.9, lats: 0.7, biceps: 0.4, rearDelts: 0.5, forearms: 0.3 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-hypertrophy-2",
         name: "Diagonal row machine",
         equipment: ["Máquina"],
         technicalDescription:
@@ -4844,6 +4982,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { lats: 0.8, midBack: 0.8, biceps: 0.4, rearDelts: 0.4 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-hypertrophy-3",
         name: "Chest-supported T-bar row",
         equipment: ["Barra T", "Máquina"],
         technicalDescription:
@@ -4854,6 +4993,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.9, lats: 0.8, biceps: 0.5, rearDelts: 0.5, forearms: 0.4 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-hypertrophy-4",
         name: "Lat pulldown",
         intentCue: "Lleva los codos al suelo",
         equipment: ["Máquina", "Polea"],
@@ -4913,6 +5053,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { lats: 0.9, biceps: 0.6, midBack: 0.5, lowerTraps: 0.4, forearms: 0.4 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-hypertrophy-5",
         name: "Cable pullover",
         intentCue: "Lleva las manos hacia los muslos",
         equipment: ["Polea"],
@@ -4931,6 +5072,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Potencia",
     exercises: [
       squatExercise({
+        id: "pull-upper-body-pull-power-1",
         name: "Medicine ball slam",
         equipment: ["Balón medicinal"],
         technicalDescription:
@@ -4941,6 +5083,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { lats: 0.6, core: 0.7, triceps: 0.4, midBack: 0.3, anteriorDelts: 0.3 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-power-2",
         name: "Explosive band row",
         equipment: ["Banda elástica"],
         technicalDescription:
@@ -4951,6 +5094,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.7, lats: 0.6, biceps: 0.4, rearDelts: 0.4, core: 0.3 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-power-3",
         name: "Explosive inverted row",
         equipment: ["Peso corporal", "Barra"],
         technicalDescription:
@@ -4961,6 +5105,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.8, lats: 0.7, biceps: 0.5, rearDelts: 0.5, core: 0.5, forearms: 0.4 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-power-4",
         name: "Explosive pull-up",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -4978,6 +5123,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Pliometria",
     exercises: [
       squatExercise({
+        id: "pull-upper-body-pull-plyometrics-1",
         name: "Reactive band row",
         equipment: ["Banda elástica"],
         technicalDescription:
@@ -4988,6 +5134,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.7, lats: 0.6, biceps: 0.4, rearDelts: 0.4, core: 0.3 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-plyometrics-2",
         name: "Inverted row release/catch",
         equipment: ["Peso corporal", "Barra"],
         technicalDescription:
@@ -4998,6 +5145,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.8, lats: 0.7, biceps: 0.5, rearDelts: 0.5, forearms: 0.5, core: 0.5 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-plyometrics-3",
         name: "Band-assisted plyo pull-up",
         equipment: ["Banda", "Barra"],
         technicalDescription:
@@ -5032,6 +5180,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Chest accessories",
     exercises: [
       squatExercise({
+        id: "upper-body-accessories-chest-1",
         name: "Pec deck",
         equipment: ["Máquina"],
         technicalDescription:
@@ -5073,6 +5222,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "upper-body-accessories-chest-2",
         name: "Cable fly",
         equipment: ["Polea"],
         technicalDescription:
@@ -5130,6 +5280,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Shoulder accessories",
     exercises: [
       squatExercise({
+        id: "upper-body-accessories-shoulders-1",
         name: "Lateral raise",
         equipment: ["Mancuernas", "Polea"],
         technicalDescription:
@@ -5179,6 +5330,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "upper-body-accessories-shoulders-2",
         name: "Reverse fly machine",
         equipment: ["Máquina"],
         technicalDescription:
@@ -5269,6 +5421,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "upper-body-accessories-shoulders-4",
         name: "Face pull",
         intentCue: "Lleva los codos atrás y abre las manos",
         equipment: ["Polea", "Banda"],
@@ -5327,6 +5480,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Arm accessories",
     exercises: [
       squatExercise({
+        id: "upper-body-accessories-arms-1",
         name: "Triceps extension",
         equipment: ["Polea", "Mancuerna"],
         technicalDescription:
@@ -5387,6 +5541,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "upper-body-accessories-arms-2",
         name: "Biceps curl",
         equipment: ["Mancuernas", "Barra", "Polea"],
         technicalDescription:
@@ -5455,6 +5610,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "upper-body-accessories-arms-3",
         name: "Spider curl",
         equipment: ["Mancuernas", "Barra"],
         technicalDescription:
@@ -5494,6 +5650,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "upper-body-accessories-arms-4",
         name: "Preacher curl",
         equipment: ["Banco predicador", "Máquina"],
         technicalDescription:
@@ -5543,6 +5700,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     allowedSessionSections: ["activation"],
     exercises: [
       squatExercise({
+        id: "mobility-movement-prep-neck-spine-1",
         name: "Cervical mobility drill",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -5553,6 +5711,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { cervicalSpine: 0.5, upperTraps: 0.2, neckFlexors: 0.2 }
       }),
       squatExercise({
+        id: "mobility-movement-prep-neck-spine-2",
         name: "Cat-cow / Cat camel",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -5923,6 +6082,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { calves: 0.2, quadriceps: 0.1, glutes: 0.1, core: 0.1 }
       }),
       squatExercise({
+        id: "mobility-movement-prep-ankle-mobility-2",
         name: "Dorsiflexión resistida con superband",
         equipment: ["Superband"],
         technicalDescription:
@@ -5933,6 +6093,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { calves: 0.2, quadriceps: 0.1, core: 0.1 }
       }),
       squatExercise({
+        id: "mobility-movement-prep-ankle-mobility-3",
         name: "Dorsiflexión de tobillo con abducción de cadera semiarrodillado",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -5943,6 +6104,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { calves: 0.2, gluteMed: 0.25, adductors: 0.15, core: 0.1 }
       }),
       squatExercise({
+        id: "mobility-movement-prep-ankle-mobility-4",
         name: "Dorsiflexión alterna en sentadilla profunda",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -5984,6 +6146,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { core: 0.15, spinalErectors: 0.15, obliques: 0.2 }
       }),
       squatExercise({
+        id: "mobility-movement-prep-thoracic-trunk-mobility-3",
         name: "Rotación torácica semiarrodillado en pared",
         equipment: ["Pared"],
         technicalDescription:
@@ -6005,6 +6168,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { core: 0.2, spinalErectors: 0.15, obliques: 0.2, shoulders: 0.1 }
       }),
       squatExercise({
+        id: "mobility-movement-prep-thoracic-trunk-mobility-5",
         name: "Inclinación lateral de tronco",
         equipment: ["Peso corporal", "Pared"],
         technicalDescription:
@@ -6015,6 +6179,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { core: 0.2, spinalErectors: 0.15, obliques: 0.25 }
       }),
       squatExercise({
+        id: "mobility-movement-prep-thoracic-trunk-mobility-6",
         name: "Zancada adelante + rotación de tronco",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6025,6 +6190,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.25, quadriceps: 0.2, adductors: 0.15, core: 0.25, calves: 0.1 }
       }),
       squatExercise({
+        id: "mobility-movement-prep-thoracic-trunk-mobility-7",
         name: "Zancada lateral + rotación de tronco",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6044,6 +6210,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     allowedSessionSections: ["activation"],
     exercises: [
       squatExercise({
+        id: "mobility-movement-prep-integrated-1",
         name: "World greatest stretch",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6170,6 +6337,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Rotation",
     exercises: [
       squatExercise({
+        id: "core-trunk-control-rotation-1",
         name: "Half-kneeling band rotation",
         equipment: ["Banda elástica"],
         technicalDescription:
@@ -6180,6 +6348,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.7, transverseAbdominis: 0.6, glutes: 0.3, shoulders: 0.3, rectusAbdominis: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-rotation-2",
         name: "Standing cable rotation",
         intentCue: "Gira contra la resistencia",
         equipment: ["Polea"],
@@ -6191,6 +6360,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.8, transverseAbdominis: 0.6, hips: 0.5, shoulders: 0.4, glutes: 0.4 }
       }),
       squatExercise({
+        id: "core-trunk-control-rotation-3",
         name: "Landmine rotation",
         equipment: ["Barra", "Landmine"],
         technicalDescription:
@@ -6201,6 +6371,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.8, shoulders: 0.6, transverseAbdominis: 0.5, hips: 0.5, lats: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-rotation-4",
         name: "Medicine ball rotational throw",
         equipment: ["Balón medicinal"],
         technicalDescription:
@@ -6262,6 +6433,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Anti-rotation",
     exercises: [
       squatExercise({
+        id: "core-trunk-control-anti-rotation-1",
         name: "Pallof press",
         intentCue: "Que la polea no te gire",
         coreLimbMovement: true,
@@ -6274,6 +6446,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.9, transverseAbdominis: 0.8, rectusAbdominis: 0.4, glutes: 0.3, shoulders: 0.2 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-rotation-2",
         name: "Half-kneeling Pallof press",
         coreLimbMovement: true,
         equipment: ["Banda elástica", "Polea"],
@@ -6285,6 +6458,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.9, transverseAbdominis: 0.8, glutes: 0.4, rectusAbdominis: 0.4, shoulders: 0.2 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-rotation-3",
         name: "Anti-rotation walkout",
         coreLimbMovement: true,
         equipment: ["Banda elástica", "Polea"],
@@ -6296,6 +6470,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.9, transverseAbdominis: 0.8, glutes: 0.4, shoulders: 0.3, adductors: 0.2 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-rotation-4",
         name: "Dead bug anti-rotation",
         coreLimbMovement: true,
         equipment: ["Banda elástica"],
@@ -6381,6 +6556,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Lateral flexion",
     exercises: [
       squatExercise({
+        id: "core-trunk-control-lateral-flexion-1",
         name: "Side bend",
         equipment: ["Mancuerna", "Polea"],
         technicalDescription:
@@ -6391,6 +6567,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.8, lumbarStabilizers: 0.5, transverseAbdominis: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-lateral-flexion-2",
         name: "45-degree side bend",
         equipment: ["Banco romano"],
         technicalDescription:
@@ -6401,6 +6578,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.8, lumbarStabilizers: 0.6, gluteMed: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-lateral-flexion-3",
         name: "Cable oblique crunch",
         equipment: ["Polea"],
         technicalDescription:
@@ -6418,6 +6596,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Anti-lateral flexion",
     exercises: [
       squatExercise({
+        id: "core-trunk-control-anti-lateral-flexion-1",
         name: "Side plank",
         intentCue: "Impide que la cadera caiga",
         equipment: ["Peso corporal"],
@@ -6429,6 +6608,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 1, transverseAbdominis: 0.8, gluteMed: 0.6, shoulders: 0.4, adductors: 0.2 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-lateral-flexion-2",
         name: "Side plank with reach",
         coreLimbMovement: true,
         equipment: ["Peso corporal"],
@@ -6440,6 +6620,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 1, transverseAbdominis: 0.8, gluteMed: 0.6, shoulders: 0.5, serratusAnterior: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-lateral-flexion-3",
         name: "Copenhagen plank",
         equipment: ["Banco", "Peso corporal"],
         technicalDescription:
@@ -6450,6 +6631,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { adductors: 0.9, obliques: 0.8, transverseAbdominis: 0.6, gluteMed: 0.4, shoulders: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-lateral-flexion-4",
         name: "Offset hold",
         equipment: ["Mancuerna", "Kettlebell"],
         technicalDescription:
@@ -6489,6 +6671,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Flexion-extension",
     exercises: [
       squatExercise({
+        id: "core-trunk-control-flexion-extension-1",
         name: "Crunch",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6499,6 +6682,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { rectusAbdominis: 0.8, obliques: 0.3, transverseAbdominis: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-flexion-extension-2",
         name: "Cable crunch",
         equipment: ["Polea"],
         technicalDescription:
@@ -6509,6 +6693,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { rectusAbdominis: 1, obliques: 0.4, transverseAbdominis: 0.4 }
       }),
       squatExercise({
+        id: "core-trunk-control-flexion-extension-3",
         name: "Reverse crunch",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6519,6 +6704,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { rectusAbdominis: 0.8, transverseAbdominis: 0.5, hipFlexors: 0.4, obliques: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-flexion-extension-4",
         name: "Hanging knee raise",
         equipment: ["Barra"],
         technicalDescription:
@@ -6529,6 +6715,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { rectusAbdominis: 0.8, hipFlexors: 0.7, transverseAbdominis: 0.5, lats: 0.3, forearms: 0.4 }
       }),
       squatExercise({
+        id: "core-trunk-control-flexion-extension-5",
         name: "Prone trunk extension",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6568,6 +6755,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Anti-flexion-extension",
     exercises: [
       squatExercise({
+        id: "core-trunk-control-anti-flexion-extension-1",
         name: "Dead bug",
         coreLimbMovement: true,
         equipment: ["Peso corporal", "Bloque de yoga", "Fitball"],
@@ -6579,6 +6767,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { transverseAbdominis: 0.9, rectusAbdominis: 0.6, hipFlexors: 0.3, obliques: 0.4, lumbarStabilizers: 0.5 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-flexion-extension-2",
         name: "Bird dog",
         coreLimbMovement: true,
         equipment: ["Peso corporal", "Banda elástica"],
@@ -6590,6 +6779,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { transverseAbdominis: 0.8, lumbarStabilizers: 0.7, glutes: 0.4, shoulders: 0.3, obliques: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-flexion-extension-3",
         name: "Plank",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6600,6 +6790,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { transverseAbdominis: 0.9, rectusAbdominis: 0.7, shoulders: 0.4, glutes: 0.3, serratusAnterior: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-flexion-extension-4",
         name: "Hollow hold",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6610,6 +6801,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { rectusAbdominis: 0.9, transverseAbdominis: 0.8, hipFlexors: 0.4, obliques: 0.4 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-flexion-extension-5",
         name: "Ab wheel rollout",
         intentCue: "Aleja la rueda manteniendo el tronco firme",
         coreLimbMovement: true,
@@ -6686,7 +6878,7 @@ export const exerciseLibrary: ExerciseDefinition[] = exerciseGroups.flatMap((gro
     allowedSessionSections,
     bodyRegion: patternBodyRegions[group.pattern],
     exerciseType,
-    id: exercise.id ?? `${group.slug}-${index + 1}`,
+    id: exercise.id,
     pattern: group.pattern,
     block: group.block,
     rank: index + 1
