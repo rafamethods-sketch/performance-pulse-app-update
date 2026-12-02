@@ -6403,6 +6403,96 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     ]
   },
   {
+    slug: "mobility-neurodynamics",
+    pattern: "Mobility / Movement Prep",
+    block: "Integrated mobility",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "neurodynamics",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-neurodynamic-sciatic-nerve-slider",
+        name: "Deslizamiento neural del nervio ciático",
+        equipment: ["Silla"],
+        technicalDescription:
+          "Sentado en una silla estable con el tronco erguido, extender lentamente una rodilla mientras se orienta el pie en flexión plantar; al volver a flexionar la rodilla, llevar el tobillo suavemente hacia dorsiflexión. Alternar ambos extremos como un deslizamiento, sin mantener simultáneamente rodilla extendida y tobillo en dorsiflexión. Realizar movimientos suaves en un rango tolerable y detenerse ante dolor, hormigueo creciente o síntomas persistentes. Los signos neurológicos, lesiones o síntomas relevantes requieren valoración profesional adecuada.",
+        errorsToAvoid: ["Combinar extensión de rodilla y dorsiflexión mantenidas", "Forzar el rango", "Moverse con rebotes", "Continuar si aumentan los síntomas"],
+        primaryMuscles: ["Caderas", "Isquiosurales"],
+        secondaryMuscles: ["Gemelos", "Tobillos"],
+        fatigueMap: { hips: 0.05, hamstrings: 0.05, calves: 0.05, ankles: 0.05 },
+        variants: [{
+          id: "neurodynamic-sciatic-slider-variant-supine",
+          name: "Deslizamiento ciático tumbado",
+          type: "stance",
+          difficulty: "basic",
+          equipment: ["Colchoneta", "Cinta de estiramiento"],
+          description: "Tumbado boca arriba, sostener el muslo en una flexión cómoda y coordinar extensión de rodilla con flexión plantar, regresando con flexión de rodilla y dorsiflexión suave.",
+          coachingNotes: "Sujetar el muslo o usar una cinta sin tirar de la pierna; no convertir la secuencia en un estiramiento mantenido."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-neurodynamic-median-nerve-slider",
+        name: "Deslizamiento neural del nervio mediano",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "De pie o sentado, mantener el hombro bajo y ligeramente separado del tronco, con el codo flexionado y la mano en una posición cómoda. Extender gradualmente el codo mientras se relajan muñeca y dedos; al flexionar de nuevo el codo, acompañar con una extensión suave de muñeca y dedos. La coordinación debe producir un deslizamiento alterno, no una tensión máxima simultánea. Detenerse ante dolor, hormigueo creciente o síntomas persistentes y solicitar valoración profesional ante signos neurológicos o síntomas relevantes.",
+        errorsToAvoid: ["Elevar o llevar atrás el hombro", "Extender a la vez codo, muñeca y dedos al máximo", "Forzar la muñeca", "Continuar si aumentan los síntomas"],
+        primaryMuscles: ["Hombros", "Antebrazos"],
+        secondaryMuscles: ["Pectoral", "Bíceps"],
+        fatigueMap: { shoulders: 0.05, forearms: 0.05, chest: 0.05, biceps: 0.05 },
+        variants: [{
+          id: "neurodynamic-median-slider-variant-supported",
+          name: "Deslizamiento mediano con brazo apoyado",
+          type: "support",
+          difficulty: "basic",
+          equipment: ["Mesa"],
+          description: "Apoyar parcialmente el brazo sobre una superficie estable para reducir la demanda de sostén del hombro durante la misma coordinación de codo y muñeca.",
+          coachingNotes: "Elegir una altura que permita mantener el hombro relajado y un recorrido pequeño y tolerable."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-neurodynamic-ulnar-nerve-slider",
+        name: "Deslizamiento neural del nervio cubital",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "De pie o sentado, mantener el hombro relajado y el brazo ligeramente separado del tronco. Al flexionar el codo, permitir que la muñeca se relaje hacia flexión; al abrir el codo, acompañar con una extensión suave de muñeca. Usar un recorrido corto que alterne la carga entre ambos extremos sin buscar una posición final intensa. Detenerse ante dolor, hormigueo creciente o síntomas persistentes y requerir valoración profesional cuando existan signos neurológicos, lesión o síntomas relevantes.",
+        errorsToAvoid: ["Llevar el codo y la mano a una posición final forzada", "Elevar el hombro", "Mantener la muñeca rígida", "Continuar si aumentan los síntomas"],
+        primaryMuscles: ["Hombros", "Antebrazos"],
+        secondaryMuscles: ["Tríceps", "Bíceps"],
+        fatigueMap: { shoulders: 0.05, forearms: 0.05, triceps: 0.05, biceps: 0.05 },
+        variants: [{
+          id: "neurodynamic-ulnar-slider-variant-seated",
+          name: "Deslizamiento cubital sentado",
+          type: "stance",
+          difficulty: "basic",
+          equipment: ["Silla"],
+          description: "Realizar la misma coordinación sentado con los pies apoyados para facilitar el control del tronco y del hombro.",
+          coachingNotes: "Mantener el cuello neutro y evitar acercar la mano a la cara como objetivo de rango."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-neurodynamic-radial-nerve-slider",
+        name: "Deslizamiento neural del nervio radial",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "De pie o sentado, mantener el hombro relajado y el brazo próximo al costado. Extender gradualmente el codo mientras se permite que la muñeca se desplace hacia extensión; al flexionar el codo, acompañar con una flexión suave de muñeca. Alternar ambos movimientos con un rango pequeño, sin añadir depresión forzada del hombro ni rotaciones extremas. Detenerse ante dolor, hormigueo creciente o síntomas persistentes y solicitar valoración profesional ante signos neurológicos, lesiones o síntomas relevantes.",
+        errorsToAvoid: ["Deprimir el hombro con fuerza", "Combinar codo extendido y muñeca flexionada al máximo", "Usar movimientos bruscos", "Continuar si aumentan los síntomas"],
+        primaryMuscles: ["Hombros", "Antebrazos"],
+        secondaryMuscles: ["Tríceps"],
+        fatigueMap: { shoulders: 0.05, forearms: 0.05, triceps: 0.05 },
+        variants: [{
+          id: "neurodynamic-radial-slider-variant-seated",
+          name: "Deslizamiento radial sentado",
+          type: "stance",
+          difficulty: "basic",
+          equipment: ["Silla"],
+          description: "Ejecutar la coordinación sentado con el tronco estable para reducir demandas de equilibrio y controlar mejor el recorrido.",
+          coachingNotes: "Mantener hombro y cuello relajados y limitar el movimiento ante cualquier aumento de síntomas."
+        }]
+      })
+    ]
+  },
+  {
     slug: "mobility-foam-roller-myofascial-lower-body",
     pattern: "Mobility / Movement Prep",
     block: "Hip mobility & activation",
