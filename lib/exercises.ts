@@ -6161,47 +6161,49 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     exercises: [
       squatExercise({
         id: "mobility-movement-prep-neck-spine-3",
-        name: "Rotación torácica sentado con brazos en pecho",
-        equipment: ["Peso corporal", "Silla"],
+        name: "Rotación torácica",
+        searchAliases: [
+          "Rotación torácica sentado con brazos en pecho",
+          "Rotación torácica tumbado lateral (Open book)",
+          "Rotación torácica semiarrodillado en pared",
+          "Rotación torácica en cuadrupedia"
+        ],
+        equipment: ["Peso corporal", "Silla", "Pared"],
         technicalDescription:
-          "Ejercicio básico de rotación torácica en sedestación. Sentarse con pelvis estable, cruzar brazos sobre el pecho y rotar el tronco hacia un lado y otro sin compensar con la pelvis.",
+          "Sentado en una silla estable, mantener la pelvis fija, cruzar los brazos sobre el pecho y rotar el tronco hacia un lado y otro desde la región torácica. Conservar el cuello relajado y evitar compensaciones lumbares.",
         errorsToAvoid: ["Girar la pelvis", "Inclinar el tronco", "Elevar los hombros", "Forzar el cuello", "Hacer el movimiento rápido y sin control"],
         primaryMuscles: ["Columna torácica"],
         secondaryMuscles: ["Core", "Erectores espinales", "Oblicuos"],
-        fatigueMap: { core: 0.2, spinalErectors: 0.15, obliques: 0.2 }
-      }),
-      squatExercise({
-        id: "mobility-movement-prep-neck-spine-4",
-        name: "Rotación torácica tumbado lateral (Open book)",
-        equipment: ["Peso corporal"],
-        technicalDescription:
-          "Ejercicio de movilidad torácica en decúbito lateral. Mantener rodillas flexionadas y pelvis estable, abrir el brazo y el pecho hacia el techo y hacia atrás como si se abriera un libro.",
-        errorsToAvoid: ["Despegar las rodillas", "Girar la pelvis", "Arquear la zona lumbar", "Forzar el hombro", "Mover solo el brazo sin rotar el tronco"],
-        primaryMuscles: ["Columna torácica"],
-        secondaryMuscles: ["Core", "Erectores espinales", "Oblicuos"],
-        fatigueMap: { core: 0.15, spinalErectors: 0.15, obliques: 0.2 }
-      }),
-      squatExercise({
-        id: "mobility-movement-prep-thoracic-trunk-mobility-3",
-        name: "Rotación torácica semiarrodillado en pared",
-        equipment: ["Pared"],
-        technicalDescription:
-          "Variante típica de open book en posición semiarrodillada junto a una pared. Mantener pelvis estable, usar la pared como referencia y abrir el pecho rotando desde la columna torácica. Puede hacerse también sin pared como variante.",
-        errorsToAvoid: ["Rotar la pelvis", "Perder la posición semiarrodillada", "Inclinar el tronco", "Forzar el hombro contra la pared", "Mover solo el brazo sin acompañar con el pecho"],
-        primaryMuscles: ["Columna torácica"],
-        secondaryMuscles: ["Core", "Erectores espinales", "Oblicuos", "Glúteos"],
-        fatigueMap: { core: 0.2, spinalErectors: 0.15, obliques: 0.2, glutes: 0.1 }
-      }),
-      squatExercise({
-        id: "mobility-movement-prep-neck-spine-5",
-        name: "Rotación torácica en cuadrupedia",
-        equipment: ["Peso corporal"],
-        technicalDescription:
-          "Ejercicio de movilidad torácica en cuadrupedia. Desde apoyo de manos y rodillas, rotar el tronco llevando el codo o la mano hacia el techo manteniendo pelvis y zona lumbar controladas.",
-        errorsToAvoid: ["Hundir la zona lumbar", "Desplazar demasiado el peso", "Rotar la pelvis", "Forzar el cuello", "Mover solo el brazo sin rotación torácica"],
-        primaryMuscles: ["Columna torácica"],
-        secondaryMuscles: ["Core", "Erectores espinales", "Oblicuos", "Hombros"],
-        fatigueMap: { core: 0.2, spinalErectors: 0.15, obliques: 0.2, shoulders: 0.1 }
+        fatigueMap: { core: 0.2, spinalErectors: 0.15, obliques: 0.2 },
+        variants: [
+          {
+            id: "thoracic-rotation-variant-open-book",
+            name: "Rotación torácica Open Book",
+            type: "stance",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description: "En decúbito lateral con las rodillas flexionadas y juntas, abrir el brazo y el pecho hacia el techo y hacia atrás manteniendo la pelvis estable.",
+            coachingNotes: "Evitar despegar las rodillas, girar la pelvis, arquear la zona lumbar, forzar el hombro o mover solo el brazo sin rotar el tronco."
+          },
+          {
+            id: "thoracic-rotation-variant-quadruped",
+            name: "Rotación torácica en cuadrupedia",
+            type: "stance",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description: "Desde apoyo de manos y rodillas, rotar el tronco llevando el codo o la mano hacia el techo mientras pelvis y región lumbar permanecen controladas.",
+            coachingNotes: "Evitar hundir la zona lumbar, desplazar demasiado el peso, rotar la pelvis, forzar el cuello o mover solo el brazo."
+          },
+          {
+            id: "thoracic-rotation-variant-half-kneeling",
+            name: "Rotación torácica semiarrodillado",
+            type: "stance",
+            difficulty: "intermediate",
+            equipment: ["Pared", "Peso corporal"],
+            description: "En posición semiarrodillada, usar la pared como referencia externa y abrir el pecho mediante rotación torácica; también puede realizarse sin pared si se conserva el control.",
+            coachingNotes: "Mantener pelvis y equilibrio estables; evitar inclinar el tronco, forzar el hombro contra la pared o mover solo el brazo sin acompañar con el pecho."
+          }
+        ]
       }),
       squatExercise({
         id: "mobility-movement-prep-thoracic-trunk-mobility-5",
