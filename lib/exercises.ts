@@ -6258,6 +6258,151 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     ]
   },
   {
+    slug: "mobility-passive-stretching",
+    pattern: "Mobility / Movement Prep",
+    block: "Integrated mobility",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "passive_stretching",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-passive-stretch-hip-flexors",
+        name: "Estiramiento de flexores de cadera",
+        equipment: ["Colchoneta"],
+        technicalDescription:
+          "Desde semiarrodillado, realizar una ligera retroversión pélvica y desplazar el cuerpo hacia delante hasta notar una tensión tolerable en la parte anterior de la cadera de la pierna apoyada. Mantener el tronco alto y usar un apoyo estable si es necesario.",
+        errorsToAvoid: ["Arquear la zona lumbar", "Perder la retroversión pélvica", "Forzar el avance de la pelvis", "Apoyar la rodilla sobre una superficie incómoda"],
+        primaryMuscles: ["Flexores de cadera"],
+        secondaryMuscles: ["Cuádriceps"],
+        fatigueMap: { hipFlexors: 0.1, quadriceps: 0.05 },
+        variants: [{
+          id: "passive-stretch-hip-flexors-variant-couch",
+          name: "Couch stretch",
+          type: "stance",
+          difficulty: "intermediate",
+          equipment: ["Pared", "Colchoneta"],
+          description: "Apoyar el pie posterior en una pared o superficie estable para aumentar la flexión de rodilla y el énfasis sobre recto femoral además de los flexores de cadera.",
+          coachingNotes: "Separarse de la pared lo necesario para conservar pelvis y zona lumbar controladas, sin buscar dolor en rodilla o cadera."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-hamstrings",
+        name: "Estiramiento de isquiosurales",
+        equipment: ["Cinta de estiramiento"],
+        technicalDescription:
+          "Tumbado boca arriba, elevar una pierna con ayuda de una cinta manteniendo pelvis estable y rodilla en una extensión cómoda. Acercar la pierna solo hasta notar tensión tolerable en la parte posterior del muslo.",
+        errorsToAvoid: ["Elevar la pelvis", "Forzar la rodilla en extensión", "Tirar bruscamente de la cinta", "Buscar dolor detrás de la rodilla"],
+        primaryMuscles: ["Isquiosurales"],
+        secondaryMuscles: ["Gemelos"],
+        fatigueMap: { hamstrings: 0.1, calves: 0.05 },
+        variants: [
+          { id: "passive-stretch-hamstrings-variant-seated", name: "Isquiosurales sentado", type: "stance", difficulty: "basic", equipment: ["Banco"], description: "Sentarse con una pierna extendida y bascular el tronco desde la cadera manteniendo la espalda larga.", coachingNotes: "Usar un asiento estable y reducir el alcance si la pelvis se redondea." },
+          { id: "passive-stretch-hamstrings-variant-standing", name: "Isquiosurales de pie con pierna adelantada", type: "stance", difficulty: "basic", equipment: ["Apoyo estable"], description: "Adelantar una pierna con el talón apoyado y realizar una bisagra corta de cadera sobre la pierna de apoyo.", coachingNotes: "Mantener equilibrio con pared o silla y evitar redondear la espalda." },
+          { id: "passive-stretch-hamstrings-variant-elevated", name: "Isquiosurales con apoyo elevado", type: "support", difficulty: "intermediate", equipment: ["Banco", "Cajón"], description: "Apoyar el talón sobre una superficie estable y orientar el tronco desde la cadera sin elevarla en exceso.", coachingNotes: "Elegir una altura que permita estabilidad y tensión tolerable."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-adductors",
+        name: "Estiramiento de aductores",
+        equipment: ["Colchoneta"],
+        technicalDescription:
+          "Sentado en posición de mariposa, unir las plantas de los pies y permitir que las rodillas desciendan dentro de un rango cómodo. Mantener el tronco largo y ajustar la distancia de los pies sin empujar las rodillas.",
+        errorsToAvoid: ["Empujar las rodillas con las manos", "Redondear el tronco para ganar rango", "Forzar la apertura de cadera", "Usar rebotes"],
+        primaryMuscles: ["Aductores"],
+        secondaryMuscles: ["Caderas"],
+        fatigueMap: { adductors: 0.1, hips: 0.05 },
+        variants: [
+          { id: "passive-stretch-adductors-variant-frog", name: "Estiramiento de aductores en rana", type: "stance", difficulty: "intermediate", equipment: ["Colchoneta"], description: "Desde cuadrupedia, separar las rodillas y desplazar la pelvis lentamente hacia atrás con pies y rodillas apoyados de forma cómoda.", coachingNotes: "Acolchar las rodillas y limitar la apertura si aparece presión articular." },
+          { id: "passive-stretch-adductors-variant-standing-lateral", name: "Aductores de pie con desplazamiento lateral", type: "stance", difficulty: "basic", equipment: ["Apoyo estable"], description: "Desde una posición amplia, flexionar una rodilla y desplazar la pelvis lateralmente manteniendo la pierna contraria extendida de forma cómoda.", coachingNotes: "Usar apoyo estable, mantener ambos pies asentados y evitar colapsar la rodilla flexionada." }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-calves-soleus",
+        name: "Estiramiento de gemelos y sóleo",
+        equipment: ["Pared"],
+        technicalDescription:
+          "Frente a una pared, retrasar una pierna con el talón apoyado y la rodilla extendida de forma cómoda. Desplazar el cuerpo hacia delante manteniendo el pie orientado al frente hasta notar tensión tolerable en la pantorrilla.",
+        errorsToAvoid: ["Levantar el talón", "Girar el pie hacia fuera", "Bloquear la rodilla con fuerza", "Forzar el tobillo"],
+        primaryMuscles: ["Gemelos"],
+        secondaryMuscles: ["Sóleo", "Tobillos"],
+        fatigueMap: { calves: 0.1, soleus: 0.05, ankles: 0.05 },
+        variants: [
+          { id: "passive-stretch-calves-soleus-variant-bent-knee", name: "Sóleo con rodilla flexionada", type: "stance", difficulty: "basic", equipment: ["Pared"], description: "Mantener el talón apoyado y flexionar la rodilla posterior para aumentar el énfasis sobre el sóleo.", coachingNotes: "Conservar el arco del pie y una flexión cómoda sin desplazar el talón." },
+          { id: "passive-stretch-calves-soleus-variant-step", name: "Pantorrilla con apoyo en escalón", type: "support", difficulty: "intermediate", equipment: ["Escalón", "Barandilla"], description: "Apoyar el antepié en un escalón y permitir un descenso controlado del talón usando una barandilla u otro apoyo estable.", coachingNotes: "No dejar caer el talón ni usar esta posición si falta equilibrio o control."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-glutes",
+        name: "Estiramiento de glúteos en figura 4",
+        equipment: ["Colchoneta"],
+        technicalDescription:
+          "Tumbado boca arriba, cruzar un tobillo sobre el muslo contrario y acercar la pierna de apoyo hacia el tronco hasta notar una tensión tolerable en la región glútea. Mantener cabeza y pelvis apoyadas.",
+        errorsToAvoid: ["Presionar la rodilla cruzada", "Elevar la pelvis", "Tensar el cuello", "Forzar la rotación de cadera"],
+        primaryMuscles: ["Glúteos"],
+        secondaryMuscles: ["Rotadores de cadera"],
+        fatigueMap: { glutes: 0.1, hips: 0.05 },
+        variants: [{ id: "passive-stretch-glutes-variant-seated", name: "Figura 4 sentado", type: "stance", difficulty: "basic", equipment: ["Silla"], description: "Sentado en una silla estable, cruzar el tobillo sobre el muslo contrario e inclinar el tronco desde la cadera.", coachingNotes: "Mantener el pie de apoyo estable y elegir una altura de silla que permita control." }]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-pectoral",
+        name: "Estiramiento de pectoral en marco de puerta",
+        equipment: ["Marco de puerta", "Pared"],
+        technicalDescription:
+          "Apoyar el antebrazo en un marco de puerta o pared con el hombro en una posición cómoda y avanzar o girar suavemente el tronco hasta notar tensión tolerable en el pectoral. Mantener hombro alejado de la oreja.",
+        errorsToAvoid: ["Forzar el hombro hacia atrás", "Arquear la zona lumbar", "Elevar el hombro", "Girar con impulso"],
+        primaryMuscles: ["Pectoral"],
+        secondaryMuscles: ["Deltoides anterior"],
+        fatigueMap: { chest: 0.1, anteriorDelts: 0.05 },
+        variants: [
+          { id: "passive-stretch-pectoral-variant-low-arm", name: "Pectoral con brazo bajo", type: "stance", difficulty: "basic", equipment: ["Marco de puerta", "Pared"], description: "Colocar el brazo por debajo de la altura del hombro para modificar el ángulo de tensión.", coachingNotes: "Mantener el hombro centrado y usar un giro pequeño del tronco." },
+          { id: "passive-stretch-pectoral-variant-high-arm", name: "Pectoral con brazo alto", type: "stance", difficulty: "intermediate", equipment: ["Marco de puerta", "Pared"], description: "Elevar el apoyo por encima de la altura del hombro solo si existe un rango cómodo y controlado.", coachingNotes: "Reducir la altura ante molestia anterior o elevación compensatoria del hombro." }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-quadriceps",
+        name: "Estiramiento de cuádriceps de pie",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "De pie, flexionar una rodilla y acercar el talón hacia el glúteo sujetando el tobillo o el empeine. Mantener las rodillas próximas, la pelvis controlada y usar un apoyo estable cuando sea necesario.",
+        errorsToAvoid: ["Arquear la zona lumbar", "Separar mucho las rodillas", "Tirar con fuerza del pie", "Perder el equilibrio"],
+        primaryMuscles: ["Cuádriceps"],
+        secondaryMuscles: ["Flexores de cadera"],
+        fatigueMap: { quadriceps: 0.1, hipFlexors: 0.05 },
+        variants: [
+          { id: "passive-stretch-quadriceps-variant-wall-support", name: "Cuádriceps con apoyo en pared", type: "support", difficulty: "basic", equipment: ["Pared"], description: "Mantener una mano apoyada en la pared para estabilizar la posición de pie.", coachingNotes: "Situarse cerca del apoyo antes de elevar el pie." },
+          { id: "passive-stretch-quadriceps-variant-chair-support", name: "Cuádriceps con apoyo en silla", type: "support", difficulty: "basic", equipment: ["Silla"], description: "Usar el respaldo de una silla estable como apoyo durante el estiramiento.", coachingNotes: "Comprobar que la silla no pueda deslizarse."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-triceps",
+        name: "Estiramiento de tríceps por encima de la cabeza",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Elevar un brazo, flexionar el codo y orientar la mano hacia la espalda. Con la otra mano, acompañar suavemente el codo sin tirar de él, manteniendo costillas y cuello en posición cómoda.",
+        errorsToAvoid: ["Empujar con fuerza el codo", "Arquear la zona lumbar", "Adelantar la cabeza", "Elevar el hombro hacia la oreja"],
+        primaryMuscles: ["Tríceps"],
+        secondaryMuscles: ["Hombros"],
+        fatigueMap: { triceps: 0.1, shoulders: 0.05 },
+        variants: [{ id: "passive-stretch-triceps-variant-seated", name: "Tríceps sentado", type: "stance", difficulty: "basic", equipment: ["Silla"], description: "Realizar la misma posición sentado en una silla estable para reducir la demanda de equilibrio.", coachingNotes: "Mantener pies apoyados y evitar compensar con extensión lumbar." }]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-posterior-shoulder",
+        name: "Estiramiento posterior de hombro",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Cruzar un brazo por delante del pecho y acompañarlo suavemente con el brazo contrario por encima del codo. Mantener el hombro alejado de la oreja y el tronco orientado al frente.",
+        errorsToAvoid: ["Presionar directamente el codo", "Elevar el hombro", "Rotar el tronco", "Forzar el brazo contra el pecho"],
+        primaryMuscles: ["Deltoides posterior"],
+        secondaryMuscles: ["Manguito rotador", "Espalda alta"],
+        fatigueMap: { rearDelts: 0.1, rotatorCuff: 0.05, upperBack: 0.05 },
+        variants: [{ id: "passive-stretch-posterior-shoulder-variant-seated", name: "Hombro posterior sentado", type: "stance", difficulty: "basic", equipment: ["Silla"], description: "Realizar el cruce del brazo sentado en una silla estable para facilitar el control del tronco.", coachingNotes: "Mantener ambos pies apoyados y el hombro relajado." }]
+      })
+    ]
+  },
+  {
     slug: "mobility-foam-roller-myofascial-lower-body",
     pattern: "Mobility / Movement Prep",
     block: "Hip mobility & activation",
