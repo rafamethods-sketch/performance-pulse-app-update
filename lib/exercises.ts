@@ -162,6 +162,7 @@ export type ExerciseDefinition = {
   plyometricType?: PlyometricType;
   primaryMuscles: string[];
   rank: number;
+  searchAliases?: string[];
   secondaryMuscles: string[];
   technicalDescription: string;
   allowedSessionSections: SessionExerciseSection[];
@@ -6094,36 +6095,48 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     exercises: [
       squatExercise({
         id: "mobility-movement-prep-lower-body-1",
-        name: "Dorsiflexión de tobillo asistida semiarrodillado",
-        equipment: ["Mancuerna"],
+        name: "Dorsiflexión de tobillo semiarrodillado",
+        searchAliases: [
+          "Dorsiflexión de tobillo asistida semiarrodillado",
+          "Dorsiflexión resistida con superband",
+          "Dorsiflexión de tobillo con abducción de cadera semiarrodillado"
+        ],
+        equipment: ["Peso corporal", "Mancuerna", "Superband"],
         technicalDescription:
-          "Ejercicio de movilidad de dorsiflexión en posición semiarrodillada. Llevar la rodilla hacia delante sobre el pie usando una mancuerna como asistencia o carga suave, manteniendo el talón apoyado y controlando la alineación de la rodilla.",
+          "En posición semiarrodillada, llevar la rodilla hacia delante sobre el pie manteniendo el talón apoyado, el arco del pie estable y la rodilla alineada con su dirección. Realizar el movimiento con peso corporal o seleccionar una variante compatible de asistencia o posición.",
         errorsToAvoid: ["Levantar el talón", "Colapsar la rodilla hacia dentro", "Girar el pie", "Usar demasiada carga", "Perder control del rango final"],
         primaryMuscles: ["Tobillo"],
         secondaryMuscles: ["Gemelos", "Cuádriceps", "Glúteos", "Core"],
-        fatigueMap: { calves: 0.2, quadriceps: 0.1, glutes: 0.1, core: 0.1 }
-      }),
-      squatExercise({
-        id: "mobility-movement-prep-ankle-mobility-2",
-        name: "Dorsiflexión resistida con superband",
-        equipment: ["Superband"],
-        technicalDescription:
-          "Ejercicio de movilidad de tobillo con resistencia/asistencia de superband. Colocar la banda para facilitar el deslizamiento articular y llevar la rodilla hacia delante manteniendo el talón apoyado.",
-        errorsToAvoid: ["Colocar mal la banda", "Perder apoyo del talón", "Colapsar la rodilla hacia dentro", "Hacer rebotes sin control", "Forzar dolor en el tobillo"],
-        primaryMuscles: ["Tobillo"],
-        secondaryMuscles: ["Gemelos", "Cuádriceps", "Core"],
-        fatigueMap: { calves: 0.2, quadriceps: 0.1, core: 0.1 }
-      }),
-      squatExercise({
-        id: "mobility-movement-prep-ankle-mobility-3",
-        name: "Dorsiflexión de tobillo con abducción de cadera semiarrodillado",
-        equipment: ["Peso corporal"],
-        technicalDescription:
-          "Ejercicio de movilidad combinada de tobillo y cadera. En posición semiarrodillada, llevar la rodilla hacia delante y ligeramente hacia fuera, buscando dorsiflexión y apertura de cadera con control.",
-        errorsToAvoid: ["Levantar el talón", "Perder alineación pie-rodilla", "Rotar la pelvis", "Forzar demasiado la cadera", "Hacer el movimiento con impulso"],
-        primaryMuscles: ["Tobillo", "Caderas"],
-        secondaryMuscles: ["Gemelos", "Glúteo medio", "Aductores", "Core"],
-        fatigueMap: { calves: 0.2, gluteMed: 0.25, adductors: 0.15, core: 0.1 }
+        fatigueMap: { calves: 0.2, quadriceps: 0.1, glutes: 0.1, core: 0.1 },
+        variants: [
+          {
+            id: "ankle-dorsiflexion-half-kneeling-variant-dumbbell",
+            name: "Dorsiflexión semiarrodillada con mancuerna",
+            type: "support",
+            difficulty: "basic",
+            equipment: ["Mancuerna"],
+            description: "Usar una mancuerna como asistencia o carga suave mientras la rodilla avanza sobre el pie con el talón apoyado.",
+            coachingNotes: "La mancuerna no debe alterar la alineación ni forzar el rango final."
+          },
+          {
+            id: "ankle-dorsiflexion-half-kneeling-variant-superband",
+            name: "Dorsiflexión semiarrodillada asistida con superband",
+            type: "support",
+            difficulty: "intermediate",
+            equipment: ["Superband"],
+            description: "Colocar la superband alrededor de la parte anterior del tobillo y anclarla por detrás para aplicar una tracción suave mientras la rodilla avanza sobre el pie.",
+            coachingNotes: "Usar la banda como asistencia a la movilización, no como resistencia muscular; mantener talón y pie estables y evitar presión incómoda."
+          },
+          {
+            id: "ankle-dorsiflexion-half-kneeling-variant-hip-opening",
+            name: "Dorsiflexión semiarrodillada con apertura de cadera",
+            type: "direction",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description: "Orientar la rodilla ligeramente hacia fuera durante el avance para combinar dorsiflexión y apertura controlada de cadera.",
+            coachingNotes: "Mantener pie y talón apoyados, acompañar la dirección con la rodilla y evitar rotar la pelvis o forzar la cadera."
+          }
+        ]
       }),
       squatExercise({
         id: "mobility-movement-prep-ankle-mobility-4",
@@ -7578,6 +7591,7 @@ function getExerciseSearchText(exercise: ExerciseDefinition) {
       exercise.block,
       exercise.bodyRegion,
       exercise.exerciseType,
+      ...(exercise.searchAliases ?? []),
       ...exercise.equipment,
       ...exercise.primaryMuscles,
       ...exercise.secondaryMuscles

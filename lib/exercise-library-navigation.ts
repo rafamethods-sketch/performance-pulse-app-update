@@ -321,6 +321,10 @@ export function scoreExerciseLibrarySearch(exercise: ExerciseDefinition, query: 
   if (variantNames.some((variant) => variant === normalizedQuery)) return 650;
   if (variantNames.some((variant) => variant.includes(normalizedQuery))) return 550;
 
+  const exerciseAliases = (exercise.searchAliases ?? []).map(normalizeSearchValue);
+  if (exerciseAliases.some((alias) => alias === normalizedQuery)) return 650;
+  if (exerciseAliases.some((alias) => alias.includes(normalizedQuery))) return 550;
+
   const navigationText = normalizeSearchValue([
     getExerciseLibraryFamilyLabel(exercise),
     getExerciseLibraryGroupLabel(exercise),
