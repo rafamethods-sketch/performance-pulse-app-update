@@ -5921,10 +5921,11 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "mobility-movement-prep-lower-body-2",
-        name: "Circunducción de cadera sentado en silla",
+        name: "Hip CARs",
+        searchAliases: ["Circunducción de cadera sentado en silla"],
         equipment: ["Peso corporal", "Silla"],
         technicalDescription:
-          "Ejercicio de movilidad de cadera en posición sentada. Realizar círculos controlados con la cadera, combinando flexión, abducción y rotación sin compensar con el tronco.",
+          "Circunducción activa y controlada de cadera en posición sentada. Realizar círculos combinando flexión, abducción y rotación sin compensar con el tronco ni desplazar la pelvis.",
         errorsToAvoid: [
           "Inclinar el tronco para ganar rango",
           "Mover la pelvis en exceso",
@@ -5985,7 +5986,75 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ],
         primaryMuscles: ["Caderas", "Glúteo medio"],
         secondaryMuscles: ["Glúteos", "Aductores", "Core"],
-        fatigueMap: { gluteMed: 0.3, glutes: 0.2, adductors: 0.2, core: 0.15 }
+        fatigueMap: { gluteMed: 0.3, glutes: 0.2, adductors: 0.2, core: 0.15 },
+        variants: [
+          {
+            id: "hip-rotation-90-90-variant-hands-supported",
+            name: "Con apoyo de manos",
+            type: "support",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description:
+              "Realizar la rotación interna y externa en 90-90 usando las manos como apoyo para mantener el control de pelvis y tronco.",
+            coachingNotes:
+              "Usar el apoyo como regresión sin descargar por completo el movimiento de las caderas."
+          },
+          {
+            id: "hip-rotation-90-90-variant-no-hand-support",
+            name: "Sin apoyo de manos",
+            type: "support",
+            difficulty: "intermediate",
+            equipment: ["Peso corporal"],
+            description:
+              "Realizar la rotación interna y externa en 90-90 sin apoyo de manos, manteniendo pelvis y tronco controlados.",
+            coachingNotes:
+              "Progresar a esta ejecución solo cuando el cambio de lado pueda hacerse sin impulso ni compensación del tronco."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-hip-mobility-activation-seated-hip-rotation-block",
+        name: "Rotaciones de cadera en sedestación con bloque",
+        searchAliases: [
+          "Rotaciones de cadera sentado con bloque",
+          "Rotación interna de cadera sentado con bloque",
+          "Rotación externa de cadera sentado con bloque"
+        ],
+        equipment: ["Peso corporal", "Bloque de yoga"],
+        technicalDescription:
+          "Sentado con caderas y rodillas flexionadas, mantener un bloque de yoga entre las rodillas como referencia de posición. Mover el pie de forma controlada para producir rotación de cadera sin compensar con pelvis ni tronco.",
+        errorsToAvoid: [
+          "Separar o comprimir el bloque para crear movimiento",
+          "Rotar o inclinar la pelvis",
+          "Compensar con el tronco",
+          "Forzar la rodilla",
+          "Mover el pie con impulso"
+        ],
+        primaryMuscles: ["Caderas", "Glúteo medio"],
+        secondaryMuscles: ["Glúteos", "Aductores", "Core"],
+        fatigueMap: { gluteMed: 0.3, glutes: 0.2, adductors: 0.15, core: 0.15 },
+        variants: [
+          {
+            id: "seated-hip-rotation-block-variant-internal",
+            name: "Rotación interna",
+            type: "direction",
+            equipment: ["Bloque de yoga"],
+            description:
+              "Mover el pie hacia fuera de forma controlada para producir rotación interna de cadera, manteniendo rodillas y bloque como referencia estable.",
+            coachingNotes:
+              "La rotación debe proceder de la cadera; evitar desplazar la pelvis, inclinar el tronco o forzar la rodilla."
+          },
+          {
+            id: "seated-hip-rotation-block-variant-external",
+            name: "Rotación externa",
+            type: "direction",
+            equipment: ["Bloque de yoga"],
+            description:
+              "Mover el pie hacia dentro de forma controlada para producir rotación externa de cadera, manteniendo rodillas y bloque como referencia estable.",
+            coachingNotes:
+              "Mantener el contacto de referencia sin comprimir el bloque ni compensar con pelvis o tronco."
+          }
+        ]
       }),
       squatExercise({
         id: "mobility-movement-prep-hip-mobility-activation-hip-internal-rotation",
