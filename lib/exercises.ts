@@ -141,6 +141,7 @@ export type ExerciseDefinition = {
   bodyRegion: BodyRegion;
   block: ExerciseBlock;
   coreLimbMovement?: boolean;
+  defaultExecutionMode?: "completion_only" | "set_tracking";
   equipment: string[];
   errorsToAvoid: string[];
   exerciseType: ExerciseType;
@@ -4698,7 +4699,49 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         errorsToAvoid: ["Separar el codo", "Rotar el tronco", "Usar demasiada resistencia"],
         primaryMuscles: ["Manguito rotador"],
         secondaryMuscles: ["Deltoides posterior", "Trapecio inferior"],
-        fatigueMap: { rotatorCuff: 0.8, rearDelts: 0.3, lowerTraps: 0.2 }
+        fatigueMap: { rotatorCuff: 0.8, rearDelts: 0.3, lowerTraps: 0.2 },
+        variants: [
+          {
+            id: "external-shoulder-rotation-control-variant-arm-at-side",
+            name: "Brazo junto al cuerpo",
+            type: "stance",
+            difficulty: "basic",
+            equipment: ["Manual", "Banda elástica"],
+            description:
+              "Realizar rotación externa contra resistencia con el brazo junto al cuerpo y el codo flexionado, manteniendo el codo estable.",
+            coachingNotes:
+              "Usar una toalla fina entre codo y tronco si ayuda a conservar la posición sin elevar el hombro."
+          },
+          {
+            id: "external-shoulder-rotation-control-variant-abducted-90",
+            name: "Hombro abducido 90°",
+            type: "stance",
+            difficulty: "intermediate",
+            equipment: ["Manual", "Banda elástica", "Banco"],
+            description:
+              "Realizar rotación externa contra resistencia con el hombro abducido a 90° y el codo apoyado a la altura del hombro.",
+            coachingNotes:
+              "Mantener escápula, tronco y codo estables; reducir resistencia o rango si se eleva el hombro."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-shoulder-mobility-activation-scapular-retraction-band",
+        name: "Retracción escapular con goma",
+        defaultExecutionMode: "completion_only",
+        equipment: ["Banda elástica"],
+        technicalDescription:
+          "Ejercicio de control escapular resistido con banda elástica. Realizar retracción escapular manteniendo cuello relajado, costillas controladas y sin compensar con extensión lumbar.",
+        errorsToAvoid: [
+          "Encoger los hombros",
+          "Tirar con los brazos en vez de mover escápulas",
+          "Arquear la zona lumbar",
+          "Adelantar la cabeza",
+          "Usar demasiada tensión de banda"
+        ],
+        primaryMuscles: ["Espalda alta", "Trapecio"],
+        secondaryMuscles: ["Trapecio inferior", "Manguito rotador", "Hombros", "Core"],
+        fatigueMap: { upperBack: 0.3, traps: 0.25, lowerTraps: 0.2, rotatorCuff: 0.15, shoulders: 0.15, core: 0.1 }
       }),
       squatExercise({
         id: "pull-upper-body-pull-control-4",
@@ -5748,7 +5791,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         name: "Shoulder CARs",
         equipment: ["Peso corporal"],
         technicalDescription:
-          "Realiza círculos articulares lentos de hombro manteniendo costillas controladas. Busca rango activo sin compensar con tronco o cuello.",
+          "Realiza círculos articulares lentos de hombro manteniendo costillas controladas. Orienta progresivamente el pulgar durante el recorrido para acompañar la rotación del hombro sin convertirlo en una variante independiente. Busca rango activo sin compensar con tronco o cuello.",
         errorsToAvoid: ["Arquear lumbar", "Encoger hombros", "Acelerar el movimiento"],
         primaryMuscles: ["Hombros"],
         secondaryMuscles: ["Manguito rotador", "Trapecio superior"],
@@ -5757,30 +5800,13 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       squatExercise({
         id: "mobility-movement-prep-upper-body-2",
         name: "Scapular mobility drill",
-        equipment: ["Peso corporal", "Banda elástica"],
+        equipment: ["Peso corporal"],
         technicalDescription:
-          "Moviliza escápulas en retracción, protracción, elevación y depresión con control. Mantén cuello relajado y costillas estables.",
+          "Sin resistencia externa, moviliza las escápulas en retracción, protracción, elevación y depresión con control. Mantén cuello relajado, codos extendidos cuando corresponda y costillas estables.",
         errorsToAvoid: ["Encoger cuello", "Doblar codos si no toca", "Perder postura"],
         primaryMuscles: ["Escápulas"],
         secondaryMuscles: ["Serrato anterior", "Trapecio"],
         fatigueMap: { serratusAnterior: 0.3, traps: 0.2, shoulders: 0.2 }
-      }),
-      squatExercise({
-        id: "mobility-movement-prep-shoulder-mobility-activation-scapular-retraction-band",
-        name: "Retracción escapular con goma",
-        equipment: ["Banda elástica"],
-        technicalDescription:
-          "Ejercicio de activación y control escapular con banda elástica. Realizar retracción escapular manteniendo cuello relajado, costillas controladas y sin compensar con extensión lumbar.",
-        errorsToAvoid: [
-          "Encoger los hombros",
-          "Tirar con los brazos en vez de mover escápulas",
-          "Arquear la zona lumbar",
-          "Adelantar la cabeza",
-          "Usar demasiada tensión de banda"
-        ],
-        primaryMuscles: ["Espalda alta", "Trapecio"],
-        secondaryMuscles: ["Trapecio inferior", "Manguito rotador", "Hombros", "Core"],
-        fatigueMap: { upperBack: 0.3, traps: 0.25, lowerTraps: 0.2, rotatorCuff: 0.15, shoulders: 0.15, core: 0.1 }
       }),
       squatExercise({
         id: "mobility-movement-prep-upper-body-3",
@@ -5788,7 +5814,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         libraryTaxonomyReferences: ["foam_roller_mobility"],
         equipment: ["Pared", "Banda elástica"],
         technicalDescription:
-          "Desliza brazos por la pared manteniendo costillas controladas y escápulas activas. Busca elevación limpia sin arquear la espalda.",
+          "De pie mirando hacia la pared, apoya manos o antebrazos y desliza los brazos hacia arriba manteniendo costillas controladas y escápulas activas. Busca elevación limpia sin arquear la espalda ni girarte de espaldas a la pared.",
         errorsToAvoid: ["Arquear lumbar", "Elevar hombros en exceso", "Perder contacto con la pared"],
         primaryMuscles: ["Hombros", "Serrato anterior"],
         secondaryMuscles: ["Trapecio inferior", "Core"],
@@ -5810,9 +5836,9 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       squatExercise({
         id: "mobility-movement-prep-shoulder-mobility-activation-7",
         name: "Rotación interna y externa de hombro",
-        equipment: ["Peso corporal", "Pica", "Banda suave", "Pared", "Banco"],
+        equipment: ["Peso corporal", "Pared", "Banco"],
         technicalDescription:
-          "Ejercicio de movilidad y control de rotación interna y externa de hombro. Trabajar el rango disponible manteniendo escápula controlada y sin compensar con tronco o cuello. Puede realizarse sentado con referencia de pared como regresión para controlar mejor la rotación externa.",
+          "Ejercicio activo y sin resistencia para controlar la rotación interna o externa del hombro. Puede realizarse con el brazo junto al cuerpo o con el hombro abducido a 90° y el codo apoyado en pared o banco. Mantener escápula, codo y tronco estables.",
         errorsToAvoid: [
           "Adelantar la cabeza",
           "Elevar el hombro",
@@ -5822,14 +5848,57 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ],
         primaryMuscles: ["Manguito rotador"],
         secondaryMuscles: ["Hombros", "Espalda alta", "Core"],
-        fatigueMap: { rotatorCuff: 0.3, shoulders: 0.2, upperBack: 0.15, core: 0.1 }
+        fatigueMap: { rotatorCuff: 0.3, shoulders: 0.2, upperBack: 0.15, core: 0.1 },
+        variants: [
+          {
+            id: "active-shoulder-rotation-variant-external-arm-at-side",
+            name: "Rotación externa · brazo junto al cuerpo",
+            type: "direction",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description:
+              "Con el brazo junto al cuerpo y el codo flexionado, rotar externamente el hombro sin separar el codo ni girar el tronco.",
+            coachingNotes: "Mantener hombro relajado y escápula estable durante todo el recorrido activo."
+          },
+          {
+            id: "active-shoulder-rotation-variant-internal-arm-at-side",
+            name: "Rotación interna · brazo junto al cuerpo",
+            type: "direction",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description:
+              "Con el brazo junto al cuerpo y el codo flexionado, rotar internamente el hombro dentro del rango controlado.",
+            coachingNotes: "Evitar adelantar el hombro o usar el tronco para ampliar el recorrido."
+          },
+          {
+            id: "active-shoulder-rotation-variant-external-abducted-90",
+            name: "Rotación externa · hombro a 90°",
+            type: "direction",
+            difficulty: "intermediate",
+            equipment: ["Peso corporal", "Pared", "Banco"],
+            description:
+              "Sentado o de pie, apoyar el codo a la altura del hombro con el hombro abducido a 90° y realizar rotación externa activa.",
+            coachingNotes: "Mantener el codo apoyado, las costillas controladas y la escápula estable."
+          },
+          {
+            id: "active-shoulder-rotation-variant-internal-abducted-90",
+            name: "Rotación interna · hombro a 90°",
+            type: "direction",
+            difficulty: "intermediate",
+            equipment: ["Peso corporal", "Pared", "Banco"],
+            description:
+              "Sentado o de pie, apoyar el codo a la altura del hombro con el hombro abducido a 90° y realizar rotación interna activa.",
+            coachingNotes: "No elevar el hombro ni forzar la mano hacia delante a costa de la escápula o el tronco."
+          }
+        ]
       }),
       squatExercise({
         id: "mobility-movement-prep-shoulder-mobility-activation-external-rotation-band",
-        name: "Rotación externa con goma",
+        name: "Rotación externa con goma · brazo junto al cuerpo",
+        searchAliases: ["Rotación externa con goma", "External shoulder rotation manual/banded"],
         equipment: ["Banda elástica"],
         technicalDescription:
-          "Ejercicio de activación del manguito rotador con banda elástica. Mantener el codo próximo al cuerpo o apoyado según variante, controlar la escápula y realizar rotación externa sin compensar con tronco ni muñeca.",
+          "Con el brazo junto al cuerpo y el codo flexionado, realizar rotación externa contra una banda elástica manteniendo el codo estable y la escápula controlada, sin compensar con tronco ni muñeca.",
         errorsToAvoid: [
           "Separar excesivamente el codo",
           "Girar el tronco",
@@ -5843,10 +5912,11 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "mobility-movement-prep-upper-body-4",
-        name: "Movilidad de hombro con pica",
+        name: "Pasadas de hombro con pica",
+        searchAliases: ["Movilidad de hombro con pica"],
         equipment: ["Pica", "PVC", "Banda elástica"],
         technicalDescription:
-          "Ejercicio de movilidad global de hombro con pica, PVC o banda. Agrupa circunducciones de hombro, flexión máxima de hombro y pasadas tipo band shoulder dislocates, manteniendo costillas controladas y rango sin dolor.",
+          "Con agarre amplio sobre pica, PVC o banda, llevar los brazos desde delante del cuerpo hacia arriba y, si el rango lo permite, detrás del cuerpo antes de regresar. Mantener codos extendidos, costillas controladas y un recorrido continuo sin convertir la tarea en Shoulder CARs.",
         errorsToAvoid: [
           "Arquear la zona lumbar",
           "Elevar excesivamente los hombros",
@@ -5863,7 +5933,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         name: "Movilidad de hombro con superband",
         equipment: ["Superband"],
         technicalDescription:
-          "Ejercicio de movilidad y control escapulohumeral con superband. Agrupa variantes de antepulsión y retropulsión de hombro, incluyendo retropulsión con rotación, usando asistencia suave sin perder posición costal ni control escapular.",
+          "Movilidad asistida de hombro de pie con una superband anclada a una estructura estable. Seleccionar una dirección concreta y usar una tensión suave que permita mover el hombro sin perder posición costal ni control escapular.",
         errorsToAvoid: [
           "Usar demasiada tensión de banda",
           "Compensar con el tronco",
@@ -5873,7 +5943,73 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ],
         primaryMuscles: ["Hombros", "Manguito rotador"],
         secondaryMuscles: ["Espalda alta", "Core"],
-        fatigueMap: { shoulders: 0.25, rotatorCuff: 0.25, upperBack: 0.2, core: 0.1 }
+        fatigueMap: { shoulders: 0.25, rotatorCuff: 0.25, upperBack: 0.2, core: 0.1 },
+        variants: [
+          {
+            id: "shoulder-superband-mobility-variant-flexion",
+            name: "Antepulsión asistida",
+            type: "direction",
+            equipment: ["Superband"],
+            description:
+              "De pie y de espaldas a un anclaje bajo situado detrás, colocar la banda alrededor de la parte proximal del brazo y elevarlo en antepulsión dentro del rango controlado.",
+            coachingNotes:
+              "Alejarse solo lo necesario para obtener una asistencia suave; evitar extensión lumbar y elevación excesiva del hombro."
+          },
+          {
+            id: "shoulder-superband-mobility-variant-extension",
+            name: "Retropulsión asistida",
+            type: "direction",
+            equipment: ["Superband"],
+            description:
+              "De pie y mirando hacia un anclaje situado delante, colocar la banda alrededor de la parte proximal del brazo y desplazarlo hacia atrás en retropulsión controlada.",
+            coachingNotes:
+              "Mantener tronco y escápula controlados; no aumentar el recorrido mediante inclinación o rotación del cuerpo."
+          },
+          {
+            id: "shoulder-superband-mobility-variant-extension-rotation",
+            name: "Retropulsión con rotación",
+            type: "complex",
+            equipment: ["Superband"],
+            description:
+              "Desde la posición de retropulsión asistida, añadir únicamente la rotación de hombro que pueda controlarse sin desplazar la escápula ni el tronco.",
+            coachingNotes:
+              "Usar menos tensión y rango que en la retropulsión simple; detenerse si aparece dolor anterior de hombro."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-shoulder-mobility-activation-wall-angels",
+        name: "Wall Angels",
+        equipment: ["Pared"],
+        technicalDescription:
+          "De pie con la espalda contra la pared, mantener pelvis, tronco y cabeza apoyados dentro de una postura cómoda. Deslizar los brazos de forma controlada desde una posición baja hacia elevación y regreso sin perder el control de costillas ni forzar manos o codos contra la pared.",
+        errorsToAvoid: [
+          "Arquear la zona lumbar",
+          "Separar el tronco de la pared para ganar rango",
+          "Forzar manos o codos contra la pared",
+          "Elevar los hombros hacia las orejas",
+          "Mover los brazos con impulso"
+        ],
+        primaryMuscles: ["Hombros", "Serrato anterior"],
+        secondaryMuscles: ["Trapecio inferior", "Manguito rotador", "Core"],
+        fatigueMap: { shoulders: 0.2, serratusAnterior: 0.15, lowerTraps: 0.1, rotatorCuff: 0.1, core: 0.1 }
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-shoulder-mobility-activation-flexion-lift-off",
+        name: "Shoulder Flexion Lift-Off",
+        equipment: ["Banco"],
+        technicalDescription:
+          "Sentado frente a un banco, apoyar los brazos extendidos sobre la superficie y mantener costillas y pelvis controladas. Desde el rango disponible de flexión, despegar activamente uno o ambos brazos unos centímetros sin arquear la zona lumbar ni elevar los hombros.",
+        errorsToAvoid: [
+          "Arquear la zona lumbar para despegar los brazos",
+          "Elevar los hombros hacia las orejas",
+          "Flexionar los codos",
+          "Usar impulso",
+          "Forzar un rango doloroso"
+        ],
+        primaryMuscles: ["Hombros", "Serrato anterior"],
+        secondaryMuscles: ["Trapecio inferior", "Manguito rotador", "Core"],
+        fatigueMap: { shoulders: 0.3, serratusAnterior: 0.2, lowerTraps: 0.15, rotatorCuff: 0.15, core: 0.15 }
       }),
       squatExercise({
         id: "mobility-movement-prep-shoulder-mobility-activation-11",
