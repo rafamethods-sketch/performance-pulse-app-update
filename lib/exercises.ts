@@ -68,6 +68,8 @@ export type ExerciseBlock =
   | "Shoulder mobility & activation"
   | "Hip mobility & activation"
   | "Ankle mobility"
+  | "Wrist & hand mobility"
+  | "Unloaded ankle mobility"
   | "Thoracic & trunk mobility"
   | "Integrated mobility";
 
@@ -261,6 +263,8 @@ export const exerciseBlocks: ExerciseBlock[] = [
   "Shoulder mobility & activation",
   "Hip mobility & activation",
   "Ankle mobility",
+  "Wrist & hand mobility",
+  "Unloaded ankle mobility",
   "Thoracic & trunk mobility",
   "Integrated mobility"
 ];
@@ -5741,6 +5745,176 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     ]
   },
   {
+    slug: "upper-body-accessories-hand-control",
+    pattern: "Upper Body Accessories",
+    block: "Control / tolerancia",
+    exerciseType: "control",
+    exercises: [
+      squatExercise({
+        id: "upper-body-accessories-hand-control-finger-extension-band",
+        name: "Extensión de dedos con goma",
+        equipment: ["Goma de dedos"],
+        technicalDescription:
+          "Coloca una goma alrededor de los dedos y abre la mano de forma controlada contra su resistencia. Mantén la muñeca neutra y regula la tensión desde la prescripción, sin acelerar el regreso.",
+        errorsToAvoid: ["Flexionar la muñeca", "Abrir los dedos con impulso", "Perder control al cerrar", "Usar una resistencia que deforme la posición"],
+        primaryMuscles: ["Extensores de los dedos"],
+        secondaryMuscles: ["Antebrazos", "Manos"],
+        fatigueMap: { forearms: 0.35 },
+        variants: [{
+          id: "finger-extension-band-variant-seated-supported",
+          name: "Extensión de dedos con goma sentado y antebrazo apoyado",
+          type: "support",
+          difficulty: "basic",
+          equipment: ["Goma de dedos", "Mesa", "Silla"],
+          description: "Realizar la misma apertura resistida sentado, con el antebrazo apoyado y la mano libre fuera del borde de una mesa.",
+          coachingNotes: "Conservar la muñeca neutra y ajustar la resistencia en la prescripción."
+        }]
+      }),
+      squatExercise({
+        id: "upper-body-accessories-hand-control-finger-pinch",
+        name: "Pinza de dedos",
+        equipment: ["Pelota blanda", "Masilla terapéutica"],
+        technicalDescription:
+          "Comprime un material blando con un patrón de pinza definido, manteniendo la muñeca neutra y una presión gradual. La resistencia y el volumen se configuran en la prescripción.",
+        errorsToAvoid: ["Convertir la pinza en agarre global", "Flexionar la muñeca", "Aplicar presión brusca", "Perder la forma de la pinza"],
+        primaryMuscles: ["Dedos", "Pulgar"],
+        secondaryMuscles: ["Manos", "Antebrazos"],
+        fatigueMap: { forearms: 0.3 },
+        variants: [
+          {
+            id: "finger-pinch-variant-tip-to-tip",
+            name: "Pinza punta a punta",
+            type: "grip",
+            difficulty: "basic",
+            equipment: ["Pelota blanda", "Masilla terapéutica"],
+            description: "Comprimir el material entre la punta del pulgar y la punta de un dedo, sin colapsar las articulaciones.",
+            coachingNotes: "Mantener una pinza precisa y una presión progresiva."
+          },
+          {
+            id: "finger-pinch-variant-tripod",
+            name: "Pinza trípode",
+            type: "grip",
+            difficulty: "basic",
+            equipment: ["Pelota blanda", "Masilla terapéutica"],
+            description: "Comprimir el material entre pulgar, índice y corazón manteniendo los demás dedos relajados.",
+            coachingNotes: "Evitar convertir la tarea en un cierre completo de la mano."
+          },
+          {
+            id: "finger-pinch-variant-lateral",
+            name: "Pinza lateral",
+            type: "grip",
+            difficulty: "basic",
+            equipment: ["Pelota blanda", "Masilla terapéutica"],
+            description: "Comprimir el material entre el pulgar y el lado del índice con la muñeca estable.",
+            coachingNotes: "Mantener el pulgar alineado y no compensar con flexión de muñeca."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "upper-body-accessories-hand-control-global-grip",
+        name: "Agarre global con material blando",
+        equipment: ["Pelota blanda", "Masilla terapéutica"],
+        technicalDescription:
+          "Cierra todos los dedos y el pulgar alrededor de un material blando con presión gradual y vuelve a abrir la mano con control. Mantén la muñeca neutra y configura la resistencia en la prescripción.",
+        errorsToAvoid: ["Flexionar la muñeca", "Apretar de forma brusca", "No completar la apertura", "Usar un material demasiado resistente"],
+        primaryMuscles: ["Flexores de los dedos", "Manos"],
+        secondaryMuscles: ["Pulgar", "Antebrazos"],
+        fatigueMap: { forearms: 0.4 },
+        variants: [
+          {
+            id: "global-grip-variant-soft-ball",
+            name: "Agarre global con pelota blanda",
+            type: "material",
+            difficulty: "basic",
+            equipment: ["Pelota blanda"],
+            description: "Realizar el cierre global alrededor de una pelota blanda que permita conservar la posición de la muñeca.",
+            coachingNotes: "Regular la resistencia mediante la pelota elegida y la prescripción."
+          },
+          {
+            id: "global-grip-variant-therapy-putty",
+            name: "Agarre global con masilla terapéutica",
+            type: "material",
+            difficulty: "basic",
+            equipment: ["Masilla terapéutica"],
+            description: "Realizar el cierre global deformando la masilla de forma gradual y volver a abrir la mano completamente.",
+            coachingNotes: "Configurar resistencia y volumen sin alterar la técnica del agarre."
+          }
+        ]
+      })
+    ]
+  },
+  {
+    slug: "lower-body-accessories-foot-control",
+    pattern: "Lower Body Accessories",
+    block: "Control / tolerancia",
+    exerciseType: "control",
+    allowedSessionSections: ["activation", "main", "accessory"],
+    exercises: [
+      squatExercise({
+        id: "lower-body-accessories-foot-control-toe-yoga",
+        name: "Toe Yoga",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Con el pie apoyado, alterna la elevación del dedo gordo manteniendo los otros dedos en contacto y la elevación de los otros dedos manteniendo el dedo gordo apoyado. Conserva talón, antepié y arco controlados.",
+        errorsToAvoid: ["Levantar todo el antepié", "Enrollar los dedos", "Perder el apoyo del talón", "Mover el tobillo en lugar de los dedos"],
+        primaryMuscles: ["Musculatura intrínseca del pie"],
+        secondaryMuscles: ["Dedos del pie", "Tobillo"],
+        fatigueMap: { ankles: 0.2 },
+        variants: [
+          {
+            id: "toe-yoga-variant-seated",
+            name: "Toe Yoga sentado",
+            type: "stance",
+            difficulty: "basic",
+            equipment: ["Peso corporal", "Silla"],
+            description: "Realizar la alternancia sentado con ambos pies apoyados para reducir la demanda postural.",
+            coachingNotes: "Mantener talón y antepié en contacto durante toda la tarea."
+          },
+          {
+            id: "toe-yoga-variant-standing",
+            name: "Toe Yoga de pie",
+            type: "stance",
+            difficulty: "intermediate",
+            equipment: ["Peso corporal", "Apoyo estable"],
+            description: "Realizar la alternancia de pie, usando un apoyo estable si es necesario sin descargar completamente el pie.",
+            coachingNotes: "Mantener el peso repartido y evitar compensaciones de rodilla o cadera."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "lower-body-accessories-foot-control-short-foot",
+        name: "Short Foot",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Con el pie apoyado, aproxima suavemente la base del dedo gordo hacia el talón para elevar el arco sin flexionar ni encoger los dedos. Mantén los tres puntos de apoyo del pie y el tobillo alineado.",
+        errorsToAvoid: ["Enrollar los dedos", "Elevar el dedo gordo", "Girar el pie hacia fuera", "Perder el apoyo del talón"],
+        primaryMuscles: ["Musculatura intrínseca del pie"],
+        secondaryMuscles: ["Arco plantar", "Tobillo"],
+        fatigueMap: { ankles: 0.25 },
+        variants: [
+          {
+            id: "short-foot-variant-seated",
+            name: "Short Foot sentado",
+            type: "stance",
+            difficulty: "basic",
+            equipment: ["Peso corporal", "Silla"],
+            description: "Formar el arco sentado con el pie completamente apoyado y menor demanda de carga.",
+            coachingNotes: "Priorizar la coordinación del arco sin flexionar los dedos."
+          },
+          {
+            id: "short-foot-variant-standing",
+            name: "Short Foot de pie",
+            type: "stance",
+            difficulty: "intermediate",
+            equipment: ["Peso corporal", "Apoyo estable"],
+            description: "Formar y mantener el arco de pie, usando apoyo externo para conservar el equilibrio cuando sea necesario.",
+            coachingNotes: "No aumentar la carga si se pierde el trípode del pie."
+          }
+        ]
+      })
+    ]
+  },
+  {
     slug: "mobility-movement-prep-neck-spine",
     pattern: "Mobility / Movement Prep",
     block: "Neck and spine mobility",
@@ -5775,6 +5949,127 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         primaryMuscles: ["Columna torácica", "Estabilizadores lumbares"],
         secondaryMuscles: ["Core"],
         fatigueMap: { spinalErectors: 0.15, core: 0.15 }
+      })
+    ]
+  },
+  {
+    slug: "mobility-movement-prep-wrist-hand",
+    pattern: "Mobility / Movement Prep",
+    block: "Wrist & hand mobility",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-movement-prep-wrist-hand-wrist-cars",
+        name: "Wrist CARs",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Realiza círculos articulares lentos de muñeca recorriendo flexión, desviación, extensión y regreso sin mover el antebrazo. Mantén los dedos relajados y usa solo un rango activo controlado.",
+        errorsToAvoid: ["Mover el antebrazo", "Acelerar el círculo", "Cerrar la mano con tensión", "Forzar el rango final"],
+        primaryMuscles: ["Muñecas"],
+        secondaryMuscles: ["Antebrazos", "Manos"],
+        fatigueMap: { forearms: 0.1 },
+        variants: [{
+          id: "wrist-cars-variant-seated-supported",
+          name: "Wrist CARs sentado con antebrazo apoyado",
+          type: "support",
+          difficulty: "basic",
+          equipment: ["Peso corporal", "Mesa", "Silla"],
+          description: "Realizar los círculos sentado con el antebrazo apoyado y la mano libre fuera del borde de una mesa.",
+          coachingNotes: "El apoyo debe impedir compensaciones sin bloquear el movimiento de la muñeca."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-wrist-hand-forearm-pronation-supination",
+        name: "Pronación y supinación activa del antebrazo",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Con el codo flexionado junto al cuerpo, gira el antebrazo para orientar la palma hacia arriba y hacia abajo. Mantén el codo estable, la muñeca neutra y el movimiento libre de resistencia externa.",
+        errorsToAvoid: ["Separar el codo", "Mover el hombro", "Flexionar la muñeca", "Forzar el rango final"],
+        primaryMuscles: ["Antebrazos"],
+        secondaryMuscles: ["Muñecas", "Codos"],
+        fatigueMap: { forearms: 0.12 },
+        variants: [{
+          id: "forearm-pronation-supination-variant-seated-supported",
+          name: "Pronación y supinación sentado con antebrazo apoyado",
+          type: "support",
+          difficulty: "basic",
+          equipment: ["Peso corporal", "Mesa", "Silla"],
+          description: "Realizar la rotación sentado, con el antebrazo apoyado y la mano libre para facilitar el control del codo.",
+          coachingNotes: "Mantener la muñeca alineada y evitar trasladar el movimiento al hombro."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-wrist-hand-finger-tendon-glides",
+        name: "Deslizamientos tendinosos de dedos",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Con la muñeca neutra, recorre lentamente posiciones de mano abierta, gancho, puño recto y puño completo, abriendo de nuevo entre posiciones. Es una secuencia tendinosa local y no un deslizamiento neural.",
+        errorsToAvoid: ["Mover la muñeca", "Saltar posiciones", "Apretar con fuerza máxima", "Confundirlo con una tensión neural"],
+        primaryMuscles: ["Dedos"],
+        secondaryMuscles: ["Manos", "Antebrazos"],
+        fatigueMap: { forearms: 0.1 },
+        variants: [{
+          id: "finger-tendon-glides-variant-seated-supported",
+          name: "Deslizamientos tendinosos sentado con antebrazo apoyado",
+          type: "support",
+          difficulty: "basic",
+          equipment: ["Peso corporal", "Mesa", "Silla"],
+          description: "Realizar la misma secuencia sentado y con el antebrazo apoyado para mantener estable la muñeca.",
+          coachingNotes: "Conservar una transición suave y sin resistencia externa."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-wrist-hand-thumb-active-mobility",
+        name: "Movilidad activa del pulgar",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Mueve activamente el pulgar mediante oposición o abducción según la variante, manteniendo la muñeca neutra y el resto de la mano relajado. Usa un recorrido controlado sin ayuda externa.",
+        errorsToAvoid: ["Flexionar la muñeca", "Mover toda la mano", "Forzar el pulgar con la otra mano", "Acelerar el movimiento"],
+        primaryMuscles: ["Pulgar"],
+        secondaryMuscles: ["Manos", "Antebrazos"],
+        fatigueMap: { forearms: 0.08 },
+        variants: [
+          {
+            id: "thumb-active-mobility-variant-opposition",
+            name: "Oposición activa del pulgar",
+            type: "direction",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description: "Llevar la yema del pulgar hacia cada dedo de la misma mano y regresar con control.",
+            coachingNotes: "Buscar precisión sin empujar el pulgar con la otra mano."
+          },
+          {
+            id: "thumb-active-mobility-variant-abduction",
+            name: "Abducción activa del pulgar",
+            type: "direction",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description: "Separar activamente el pulgar de la palma y regresar sin mover la muñeca ni los demás dedos.",
+            coachingNotes: "Mantener la palma estable y usar un rango activo cómodo."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-wrist-hand-finger-abduction-adduction",
+        name: "Abducción y aducción activa de dedos",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Con la mano abierta y la muñeca neutra, separa los dedos y vuelve a juntarlos lentamente sin resistencia externa. Mantén los dedos extendidos y evita mover todo el antebrazo.",
+        errorsToAvoid: ["Flexionar los dedos", "Mover la muñeca", "Separar con impulso", "Presionar los dedos contra una superficie"],
+        primaryMuscles: ["Dedos"],
+        secondaryMuscles: ["Manos", "Antebrazos"],
+        fatigueMap: { forearms: 0.08 },
+        variants: [{
+          id: "finger-abduction-adduction-variant-seated-supported",
+          name: "Abducción y aducción de dedos sentado con antebrazo apoyado",
+          type: "support",
+          difficulty: "basic",
+          equipment: ["Peso corporal", "Mesa", "Silla"],
+          description: "Realizar la separación y aproximación sentado con el antebrazo apoyado y la mano libre.",
+          coachingNotes: "Evitar presionar la mano contra la mesa o añadir resistencia."
+        }]
       })
     ]
   },
@@ -6370,6 +6665,47 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         primaryMuscles: ["Tobillo", "Caderas"],
         secondaryMuscles: ["Gemelos", "Cuádriceps", "Glúteos", "Core"],
         fatigueMap: { calves: 0.25, quadriceps: 0.2, glutes: 0.2, core: 0.15 }
+      })
+    ]
+  },
+  {
+    slug: "mobility-movement-prep-ankle-active-unloaded",
+    pattern: "Mobility / Movement Prep",
+    block: "Unloaded ankle mobility",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-movement-prep-ankle-active-unloaded",
+        name: "Movilidad activa de tobillo en descarga",
+        equipment: ["Peso corporal", "Silla"],
+        technicalDescription:
+          "Sentado con el pie separado del suelo, mueve activamente el tobillo mediante círculos controlados o dibujando el abecedario según la variante. Mantén la pierna estable y diferencia esta tarea en descarga de la dorsiflexión con el pie apoyado.",
+        errorsToAvoid: ["Mover toda la pierna", "Hacer el recorrido con impulso", "Forzar el rango final", "Apoyar el pie durante la secuencia"],
+        primaryMuscles: ["Tobillo"],
+        secondaryMuscles: ["Pie", "Gemelos", "Tibial anterior"],
+        fatigueMap: { ankles: 0.18, calves: 0.08, tibialisAnterior: 0.08 },
+        variants: [
+          {
+            id: "ankle-active-unloaded-variant-circles",
+            name: "Círculos activos de tobillo en descarga",
+            type: "direction",
+            difficulty: "basic",
+            equipment: ["Peso corporal", "Silla"],
+            description: "Dibujar círculos lentos con el pie en ambos sentidos manteniendo estable la pierna.",
+            coachingNotes: "Priorizar un círculo controlado frente a un recorrido grande con compensaciones."
+          },
+          {
+            id: "ankle-active-unloaded-variant-alphabet",
+            name: "Abecedario activo de tobillo en descarga",
+            type: "direction",
+            difficulty: "basic",
+            equipment: ["Peso corporal", "Silla"],
+            description: "Dibujar letras con el pie mediante movimientos activos del tobillo sin desplazar la rodilla o la cadera.",
+            coachingNotes: "Usar letras pequeñas y controladas si la pierna comienza a compensar."
+          }
+        ]
       })
     ]
   },
