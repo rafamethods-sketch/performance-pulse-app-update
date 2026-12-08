@@ -5904,10 +5904,11 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     exercises: [
       squatExercise({
         id: "mobility-movement-prep-hip-mobility-activation-1",
-        name: "Movilidad de cadera en decúbito supino",
+        name: "Abducción-aducción de cadera en decúbito supino",
+        searchAliases: ["Movilidad de cadera en decúbito supino"],
         equipment: ["Peso corporal", "Miniband"],
         technicalDescription:
-          "Ejercicio de movilidad y control de cadera en decúbito supino. Agrupa variantes de abducción-aducción y circunducción de cadera, manteniendo pelvis estable y recorrido controlado. Puede realizarse con peso corporal o miniband suave como activación.",
+          "En decúbito supino, apoyar cabeza, tronco y pelvis en el suelo y mantener la zona lumbopélvica estable. Separar y aproximar la pierna mediante abducción y aducción activa de cadera con recorrido controlado. Puede realizarse con peso corporal o con una miniband suave como activación.",
         errorsToAvoid: [
           "Rotar la pelvis",
           "Arquear la zona lumbar",
@@ -5935,7 +5936,19 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ],
         primaryMuscles: ["Caderas", "Glúteo medio"],
         secondaryMuscles: ["Glúteos", "Aductores", "Core"],
-        fatigueMap: { gluteMed: 0.25, glutes: 0.2, adductors: 0.15, core: 0.1 }
+        fatigueMap: { gluteMed: 0.25, glutes: 0.2, adductors: 0.15, core: 0.1 },
+        variants: [
+          {
+            id: "hip-cars-variant-supine",
+            name: "En decúbito supino",
+            type: "start_position",
+            equipment: ["Peso corporal"],
+            description:
+              "En decúbito supino, realizar una circunducción completa y controlada de cadera combinando flexión, abducción, extensión y rotación sin desplazar la pelvis.",
+            coachingNotes:
+              "Mantener cabeza, tronco y pelvis apoyados; diferenciar la circunducción continua de una simple abducción-aducción."
+          }
+        ]
       }),
       squatExercise({
         id: "mobility-movement-prep-hip-mobility-activation-2",
@@ -6014,17 +6027,19 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "mobility-movement-prep-hip-mobility-activation-seated-hip-rotation-block",
-        name: "Rotaciones de cadera en sedestación con bloque",
+        name: "Rotaciones de cadera en sedestación",
         searchAliases: [
+          "Rotaciones de cadera en sedestación con bloque",
           "Rotaciones de cadera sentado con bloque",
           "Rotación interna de cadera sentado con bloque",
-          "Rotación externa de cadera sentado con bloque"
+          "Rotación externa de cadera sentado con bloque",
+          "Rotación interna de cadera"
         ],
         equipment: ["Peso corporal", "Bloque de yoga"],
         technicalDescription:
-          "Sentado con caderas y rodillas flexionadas, mantener un bloque de yoga entre las rodillas como referencia de posición. Mover el pie de forma controlada para producir rotación de cadera sin compensar con pelvis ni tronco.",
+          "Sentado con caderas y rodillas flexionadas, mover el pie de forma controlada para producir rotación interna o externa de cadera sin compensar con pelvis ni tronco. Puede realizarse sin material o con un bloque de yoga entre las rodillas como referencia opcional de posición.",
         errorsToAvoid: [
-          "Separar o comprimir el bloque para crear movimiento",
+          "Separar o juntar las rodillas para crear movimiento",
           "Rotar o inclinar la pelvis",
           "Compensar con el tronco",
           "Forzar la rodilla",
@@ -6038,9 +6053,9 @@ const exerciseGroups: ExerciseGroupSeed[] = [
             id: "seated-hip-rotation-block-variant-internal",
             name: "Rotación interna",
             type: "direction",
-            equipment: ["Bloque de yoga"],
+            equipment: ["Peso corporal", "Bloque de yoga"],
             description:
-              "Mover el pie hacia fuera de forma controlada para producir rotación interna de cadera, manteniendo rodillas y bloque como referencia estable.",
+              "Mover el pie hacia fuera de forma controlada para producir rotación interna de cadera. El bloque entre las rodillas puede utilizarse como referencia opcional.",
             coachingNotes:
               "La rotación debe proceder de la cadera; evitar desplazar la pelvis, inclinar el tronco o forzar la rodilla."
           },
@@ -6048,20 +6063,21 @@ const exerciseGroups: ExerciseGroupSeed[] = [
             id: "seated-hip-rotation-block-variant-external",
             name: "Rotación externa",
             type: "direction",
-            equipment: ["Bloque de yoga"],
+            equipment: ["Peso corporal", "Bloque de yoga"],
             description:
-              "Mover el pie hacia dentro de forma controlada para producir rotación externa de cadera, manteniendo rodillas y bloque como referencia estable.",
+              "Mover el pie hacia dentro de forma controlada para producir rotación externa de cadera. El bloque entre las rodillas puede utilizarse como referencia opcional.",
             coachingNotes:
-              "Mantener el contacto de referencia sin comprimir el bloque ni compensar con pelvis o tronco."
+              "Mantener las rodillas como referencia estable; si se utiliza bloque, no comprimirlo ni compensar con pelvis o tronco."
           }
         ]
       }),
       squatExercise({
         id: "mobility-movement-prep-hip-mobility-activation-hip-internal-rotation",
-        name: "Rotación interna de cadera",
+        name: "Rotación interna de cadera en sedestación",
+        searchAliases: ["Rotación interna de cadera"],
         equipment: ["Peso corporal"],
         technicalDescription:
-          "Ejercicio de movilidad y control de rotación interna de cadera. Trabajar el rango disponible manteniendo pelvis estable y evitando compensaciones lumbares o de rodilla.",
+          "Sentado con caderas y rodillas flexionadas, mover el pie hacia fuera de forma controlada para producir rotación interna de cadera sin material, manteniendo pelvis y tronco estables.",
         errorsToAvoid: [
           "Mover la pelvis para ganar rango",
           "Forzar la rodilla",
@@ -6075,10 +6091,11 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "mobility-movement-prep-hip-mobility-activation-supported-hip-internal-rotation",
-        name: "Rotación interna apoyo de cadera",
+        name: "Rotación interna de cadera de pie con apoyo",
+        searchAliases: ["Rotación interna apoyo de cadera"],
         equipment: ["Peso corporal", "Soporte"],
         technicalDescription:
-          "Ejercicio de control de cadera con apoyo, orientado a mejorar la rotación interna y la estabilidad lumbopélvica. Mantener apoyo estable, pelvis controlada y rotar desde la cadera sin perder alineación de rodilla y pie.",
+          "De pie con ambos pies paralelos y apoyados, utilizar una mano sobre un soporte estable. Realizar una rotación interna controlada de cadera manteniendo el pie de trabajo en contacto con el suelo, la pelvis estable y la alineación de rodilla y pie. No adoptar una posición escalonada ni inclinar el tronco como en B-stance.",
         errorsToAvoid: [
           "Colapsar la rodilla",
           "Perder apoyo del pie",
