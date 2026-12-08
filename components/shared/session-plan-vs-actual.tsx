@@ -2,6 +2,7 @@
 
 import { formatExerciseTempo, type ExerciseTempo } from "@/lib/exercise-tempo";
 import { getExerciseById } from "@/lib/exercises";
+import { formatBalanceExerciseConfiguration, type BalanceExerciseConfiguration } from "@/lib/exercise-balance-configuration";
 import type { ClusterConfig, SetMethod } from "@/lib/training-prescription";
 import {
   getSessionSetByNumber,
@@ -23,6 +24,7 @@ type SessionSetDetail = {
 };
 
 export type SessionComparisonExercise = {
+  balanceConfiguration?: BalanceExerciseConfiguration | null;
   block?: string | null;
   clusterConfig?: ClusterConfig | null;
   completion?: SessionExerciseCompletion | null;
@@ -189,7 +191,8 @@ function formatCompletionPlan(exercise?: SessionComparisonExercise) {
     ? `${formatValue(exercise.plannedSets)} × ${formatValue(exercise.plannedReps)}`
     : [hasValue(exercise.plannedSets) ? `${formatValue(exercise.plannedSets)} series` : "", hasValue(exercise.plannedReps) ? `${formatValue(exercise.plannedReps)} reps` : ""].filter(Boolean).join(" · ");
   const rest = hasValue(exercise.plannedRest) ? `${formatValue(exercise.plannedRest)} descanso` : "";
-  return [volume, rest, getSetIntensityLabel(exercise)].filter(Boolean).join(" · ") || "Sin prescripción detallada";
+  const configuration = formatBalanceExerciseConfiguration(exercise.balanceConfiguration);
+  return [volume, rest, getSetIntensityLabel(exercise), configuration].filter(Boolean).join(" · ") || "Sin prescripción detallada";
 }
 
 function getMethodLabel(method?: SetMethod | null) {

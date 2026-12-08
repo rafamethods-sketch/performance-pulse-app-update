@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { formatExerciseTempo, type ExerciseTempo } from "@/lib/exercise-tempo";
 import { getExerciseById } from "@/lib/exercises";
 import { getExerciseSelectionDisplay } from "@/lib/exercise-variant-options";
+import { formatBalanceExerciseConfiguration, normalizeBalanceExerciseConfiguration, type BalanceExerciseConfiguration } from "@/lib/exercise-balance-configuration";
 import type { ClusterConfig, SetMethod } from "@/lib/training-prescription";
 import {
   getExerciseGroupMethodLabel,
@@ -15,6 +16,7 @@ import {
 } from "@/lib/session-exercise-groups";
 
 export type AthleteSessionPlanExercise = {
+  balanceConfiguration?: BalanceExerciseConfiguration | null;
   bandColor?: string | null;
   bandResistance?: string | null;
   block?: string | null;
@@ -120,11 +122,17 @@ function getVolume(exercise: AthleteSessionPlanExercise) {
   const reps = exercise.plannedReps ?? exercise.reps;
   const method = exercise.setMethod ?? "straight";
   const cluster = (exercise.clusterConfig?.repsPerMiniSet ?? []).filter((value) => hasValue(value));
-  if (method === "cluster" && hasValue(sets) && cluster.length > 0) return `${sets} × (${cluster.join(" + ")})`;
-  if (hasValue(sets) && hasValue(reps)) return `${sets} × ${reps}`;
-  if (hasValue(sets)) return `${sets} series`;
-  if (hasValue(reps)) return `${reps} reps`;
-  return "Prescripción por definir";
+  const duration = normalizeBalanceExerciseConfiguration(exercise.balanceConfiguration)?.durationSeconds;
+  const standard = method === "cluster" && hasValue(sets) && cluster.length > 0
+    ? `${sets} × (${cluster.join(" + ")})`
+    : hasValue(sets) && hasValue(reps)
+      ? `${sets} × ${reps}`
+      : hasValue(sets)
+        ? `${sets} series`
+        : hasValue(reps)
+          ? `${reps} reps`
+          : "";
+  return [standard, duration ? `${duration} s` : ""].filter(Boolean).join(" · ") || "Prescripción por definir";
 }
 
 function TempoHelp({ tempo }: { tempo: ExerciseTempo }) {
@@ -169,8 +177,9 @@ export function AthleteSessionPlan({ exerciseGroups = [], exercises }: { exercis
                 const selectionDisplay = getExerciseSelectionDisplay(libraryExercise, exercise);
                 const equipment = selectionDisplay.equipment;
                 const variant = selectionDisplay.variant;
+                const balanceSummary = formatBalanceExerciseConfiguration(exercise.balanceConfiguration);
                 const material = [equipment, exercise.bandColor, exercise.bandResistance].filter(hasValue).join(" · ");
-                const hasDetail = method !== "straight" || sequence.length > 0 || Boolean(tempo) || Boolean(exercise.videoNote) || Boolean(exercise.videoUrl) || Boolean(variant);
+                const hasDetail = method !== "straight" || sequence.length > 0 || Boolean(tempo) || Boolean(exercise.videoNote) || Boolean(exercise.videoUrl) || Boolean(variant) || Boolean(balanceSummary);
                 const group = exercise.exerciseGroupId ? blockGroups.find((candidate) => candidate.id === exercise.exerciseGroupId) : undefined;
                 const groupMembers = group ? getExercisesForGroup(blockExercises, group.id) : [];
                 const groupLabel = group ? getGroupLabel(exerciseGroups, group.id, group.sessionBlock, blockExercises) : "";
@@ -216,6 +225,7 @@ export function AthleteSessionPlan({ exerciseGroups = [], exercises }: { exercis
                         {method === "cluster" && exercise.clusterConfig?.intraClusterRestSeconds ? <p><span className="font-semibold text-ink">Pausa entre mini-bloques:</span> {formatRest(exercise.clusterConfig.intraClusterRestSeconds)}</p> : null}
                         {tempo && exercise.tempo ? <TempoHelp tempo={exercise.tempo} /> : null}
                         {variant ? <p><span className="font-semibold text-ink">Variante:</span> {variant}</p> : null}
+                        {balanceSummary ? <p><span className="font-semibold text-ink">Configuración:</span> {balanceSummary}</p> : null}
                         {exercise.videoNote ? <p className="rounded-md bg-panel/45 px-3 py-2"><span className="font-semibold text-ink">Clave técnica:</span> {exercise.videoNote}</p> : null}
                         {exercise.videoUrl ? <a className="inline-flex w-fit items-center gap-2 rounded-md border border-line px-3 py-2 text-sm font-semibold text-ink" href={exercise.videoUrl} rel="noreferrer" target="_blank">Ver técnica <ExternalLink size={14} /></a> : null}
                       </div>

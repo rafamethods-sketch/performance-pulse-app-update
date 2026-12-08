@@ -84,6 +84,16 @@ import { formatExerciseTempo, isCompleteExerciseTempo, normalizeExerciseTempo, t
 import { formatPrescriptionRest, getContextualPrescriptionRules, isContextualPrescriptionComplete, isPrescriptionIntensityInputAllowed } from "@/lib/session-prescription";
 import { getExerciseGroupRestDefaults, resolveSessionRest, type SessionRestSource } from "@/lib/session-rest-defaults";
 import {
+  balanceAdditionalTaskLabels,
+  balanceDualTaskLabels,
+  balancePositionLabels,
+  balanceSurfaceLabels,
+  getCompatibleBalanceAxisValues,
+  normalizeBalanceExerciseConfiguration,
+  sanitizeBalanceExerciseConfiguration,
+  type BalanceExerciseConfiguration
+} from "@/lib/exercise-balance-configuration";
+import {
   cleanupOrphanGroups,
   getExerciseGroupMethodLabel,
   getExerciseGroupPosition,
@@ -1347,6 +1357,7 @@ type CoachPrivateNote = {
 };
 
 type ConnectedSessionExercise = SessionExerciseInput & {
+  balanceConfiguration?: BalanceExerciseConfiguration | null;
   actualRest?: number | string | null;
   athleteNotes?: string | null;
   bandColor?: string | null;
@@ -12703,6 +12714,7 @@ type SessionExerciseBlock = "activation" | "main" | "complementary";
 type StrengthIntensityMethod = "rir" | "rpe" | "percent_1rm" | "velocity" | "kg" | "external_load";
 type EnduranceIntensityMethod = "zones" | "rounds" | "thresholds";
 type PlannedStrengthExerciseDraft = {
+  balanceConfiguration?: BalanceExerciseConfiguration;
   bandColor?: string;
   bandResistance?: string;
   block: StrengthSessionBlock;
@@ -13444,6 +13456,7 @@ function CoachTrainingPlanner({
       setSelectedResistanceSport(existingSession.resistanceSport ?? "generic");
       setTargetResistanceZoneId(existingSession.targetResistanceZoneId ?? "");
       setStrengthExercises(sourceExercises.map((exercise, index) => ({
+        balanceConfiguration: normalizeBalanceExerciseConfiguration(exercise.balanceConfiguration),
         bandColor: exercise.bandColor ?? "",
         bandResistance: exercise.bandResistance ?? "",
         block: (exercise.block === "activation" || exercise.block === "main" || exercise.block === "auxiliary") ? exercise.block : "main",
@@ -13732,6 +13745,7 @@ function CoachTrainingPlanner({
   };
   const selectStrengthLibraryExercise = (draftExerciseId: string, libraryExercise: ExerciseDefinition) => {
     updateStrengthExercise(draftExerciseId, {
+      balanceConfiguration: undefined,
       exerciseId: libraryExercise.id,
       exerciseSearch: libraryExercise.name,
       executionMode: getDefaultSessionExerciseExecutionMode(libraryExercise.id),
@@ -13854,6 +13868,10 @@ function CoachTrainingPlanner({
     });
   };
   const plannedTemplateExercises = strengthExercises.map((exercise) => ({
+    balanceConfiguration: sanitizeBalanceExerciseConfiguration(
+      getExerciseById(exercise.exerciseId)?.balanceConfigurationOptions,
+      exercise.balanceConfiguration
+    ),
     bandColor: exercise.bandColor || undefined,
     bandResistance: exercise.bandResistance || undefined,
     block: exercise.block,
@@ -13937,6 +13955,10 @@ function CoachTrainingPlanner({
     }
 
     const plannedExercises: ConnectedSessionExercise[] = strengthExercises.map((exercise) => ({
+      balanceConfiguration: sanitizeBalanceExerciseConfiguration(
+        getExerciseById(exercise.exerciseId)?.balanceConfigurationOptions,
+        exercise.balanceConfiguration
+      ),
       block: exercise.block,
       bandColor: exercise.bandColor || undefined,
       bandResistance: exercise.bandResistance || undefined,
@@ -14086,6 +14108,7 @@ function CoachTrainingPlanner({
 
         return {
           ...exercise,
+          balanceConfiguration: normalizeBalanceExerciseConfiguration(exercise.balanceConfiguration),
           executionMode: exercise.executionMode ?? getDefaultSessionExerciseExecutionMode(exercise.exerciseId),
           id: `exercise-${Date.now()}-${index}`,
           intensityMethod: exercise.intensityMethod ?? "",
@@ -14247,6 +14270,20 @@ function CoachTrainingPlanner({
             const selectableVariants = variantOptions?.technicalVariants ?? [];
             const selectedVariant = variantOptions?.selectedTechnicalVariant ?? null;
             const selectedEquipmentValue = variantOptions?.selectedEquipment ?? exercise.selectedEquipment ?? "";
+            const balanceOptions = selectedLibraryExercise?.balanceConfigurationOptions;
+            const balanceConfiguration = exercise.balanceConfiguration ?? {};
+            const compatiblePositions = balanceOptions
+              ? getCompatibleBalanceAxisValues(balanceOptions, balanceConfiguration, "position", balanceOptions.positions ?? [])
+              : [];
+            const compatibleSurfaces = balanceOptions
+              ? getCompatibleBalanceAxisValues(balanceOptions, balanceConfiguration, "surface", balanceOptions.surfaces ?? [])
+              : [];
+            const compatibleAdditionalTasks = balanceOptions
+              ? getCompatibleBalanceAxisValues(balanceOptions, balanceConfiguration, "additionalTask", balanceOptions.additionalTasks ?? [])
+              : [];
+            const compatibleDualTasks = balanceOptions
+              ? getCompatibleBalanceAxisValues(balanceOptions, balanceConfiguration, "dualTask", balanceOptions.dualTasks ?? [])
+              : [];
             const isExpanded = expandedStrengthExerciseId === exercise.id;
             const exerciseSummary = getExerciseSummaryLine(exercise);
             const prescriptionRules = getContextualPrescriptionRules(exercise.sessionBlock);
@@ -14408,6 +14445,21 @@ function CoachTrainingPlanner({
                 </> : null}
                 {exercise.prescriptionSource === "custom" && exercise.prescriptionRole ? <button className="rounded-md border border-moss/25 bg-mint px-3 py-2 text-xs font-semibold text-moss" onClick={() => restoreStrengthExerciseDefault(exercise.id)} type="button">Restaurar default</button> : null}
               </div>
+              {balanceOptions ? (
+                <div className="mb-3 rounded-md border border-line bg-panel/20 p-2.5">
+                  <div className="flex flex-wrap items-end gap-2">
+                    <span className="pb-2 text-xs font-bold uppercase tracking-wide text-ink/45">Equilibrio</span>
+                    {compatiblePositions.length ? <label className="min-w-36 flex-1 text-[11px] font-semibold text-ink/55">Posición<select className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, position: (event.target.value || undefined) as BalanceExerciseConfiguration["position"] } })} value={balanceConfiguration.position ?? ""}><option value="">Sin especificar</option>{compatiblePositions.map((value) => <option key={value} value={value}>{balancePositionLabels[value]}</option>)}</select></label> : null}
+                    {compatibleSurfaces.length ? <label className="min-w-44 flex-1 text-[11px] font-semibold text-ink/55">Superficie<select className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, surface: (event.target.value || undefined) as BalanceExerciseConfiguration["surface"] } })} value={balanceConfiguration.surface ?? ""}><option value="">Sin especificar</option>{compatibleSurfaces.map((value) => <option key={value} value={value}>{balanceSurfaceLabels[value]}</option>)}</select></label> : null}
+                  </div>
+                  {(compatibleAdditionalTasks.length || compatibleDualTasks.length || balanceOptions.supportsDuration) ? <details className="mt-2 border-t border-line pt-2"><summary className="cursor-pointer text-xs font-semibold text-steel">Opciones adicionales</summary><div className="mt-2 grid gap-2 sm:grid-cols-3">
+                    {compatibleAdditionalTasks.length ? <label className="text-[11px] font-semibold text-ink/55">Tarea adicional<select className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, additionalTask: (event.target.value || undefined) as BalanceExerciseConfiguration["additionalTask"] } })} value={balanceConfiguration.additionalTask ?? ""}><option value="">Sin tarea adicional</option>{compatibleAdditionalTasks.map((value) => <option key={value} value={value}>{balanceAdditionalTaskLabels[value]}</option>)}</select></label> : null}
+                    {compatibleDualTasks.length ? <label className="text-[11px] font-semibold text-ink/55">Doble tarea<select className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, dualTask: (event.target.value || undefined) as BalanceExerciseConfiguration["dualTask"] } })} value={balanceConfiguration.dualTask ?? ""}><option value="">Sin doble tarea</option>{compatibleDualTasks.map((value) => <option key={value} value={value}>{balanceDualTaskLabels[value]}</option>)}</select></label> : null}
+                    {balanceOptions.supportsDuration ? <label className="text-[11px] font-semibold text-ink/55">Duración (s)<input className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-sm font-semibold text-ink" inputMode="numeric" min="1" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, durationSeconds: event.target.value ? Number(event.target.value) : undefined } })} type="number" value={balanceConfiguration.durationSeconds ?? ""} /></label> : null}
+                    {balanceOptions.supportsRepetitions ? <p className="self-end pb-2 text-xs font-medium text-ink/45">Las repeticiones se prescriben en el control principal.</p> : null}
+                  </div></details> : null}
+                </div>
+              ) : null}
               {selectedLibraryExercise && selectedVariant ? (
                 <div className="mt-3 flex flex-wrap items-start gap-3">
                   {selectedVariant ? (
@@ -15365,6 +15417,7 @@ function CoachTrainingPlanner({
 }
 
 type ReviewSessionExercise = SessionExerciseInput & {
+  balanceConfiguration?: BalanceExerciseConfiguration | null;
   actualRest?: number | string | null;
   actualRpe?: number | string | null;
   athleteNotes?: string | null;

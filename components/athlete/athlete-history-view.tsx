@@ -7,6 +7,7 @@ import { getSessionImpact, getSessionImpactStyle } from "@/lib/session-impact";
 import { analyzeCardioDeviation, type CardioPlan, type CardioResult } from "@/lib/cardio-deviation";
 import { getExerciseById } from "@/lib/exercises";
 import { getExerciseSelectionDisplay } from "@/lib/exercise-variant-options";
+import { formatBalanceExerciseConfiguration, type BalanceExerciseConfiguration } from "@/lib/exercise-balance-configuration";
 import { getResistanceMethodById, type ResistanceMethod } from "@/lib/resistance-methods";
 import { getSportZoneProfile, type ResistanceSport, type ResistanceZone } from "@/lib/resistance-zones";
 import { groupSessionsByBlockAndWeek } from "@/lib/session-grouping";
@@ -31,6 +32,7 @@ type AthleteWellness = {
 };
 
 type ReviewSessionExercise = {
+  balanceConfiguration?: BalanceExerciseConfiguration | null;
   actualRest?: number | string | null;
   athleteNotes?: string | null;
   bandColor?: string | null;
@@ -233,10 +235,12 @@ function getExerciseLabel(entry?: ReviewSessionExercise) {
 function getExerciseMetaLabel(entry?: ReviewSessionExercise) {
   const bandSummary = [entry?.bandColor, entry?.bandResistance].filter((value) => hasDisplayValue(value)).join(" · ");
   const selectionDisplay = getExerciseSelectionDisplay(getExerciseById(entry?.exerciseId ?? ""), entry ?? {});
+  const balanceSummary = formatBalanceExerciseConfiguration(entry?.balanceConfiguration);
   return [
     hasDisplayValue(selectionDisplay.equipment) ? `Material: ${selectionDisplay.equipment}` : "",
     hasDisplayValue(selectionDisplay.variant) ? `Variante: ${selectionDisplay.variant}` : "",
-    bandSummary ? `Banda elástica: ${bandSummary}` : ""
+    bandSummary ? `Banda elástica: ${bandSummary}` : "",
+    balanceSummary ? `Configuración: ${balanceSummary}` : ""
   ].filter(Boolean).join(" · ");
 }
 

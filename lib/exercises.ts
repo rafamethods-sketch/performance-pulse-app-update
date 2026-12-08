@@ -1,4 +1,5 @@
 import { assertValidExerciseCatalog } from "@/lib/exercise-catalog-validation";
+import type { BalanceExerciseConfigurationOptions } from "@/lib/exercise-balance-configuration";
 import type { ExerciseLibraryTaxonomyKey } from "@/lib/exercise-library-taxonomy";
 
 export type ExercisePattern =
@@ -140,6 +141,7 @@ export type ExerciseVariant = {
 };
 
 export type ExerciseDefinition = {
+  balanceConfigurationOptions?: BalanceExerciseConfigurationOptions;
   bodyRegion: BodyRegion;
   block: ExerciseBlock;
   coreLimbMovement?: boolean;
