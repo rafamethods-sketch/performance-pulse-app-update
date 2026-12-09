@@ -85,10 +85,13 @@ import { formatPrescriptionRest, getContextualPrescriptionRules, isContextualPre
 import { getExerciseGroupRestDefaults, resolveSessionRest, type SessionRestSource } from "@/lib/session-rest-defaults";
 import {
   balanceAdditionalTaskLabels,
+  balanceConfigurationRequiresSupervision,
+  balanceDirectionLabels,
   balanceDualTaskLabels,
   balancePositionLabels,
   balanceSurfaceLabels,
   getCompatibleBalanceAxisValues,
+  getDefaultBalanceExerciseConfiguration,
   normalizeBalanceExerciseConfiguration,
   sanitizeBalanceExerciseConfiguration,
   type BalanceExerciseConfiguration
@@ -9985,6 +9988,7 @@ function ExerciseDetailCard({ selectedExercise }: { selectedExercise?: ExerciseD
   const materialVariants = variantOptions?.materialVariants ?? [];
   const technicalVariants = sortExerciseVariantsByDifficulty(variantOptions?.displayTechnicalVariants ?? []);
   const specialConfigurations = sortExerciseVariantsByDifficulty(variantOptions?.specialConfigurations ?? []);
+  const balanceOptions = selectedExercise?.balanceConfigurationOptions;
 
   return (
     <section className="coach-surface rounded-md p-4">
@@ -10036,6 +10040,20 @@ function ExerciseDetailCard({ selectedExercise }: { selectedExercise?: ExerciseD
               </ul>
             </div>
           </div>
+
+          {balanceOptions ? (
+            <section className="mt-4 rounded-md border border-line p-3">
+              <h3 className="text-sm font-semibold text-ink">Configuración de equilibrio</h3>
+              <div className="mt-2 grid gap-2 text-xs text-ink/65 sm:grid-cols-2">
+                {balanceOptions.positions?.length ? <p><span className="font-semibold text-ink">Posiciones:</span> {balanceOptions.positions.map((value) => balancePositionLabels[value]).join(" · ")}</p> : null}
+                {balanceOptions.surfaces?.length ? <p><span className="font-semibold text-ink">Superficies:</span> {balanceOptions.surfaces.map((value) => balanceSurfaceLabels[value]).join(" · ")}</p> : null}
+                {balanceOptions.directions?.length ? <p><span className="font-semibold text-ink">Direcciones:</span> {balanceOptions.directions.map((value) => balanceDirectionLabels[value]).join(" · ")}</p> : null}
+                {balanceOptions.additionalTasks?.length ? <p><span className="font-semibold text-ink">Tareas:</span> {balanceOptions.additionalTasks.map((value) => balanceAdditionalTaskLabels[value]).join(" · ")}</p> : null}
+              </div>
+              <p className="mt-2 text-xs font-medium text-ink/50">Prescripción: {[balanceOptions.supportsDuration ? "duración" : "", balanceOptions.supportsRepetitions ? "repeticiones" : ""].filter(Boolean).join(" y ")}.</p>
+              {balanceOptions.supervisionRequiredCombinations?.length ? <p className="mt-2 rounded-md bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-800">Las superficies inestables y las progresiones señaladas requieren supervisión directa y entorno de protección.</p> : null}
+            </section>
+          ) : null}
 
           <details className="mt-4 rounded-md border border-line p-4">
             <summary className="cursor-pointer text-sm font-semibold text-ink">Musculatura implicada</summary>
@@ -13745,7 +13763,7 @@ function CoachTrainingPlanner({
   };
   const selectStrengthLibraryExercise = (draftExerciseId: string, libraryExercise: ExerciseDefinition) => {
     updateStrengthExercise(draftExerciseId, {
-      balanceConfiguration: undefined,
+      balanceConfiguration: getDefaultBalanceExerciseConfiguration(libraryExercise.balanceConfigurationOptions),
       exerciseId: libraryExercise.id,
       exerciseSearch: libraryExercise.name,
       executionMode: getDefaultSessionExerciseExecutionMode(libraryExercise.id),
@@ -14281,9 +14299,13 @@ function CoachTrainingPlanner({
             const compatibleAdditionalTasks = balanceOptions
               ? getCompatibleBalanceAxisValues(balanceOptions, balanceConfiguration, "additionalTask", balanceOptions.additionalTasks ?? [])
               : [];
+            const compatibleDirections = balanceOptions
+              ? getCompatibleBalanceAxisValues(balanceOptions, balanceConfiguration, "direction", balanceOptions.directions ?? [])
+              : [];
             const compatibleDualTasks = balanceOptions
               ? getCompatibleBalanceAxisValues(balanceOptions, balanceConfiguration, "dualTask", balanceOptions.dualTasks ?? [])
               : [];
+            const balanceRequiresSupervision = balanceConfigurationRequiresSupervision(balanceOptions, balanceConfiguration);
             const isExpanded = expandedStrengthExerciseId === exercise.id;
             const exerciseSummary = getExerciseSummaryLine(exercise);
             const prescriptionRules = getContextualPrescriptionRules(exercise.sessionBlock);
@@ -14451,6 +14473,7 @@ function CoachTrainingPlanner({
                     <span className="pb-2 text-xs font-bold uppercase tracking-wide text-ink/45">Equilibrio</span>
                     {compatiblePositions.length ? <label className="min-w-36 flex-1 text-[11px] font-semibold text-ink/55">Posición<select className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, position: (event.target.value || undefined) as BalanceExerciseConfiguration["position"] } })} value={balanceConfiguration.position ?? ""}><option value="">Sin especificar</option>{compatiblePositions.map((value) => <option key={value} value={value}>{balancePositionLabels[value]}</option>)}</select></label> : null}
                     {compatibleSurfaces.length ? <label className="min-w-44 flex-1 text-[11px] font-semibold text-ink/55">Superficie<select className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, surface: (event.target.value || undefined) as BalanceExerciseConfiguration["surface"] } })} value={balanceConfiguration.surface ?? ""}><option value="">Sin especificar</option>{compatibleSurfaces.map((value) => <option key={value} value={value}>{balanceSurfaceLabels[value]}</option>)}</select></label> : null}
+                    {compatibleDirections.length ? <label className="min-w-36 flex-1 text-[11px] font-semibold text-ink/55">Dirección<select className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, direction: (event.target.value || undefined) as BalanceExerciseConfiguration["direction"] } })} value={balanceConfiguration.direction ?? ""}><option value="">Sin especificar</option>{compatibleDirections.map((value) => <option key={value} value={value}>{balanceDirectionLabels[value]}</option>)}</select></label> : null}
                   </div>
                   {(compatibleAdditionalTasks.length || compatibleDualTasks.length || balanceOptions.supportsDuration) ? <details className="mt-2 border-t border-line pt-2"><summary className="cursor-pointer text-xs font-semibold text-steel">Opciones adicionales</summary><div className="mt-2 grid gap-2 sm:grid-cols-3">
                     {compatibleAdditionalTasks.length ? <label className="text-[11px] font-semibold text-ink/55">Tarea adicional<select className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, additionalTask: (event.target.value || undefined) as BalanceExerciseConfiguration["additionalTask"] } })} value={balanceConfiguration.additionalTask ?? ""}><option value="">Sin tarea adicional</option>{compatibleAdditionalTasks.map((value) => <option key={value} value={value}>{balanceAdditionalTaskLabels[value]}</option>)}</select></label> : null}
@@ -14458,6 +14481,7 @@ function CoachTrainingPlanner({
                     {balanceOptions.supportsDuration ? <label className="text-[11px] font-semibold text-ink/55">Duración (s)<input className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-sm font-semibold text-ink" inputMode="numeric" min="1" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, durationSeconds: event.target.value ? Number(event.target.value) : undefined } })} type="number" value={balanceConfiguration.durationSeconds ?? ""} /></label> : null}
                     {balanceOptions.supportsRepetitions ? <p className="self-end pb-2 text-xs font-medium text-ink/45">Las repeticiones se prescriben en el control principal.</p> : null}
                   </div></details> : null}
+                  {balanceRequiresSupervision ? <p className="mt-2 rounded-md bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-800">Esta configuración requiere supervisión directa y un entorno de protección.</p> : null}
                 </div>
               ) : null}
               {selectedLibraryExercise && selectedVariant ? (

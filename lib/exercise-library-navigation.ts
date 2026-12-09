@@ -13,6 +13,7 @@ export const exerciseLibraryFamilyOrder = [
   "plyometric",
   "core",
   "mobility",
+  "balance_coordination",
   "speed_agility",
   "conditioning_movement"
 ] as const;
@@ -28,6 +29,7 @@ export type ExerciseLibraryGroup = {
 };
 
 export const exerciseLibraryFamilyLabels: Record<ExerciseLibraryFamily, string> = {
+  balance_coordination: "Equilibrio y coordinación",
   conditioning_movement: "Acondicionamiento y desplazamientos",
   core: "Core",
   mobility: "Movilidad",
@@ -43,6 +45,10 @@ export const strengthLibraryRegionLabels: Record<StrengthLibraryRegion, string> 
 };
 
 export const exerciseLibraryGroups: Record<ExerciseLibraryFamily, readonly ExerciseLibraryGroup[]> = {
+  balance_coordination: [
+    { family: "balance_coordination", key: "static_balance", label: "Equilibrio estático" },
+    { family: "balance_coordination", key: "weight_transfer", label: "Transferencias de peso" }
+  ],
   conditioning_movement: [
     { family: "conditioning_movement", key: "gait", label: "Marcha" },
     { family: "conditioning_movement", key: "conditioning", label: "Acondicionamiento" },
@@ -102,6 +108,7 @@ const strengthPatterns = new Set<ExercisePattern>([
 export function resolveExerciseLibraryFamily(
   exercise: ExerciseDefinition
 ): ExerciseLibraryFamilyResolution {
+  if (exercise.balanceCategory) return "balance_coordination";
   if (exercise.exerciseType === "plyometric") return "plyometric";
   if (exercise.exerciseType === "core" || exercise.pattern === "Core / Trunk Control") return "core";
   if (exercise.exerciseType === "mobility" || exercise.pattern === "Mobility / Movement Prep") return "mobility";
@@ -115,6 +122,8 @@ export function resolveExerciseLibraryFamily(
 
 export function resolveExerciseLibraryGroup(exercise: ExerciseDefinition): string | "unclassified" {
   const family = resolveExerciseLibraryFamily(exercise);
+
+  if (family === "balance_coordination") return exercise.balanceCategory ?? "unclassified";
 
   if (family === "strength") {
     const groupsByPattern: Partial<Record<ExercisePattern, string>> = {

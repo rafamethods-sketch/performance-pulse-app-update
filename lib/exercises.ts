@@ -36,6 +36,7 @@ export type PlyometricSupport = "alternating" | "bilateral" | "unilateral";
 export type PlyometricDirection = "horizontal" | "lateral" | "vertical";
 export type PlyometricDemand = 1 | 2 | 3;
 export type SessionExerciseSection = "activation" | "accessory" | "main";
+export type BalanceExerciseCategory = "static_balance" | "weight_transfer";
 
 export type ExerciseBlock =
   | "Control / tolerancia"
@@ -141,6 +142,7 @@ export type ExerciseVariant = {
 };
 
 export type ExerciseDefinition = {
+  balanceCategory?: BalanceExerciseCategory;
   balanceConfigurationOptions?: BalanceExerciseConfigurationOptions;
   bodyRegion: BodyRegion;
   block: ExerciseBlock;
@@ -3940,6 +3942,81 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         primaryMuscles: ["Cuádriceps", "Glúteo mayor", "Gemelos"],
         secondaryMuscles: ["Glúteo medio", "Aductores", "Isquiosurales", "Core"],
         fatigueMap: { quadriceps: 0.45, glutes: 0.45, calves: 0.35, gluteMed: 0.3, adductors: 0.25, hamstrings: 0.25, core: 0.3 }
+      })
+    ]
+  },
+  {
+    slug: "balance-coordination-control",
+    pattern: "Gait & Carry",
+    block: "Control / tolerancia",
+    exerciseType: "control",
+    exercises: [
+      squatExercise({
+        id: "balance-coordination-static-balance",
+        name: "Equilibrio estático",
+        balanceCategory: "static_balance",
+        equipment: ["Peso corporal", "Almohadilla propioceptiva", "BOSU", "Tronco propioceptivo 5P", "Pelota"],
+        technicalDescription:
+          "Adopta la posición de apoyo prescrita sobre la superficie indicada y mantén el centro de masas controlado. Conserva una respiración fluida, una estrategia de apoyo segura y realiza la tarea adicional solo cuando esté configurada y exista espacio de protección.",
+        errorsToAvoid: [
+          "Elegir una superficie sin dominar antes la posición en suelo firme",
+          "Bloquear la respiración",
+          "Buscar amplitud sacrificando el control",
+          "Realizar tareas con pelota sin espacio de protección",
+          "Continuar cuando no se puede recuperar la posición con seguridad"
+        ],
+        primaryMuscles: ["Core", "Glúteo medio"],
+        secondaryMuscles: ["Gemelos", "Tibial anterior", "Cuádriceps"],
+        fatigueMap: { core: 0.35, gluteMed: 0.4, calves: 0.3, tibialisAnterior: 0.25, quadriceps: 0.15 },
+        balanceConfigurationOptions: {
+          positions: ["feet_together", "semi_tandem", "tandem", "single_leg"],
+          surfaces: ["firm_floor", "proprioceptive_pad", "bosu_dome_up", "bosu_platform_up", "tronco_5p"],
+          additionalTasks: ["maintain_position", "arm_movements", "reaches", "ball_reception"],
+          dualTasks: ["cognitive", "motor"],
+          supportsDuration: true,
+          supportsRepetitions: true,
+          defaultConfiguration: { surface: "firm_floor", additionalTask: "maintain_position" },
+          incompatibleCombinations: [
+            { position: "single_leg", surface: "bosu_dome_up" },
+            { position: "single_leg", surface: "bosu_platform_up" },
+            { position: "single_leg", surface: "tronco_5p" },
+            { additionalTask: "ball_reception", surface: "bosu_dome_up" },
+            { additionalTask: "ball_reception", surface: "bosu_platform_up" },
+            { additionalTask: "ball_reception", surface: "tronco_5p" }
+          ],
+          supervisionRequiredCombinations: [
+            { surface: "bosu_dome_up" },
+            { surface: "bosu_platform_up" },
+            { surface: "tronco_5p" },
+            { position: "single_leg", surface: "proprioceptive_pad" }
+          ]
+        }
+      }),
+      squatExercise({
+        id: "balance-coordination-weight-transfer",
+        name: "Transferencias de peso",
+        balanceCategory: "weight_transfer",
+        equipment: ["Peso corporal", "Silla", "Apoyo estable"],
+        technicalDescription:
+          "Desplaza el peso de forma controlada en la dirección prescrita sin perder la base de apoyo. De pie, conserva el contacto de los pies y controla pelvis y tronco; sentado, desplaza el tronco sobre la base de apoyo de la silla sin interpretar la tarea como equivalente al equilibrio en bipedestación.",
+        errorsToAvoid: [
+          "Despegar el pie o apoyo sin que esté prescrito",
+          "Moverse con impulso",
+          "Perder la alineación de rodilla y pie",
+          "Confundir la variante sentada con la demanda de bipedestación",
+          "Alcanzar más lejos de lo que permite recuperar la posición"
+        ],
+        primaryMuscles: ["Core", "Glúteo medio"],
+        secondaryMuscles: ["Cuádriceps", "Aductores", "Gemelos"],
+        fatigueMap: { core: 0.35, gluteMed: 0.35, quadriceps: 0.2, adductors: 0.2, calves: 0.2 },
+        balanceConfigurationOptions: {
+          positions: ["standing", "seated"],
+          directions: ["lateral", "anteroposterior", "diagonal"],
+          additionalTasks: ["reaches"],
+          supportsDuration: true,
+          supportsRepetitions: true,
+          defaultConfiguration: { position: "standing" }
+        }
       })
     ]
   },
