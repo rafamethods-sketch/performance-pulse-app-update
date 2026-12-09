@@ -44,6 +44,24 @@ export const strengthLibraryRegionLabels: Record<StrengthLibraryRegion, string> 
   upper: "Tren superior"
 };
 
+export function getExerciseLibrarySearchScopeLabel(
+  family: "all" | ExerciseLibraryFamilyResolution
+) {
+  if (family === "all") return "Buscar en toda la Biblioteca";
+  return `Buscar en ${family === "unclassified" ? "Otros" : exerciseLibraryFamilyLabels[family]}`;
+}
+
+export function countExerciseLibraryFamilyMembers(
+  exercises: readonly ExerciseDefinition[],
+  family: ExerciseLibraryFamilyResolution,
+  strengthRegion?: StrengthLibraryRegion
+) {
+  return exercises.filter((exercise) =>
+    resolveExerciseLibraryFamily(exercise) === family &&
+    (family !== "strength" || !strengthRegion || getStrengthLibraryRegion(exercise) === strengthRegion)
+  ).length;
+}
+
 export const exerciseLibraryGroups: Record<ExerciseLibraryFamily, readonly ExerciseLibraryGroup[]> = {
   balance_coordination: [
     { family: "balance_coordination", key: "static_balance", label: "Equilibrio estático" },

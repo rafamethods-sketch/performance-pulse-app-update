@@ -1,4 +1,4 @@
-export type BalanceSupportPosition = "feet_together" | "semi_tandem" | "tandem" | "single_leg" | "standing" | "seated";
+export type BalanceSupportPosition = "hip_width_stance" | "feet_together" | "semi_tandem" | "tandem" | "single_leg" | "standing" | "seated";
 export type BalanceSurface = "firm_floor" | "bosu_dome_up" | "bosu_platform_up" | "tronco_5p" | "proprioceptive_pad";
 export type BalanceAdditionalTask = "maintain_position" | "arm_movements" | "reaches" | "ball_reception" | "arm_coordination" | "light_ball_transport" | "low_obstacles" | "visual_cues";
 export type BalanceDualTask = "cognitive" | "motor";
@@ -47,6 +47,7 @@ export type BalanceExerciseConfigurationOptions = {
 };
 
 export const balancePositionLabels: Record<BalanceSupportPosition, string> = {
+  hip_width_stance: "Pies separados al ancho de caderas",
   feet_together: "Pies juntos",
   semi_tandem: "Semitándem",
   tandem: "Tándem",

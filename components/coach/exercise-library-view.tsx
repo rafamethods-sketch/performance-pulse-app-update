@@ -19,10 +19,12 @@ import {
 import {
   exerciseLibraryFamilyLabels,
   exerciseLibraryFamilyOrder,
+  countExerciseLibraryFamilyMembers,
   getExerciseLibraryCompactAttribute,
   getExerciseLibraryEquipmentOptions,
   getExerciseLibraryFamilyLabel,
   getExerciseLibraryGroups,
+  getExerciseLibrarySearchScopeLabel,
   getExerciseLibrarySections,
   getNormalizedEquipmentLabel,
   getStrengthLibraryRegion,
@@ -180,6 +182,7 @@ export function ExerciseLibraryView({
   const selectedExercise = filteredExercises.find((exercise) => exercise.id === selectedExerciseId) ?? filteredExercises[0];
   const showFamilyOverview = activeFamily === "all" && !search.trim() && !hasAdvancedFilters;
   const displayedExercises = filteredExercises.slice(0, visibleResultCount);
+  const searchScopeLabel = getExerciseLibrarySearchScopeLabel(activeFamily);
 
   useEffect(() => {
     setVisibleResultCount(30);
@@ -230,7 +233,9 @@ export function ExerciseLibraryView({
     exerciseMatchesExerciseLibraryGroup(exercise, activeFamily, groupKey)
   ).length;
   const visibleActiveGroups = activeGroups.filter((group) => getGroupCount(group.key) > 0);
-  const activeGroupTotal = activeGroups.reduce((total, group) => total + getGroupCount(group.key), 0);
+  const activeGroupTotal = activeFamily === "all"
+    ? exerciseLibrary.length
+    : countExerciseLibraryFamilyMembers(exerciseLibrary, activeFamily, activeFamily === "strength" ? strengthRegion : undefined);
   const activeSections = activeFamily === "mobility" && activeGroup !== "all"
     ? getExerciseLibrarySections(activeFamily, activeGroup)
     : [];
@@ -315,19 +320,27 @@ export function ExerciseLibraryView({
           </div>
         </div>
 
-        <label className="mt-5 block space-y-2 text-sm font-semibold text-ink/75">
-          Buscar ejercicio
+        <div className="mt-5 space-y-2 text-sm font-semibold text-ink/75">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{searchScopeLabel}</span>
+            {activeFamily !== "all" ? (
+              <button className="text-xs font-semibold text-moss hover:underline" onClick={() => selectFamily("all")} type="button">
+                Buscar en toda la Biblioteca
+              </button>
+            ) : null}
+          </div>
           <input
+            aria-label={searchScopeLabel}
             className="h-12 w-full rounded-md border border-line bg-panel/35 px-4 text-ink outline-none focus:border-moss"
             onChange={(event) => {
               setSearch(event.target.value);
               setShowMobileDetail(false);
             }}
-            placeholder="Nombre, patrón, bloque o material..."
+            placeholder={`${searchScopeLabel}: nombre, patrón, bloque o material...`}
             type="search"
             value={search}
           />
-        </label>
+        </div>
 
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
           <button

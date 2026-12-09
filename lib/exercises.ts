@@ -3969,13 +3969,13 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         secondaryMuscles: ["Gemelos", "Tibial anterior", "Cuádriceps"],
         fatigueMap: { core: 0.35, gluteMed: 0.4, calves: 0.3, tibialisAnterior: 0.25, quadriceps: 0.15 },
         balanceConfigurationOptions: {
-          positions: ["feet_together", "semi_tandem", "tandem", "single_leg"],
+          positions: ["hip_width_stance", "feet_together", "semi_tandem", "tandem", "single_leg"],
           surfaces: ["firm_floor", "proprioceptive_pad", "bosu_dome_up", "bosu_platform_up", "tronco_5p"],
           additionalTasks: ["maintain_position", "arm_movements", "reaches", "ball_reception"],
           dualTasks: ["cognitive", "motor"],
           supportsDuration: true,
           supportsRepetitions: true,
-          defaultConfiguration: { surface: "firm_floor", additionalTask: "maintain_position" },
+          defaultConfiguration: { position: "hip_width_stance", surface: "firm_floor", additionalTask: "maintain_position" },
           incompatibleCombinations: [
             { position: "single_leg", surface: "bosu_dome_up" },
             { position: "single_leg", surface: "bosu_platform_up" },
