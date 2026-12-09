@@ -49,7 +49,8 @@ export const exerciseLibraryGroups: Record<ExerciseLibraryFamily, readonly Exerc
     { family: "balance_coordination", key: "static_balance", label: "Equilibrio estático" },
     { family: "balance_coordination", key: "weight_transfer", label: "Transferencias de peso" },
     { family: "balance_coordination", key: "dynamic_gait", label: "Marcha dinámica" },
-    { family: "balance_coordination", key: "adjustment_steps", label: "Pasos de ajuste" }
+    { family: "balance_coordination", key: "adjustment_steps", label: "Pasos de ajuste" },
+    { family: "balance_coordination", key: "coordination_games", label: "Coordinación y juegos" }
   ],
   conditioning_movement: [
     { family: "conditioning_movement", key: "gait", label: "Marcha" },

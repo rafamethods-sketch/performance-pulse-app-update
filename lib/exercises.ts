@@ -36,7 +36,7 @@ export type PlyometricSupport = "alternating" | "bilateral" | "unilateral";
 export type PlyometricDirection = "horizontal" | "lateral" | "vertical";
 export type PlyometricDemand = 1 | 2 | 3;
 export type SessionExerciseSection = "activation" | "accessory" | "main";
-export type BalanceExerciseCategory = "static_balance" | "weight_transfer" | "dynamic_gait" | "adjustment_steps";
+export type BalanceExerciseCategory = "static_balance" | "weight_transfer" | "dynamic_gait" | "adjustment_steps" | "coordination_games";
 
 export type ExerciseBlock =
   | "Control / tolerancia"
@@ -4093,6 +4093,73 @@ const exerciseGroups: ExerciseGroupSeed[] = [
             { direction: "posterior" },
             { direction: "multidirectional" },
             { dualTask: "motor" }
+          ]
+        }
+      }),
+      squatExercise({
+        id: "balance-coordination-mirror-drill",
+        name: "Juego del espejo",
+        searchAliases: ["mirror drill", "juego espejo", "coordinación por imitación"],
+        balanceCategory: "coordination_games",
+        equipment: ["Peso corporal", "Silla", "Señales visuales"],
+        technicalDescription:
+          "Reproduce de forma controlada los movimientos de otra persona o responde a sus señales manteniendo orientación, ritmo y precisión. La versión funcional prioriza coordinación e imitación a intensidad moderada; no busca la velocidad ni la frenada propias de la agilidad reactiva deportiva.",
+        errorsToAvoid: [
+          "Aumentar la velocidad hasta perder precisión",
+          "Convertir la tarea en una competición de agilidad",
+          "Usar desplazamientos en la ejecución sentada",
+          "Anticipar todas las señales sin observar",
+          "Mantener una base inestable sin que esté prescrita"
+        ],
+        primaryMuscles: ["Core", "Glúteo medio"],
+        secondaryMuscles: ["Hombros", "Cuádriceps", "Gemelos"],
+        fatigueMap: { core: 0.3, gluteMed: 0.3, shoulders: 0.2, quadriceps: 0.2, calves: 0.2 },
+        balanceConfigurationOptions: {
+          positions: ["standing", "seated"],
+          surfaces: ["firm_floor"],
+          movementPatterns: ["mirror_upper_body", "mirror_lateral_steps", "mirror_multidirectional"],
+          dualTasks: ["cognitive", "motor"],
+          supportsDuration: true,
+          defaultConfiguration: { position: "standing", surface: "firm_floor", movementPattern: "mirror_upper_body" },
+          incompatibleCombinations: [
+            { position: "seated", movementPattern: "mirror_lateral_steps" },
+            { position: "seated", movementPattern: "mirror_multidirectional" }
+          ],
+          supervisionRequiredCombinations: [
+            { movementPattern: "mirror_multidirectional" },
+            { dualTask: "motor" }
+          ]
+        }
+      }),
+      squatExercise({
+        id: "balance-coordination-light-ball-passes",
+        name: "Pases y recepciones de pelota ligera",
+        searchAliases: ["coordinación óculo-manual", "pases pelota", "recepción pelota ligera"],
+        balanceCategory: "coordination_games",
+        equipment: ["Pelota ligera", "Silla"],
+        technicalDescription:
+          "Intercambia una pelota ligera de forma repetida con otra persona o contra un objetivo cercano, coordinando mirada, manos y trayectoria. Utiliza pases controlados, no explosivos; esta tarea no sustituye los lanzamientos de balón medicinal ni la recepción añadida a un ejercicio de equilibrio estático.",
+        errorsToAvoid: [
+          "Utilizar una pelota pesada o medicinal",
+          "Lanzar de forma explosiva",
+          "Perder la postura para alcanzar la pelota",
+          "Realizar la tarea sobre una superficie inestable",
+          "Aumentar la distancia hasta perder control de la recepción"
+        ],
+        primaryMuscles: ["Hombros", "Antebrazos"],
+        secondaryMuscles: ["Core", "Tríceps", "Bíceps"],
+        fatigueMap: { shoulders: 0.3, forearms: 0.25, core: 0.25, triceps: 0.15, biceps: 0.15 },
+        balanceConfigurationOptions: {
+          positions: ["seated", "standing"],
+          surfaces: ["firm_floor"],
+          movementPatterns: ["ball_two_hands", "ball_one_hand", "ball_bounce"],
+          dualTasks: ["cognitive", "motor"],
+          supportsDuration: true,
+          supportsRepetitions: true,
+          defaultConfiguration: { position: "seated", surface: "firm_floor", movementPattern: "ball_two_hands" },
+          supervisionRequiredCombinations: [
+            { position: "standing", dualTask: "motor" },
+            { movementPattern: "ball_one_hand", dualTask: "motor" }
           ]
         }
       })

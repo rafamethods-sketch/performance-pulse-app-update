@@ -3,7 +3,18 @@ export type BalanceSurface = "firm_floor" | "bosu_dome_up" | "bosu_platform_up" 
 export type BalanceAdditionalTask = "maintain_position" | "arm_movements" | "reaches" | "ball_reception" | "arm_coordination" | "light_ball_transport" | "low_obstacles" | "visual_cues";
 export type BalanceDualTask = "cognitive" | "motor";
 export type BalanceDirection = "lateral" | "anteroposterior" | "diagonal" | "forward" | "posterior" | "multidirectional";
-export type BalanceMovementPattern = "forward_walk" | "lateral_walk" | "backward_walk" | "in_place_walk" | "tandem_walk";
+export type BalanceMovementPattern =
+  | "forward_walk"
+  | "lateral_walk"
+  | "backward_walk"
+  | "in_place_walk"
+  | "tandem_walk"
+  | "mirror_upper_body"
+  | "mirror_lateral_steps"
+  | "mirror_multidirectional"
+  | "ball_two_hands"
+  | "ball_one_hand"
+  | "ball_bounce";
 export type BalanceMovementOption = "controlled_speed_changes" | "variable_step_length" | "stops_restarts" | "turn_90" | "turn_180";
 
 export type BalanceExerciseConfiguration = {
@@ -77,7 +88,13 @@ export const balanceMovementPatternLabels: Record<BalanceMovementPattern, string
   lateral_walk: "Marcha lateral",
   backward_walk: "Marcha hacia atrás",
   in_place_walk: "Marcha en el sitio",
-  tandem_walk: "Marcha en tándem"
+  tandem_walk: "Marcha en tándem",
+  mirror_upper_body: "Brazos y tronco sin desplazamiento",
+  mirror_lateral_steps: "Pasos laterales controlados",
+  mirror_multidirectional: "Desplazamientos multidireccionales suaves",
+  ball_two_hands: "Pase y recepción con ambas manos",
+  ball_one_hand: "Pase y recepción con una mano",
+  ball_bounce: "Pase con bote previo"
 };
 
 export const balanceMovementOptionLabels: Record<BalanceMovementOption, string> = {
