@@ -7051,6 +7051,56 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         primaryMuscles: ["Hombros", "Caderas"],
         secondaryMuscles: ["Isquios", "Gemelos", "Core"],
         fatigueMap: { shoulders: 0.3, hips: 0.3, hamstrings: 0.2, calves: 0.2, core: 0.2 }
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-integrated-downward-dog",
+        name: "Perro boca abajo (Downward Dog)",
+        searchAliases: ["Perro boca abajo", "Downward Dog", "Adho Mukha Svanasana", "Movilidad global"],
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Desde el apoyo de manos y pies, eleva la cadera y alarga brazos y columna dentro del rango disponible. Reparte la carga entre los apoyos, mantén el cuello relajado y adapta la posición flexionando las rodillas o elevando los talones cuando sea necesario; el contacto de los talones con el suelo no es un requisito.",
+        errorsToAvoid: [
+          "Forzar los talones hacia el suelo",
+          "Bloquear las rodillas cuando limita la posición de la pelvis",
+          "Colapsar los hombros o cargar todo el peso en las muñecas",
+          "Redondear la espalda para buscar más rango",
+          "Realizar movimientos bruscos o perder el control de los apoyos"
+        ],
+        primaryMuscles: ["Hombros", "Caderas", "Columna torácica"],
+        secondaryMuscles: ["Isquios", "Gemelos", "Core", "Muñecas"],
+        fatigueMap: { shoulders: 0.25, hips: 0.25, thoracicSpine: 0.2, hamstrings: 0.2, calves: 0.15, core: 0.15, forearms: 0.1 },
+        variants: [
+          {
+            id: "downward-dog-variant-classic",
+            name: "Perro boca abajo clásico",
+            type: "range",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description:
+              "Mantener manos y pies apoyados con la cadera elevada y buscar una extensión cómoda de brazos y columna, permitiendo flexionar las rodillas y elevar los talones.",
+            coachingNotes: "Priorizar la longitud de la columna y una distribución tolerable de la carga; no exigir que los talones contacten con el suelo."
+          },
+          {
+            id: "downward-dog-variant-dynamic-exploration",
+            name: "Perro boca abajo con exploración dinámica",
+            type: "direction",
+            difficulty: "intermediate",
+            equipment: ["Peso corporal"],
+            description:
+              "Desde la posición base, alternar de forma suave la flexión de rodillas y la elevación de talones, incorporando pequeños movimientos controlados de pelvis sin perder los apoyos.",
+            coachingNotes: "Mantener una velocidad lenta, repartir la carga y evitar rebotes o exploraciones bruscas del rango."
+          },
+          {
+            id: "downward-dog-variant-contralateral-touch",
+            name: "Perro boca abajo con toque contralateral",
+            type: "progression",
+            difficulty: "advanced",
+            equipment: ["Peso corporal"],
+            description:
+              "Desde la posición base, liberar una mano y dirigirla hacia el pie contrario mediante una transferencia de peso y una rotación controlada del tronco, antes de recuperar el apoyo.",
+            coachingNotes: "Requiere control suficiente de hombro, muñeca y apoyos. Seleccionarla de forma individual; no usarla como progresión automática para todos los deportistas."
+          }
+        ]
       })
     ]
   },
