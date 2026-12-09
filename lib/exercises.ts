@@ -1,4 +1,6 @@
 import { assertValidExerciseCatalog } from "@/lib/exercise-catalog-validation";
+import type { BalanceExerciseConfigurationOptions } from "@/lib/exercise-balance-configuration";
+import type { ExerciseLibraryTaxonomyKey } from "@/lib/exercise-library-taxonomy";
 
 export type ExercisePattern =
   | "Squat / Vertical Force"
@@ -34,6 +36,7 @@ export type PlyometricSupport = "alternating" | "bilateral" | "unilateral";
 export type PlyometricDirection = "horizontal" | "lateral" | "vertical";
 export type PlyometricDemand = 1 | 2 | 3;
 export type SessionExerciseSection = "activation" | "accessory" | "main";
+export type BalanceExerciseCategory = "static_balance" | "weight_transfer" | "dynamic_gait" | "adjustment_steps" | "coordination_games";
 
 export type ExerciseBlock =
   | "Control / tolerancia"
@@ -67,6 +70,8 @@ export type ExerciseBlock =
   | "Shoulder mobility & activation"
   | "Hip mobility & activation"
   | "Ankle mobility"
+  | "Wrist & hand mobility"
+  | "Unloaded ankle mobility"
   | "Thoracic & trunk mobility"
   | "Integrated mobility";
 
@@ -137,15 +142,20 @@ export type ExerciseVariant = {
 };
 
 export type ExerciseDefinition = {
+  balanceCategory?: BalanceExerciseCategory;
+  balanceConfigurationOptions?: BalanceExerciseConfigurationOptions;
   bodyRegion: BodyRegion;
   block: ExerciseBlock;
   coreLimbMovement?: boolean;
+  defaultExecutionMode?: "completion_only" | "set_tracking";
   equipment: string[];
   errorsToAvoid: string[];
   exerciseType: ExerciseType;
   fatigueMap: FatigueMap;
   id: string;
   intentCue?: string;
+  libraryTaxonomyKey?: ExerciseLibraryTaxonomyKey;
+  libraryTaxonomyReferences?: ExerciseLibraryTaxonomyKey[];
   name: string;
   olympicCatch?: OlympicCatch;
   olympicFamily?: OlympicFamily;
@@ -159,6 +169,7 @@ export type ExerciseDefinition = {
   plyometricType?: PlyometricType;
   primaryMuscles: string[];
   rank: number;
+  searchAliases?: string[];
   secondaryMuscles: string[];
   technicalDescription: string;
   allowedSessionSections: SessionExerciseSection[];
@@ -173,12 +184,13 @@ export type WeeklyExerciseSetInput = {
 
 type ExerciseSeed = Omit<
   ExerciseDefinition,
-  "allowedSessionSections" | "block" | "bodyRegion" | "exerciseType" | "id" | "pattern" | "rank"
-> & { id?: string };
+  "allowedSessionSections" | "block" | "bodyRegion" | "exerciseType" | "libraryTaxonomyKey" | "pattern" | "rank"
+>;
 
 type ExerciseGroupSeed = {
   block: ExerciseBlock;
   exerciseType?: ExerciseType;
+  libraryTaxonomyKey?: ExerciseLibraryTaxonomyKey;
   allowedSessionSections?: SessionExerciseSection[];
   pattern: ExercisePattern;
   slug: string;
@@ -255,6 +267,8 @@ export const exerciseBlocks: ExerciseBlock[] = [
   "Shoulder mobility & activation",
   "Hip mobility & activation",
   "Ankle mobility",
+  "Wrist & hand mobility",
+  "Unloaded ankle mobility",
   "Thoracic & trunk mobility",
   "Integrated mobility"
 ];
@@ -286,6 +300,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Control / tolerancia",
     exercises: [
       squatExercise({
+        id: "squat-vertical-force-control-1",
         name: "Triple flexo-extensión en supino con resistencia manual",
         equipment: ["Manual"],
         technicalDescription:
@@ -296,6 +311,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.6, glutes: 0.5, adductors: 0.2, hamstrings: 0.1, core: 0.1, calves: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-control-2",
         name: "Sentadilla asistida con feedback manual",
         intentCue: "Empuja el suelo",
         equipment: ["Manual", "Soporte"],
@@ -307,6 +323,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.7, glutes: 0.6, adductors: 0.3, hamstrings: 0.1, spinalErectors: 0.2, core: 0.2, calves: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-control-3",
         name: "Wall sit iso",
         equipment: ["Peso corporal", "Pared"],
         technicalDescription:
@@ -317,6 +334,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.85, glutes: 0.35, adductors: 0.2, hamstrings: 0.1, core: 0.1, calves: 0.15 }
       }),
       squatExercise({
+        id: "squat-vertical-force-control-4",
         name: "Spanish squat",
         equipment: ["Banda", "Soporte"],
         technicalDescription:
@@ -334,6 +352,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Fuerza base",
     exercises: [
       squatExercise({
+        id: "squat-vertical-force-strength-1",
         name: "Sit to Stand",
         intentCue: "Levántate empujando el suelo",
         equipment: ["Peso corporal", "Cajon"],
@@ -345,6 +364,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.7, glutes: 0.6, adductors: 0.3, core: 0.2, calves: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-strength-2",
         name: "Goblet squat",
         intentCue: "Empuja el suelo",
         equipment: ["Mancuerna", "Kettlebell"],
@@ -356,6 +376,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.8, adductors: 0.4, core: 0.3, spinalErectors: 0.3, calves: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-strength-3",
         name: "Smith squat",
         equipment: ["Multipower"],
         technicalDescription:
@@ -366,6 +387,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.7, adductors: 0.4, core: 0.2, calves: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-strength-4",
         name: "Front squat",
         intentCue: "Empuja el suelo",
         equipment: ["Barra"],
@@ -377,6 +399,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.7, core: 0.5, spinalErectors: 0.5, adductors: 0.4, calves: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-strength-5",
         name: "Back squat",
         intentCue: "Empuja el suelo",
         equipment: ["Barra"],
@@ -395,6 +418,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Hipertrofia",
     exercises: [
       squatExercise({
+        id: "squat-vertical-force-hypertrophy-1",
         name: "Leg press",
         intentCue: "Empuja la plataforma",
         equipment: ["Máquina"],
@@ -423,6 +447,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.85, glutes: 0.75, adductors: 0.35, hamstrings: 0.2, calves: 0.2, core: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-hypertrophy-3",
         name: "Hack squat",
         intentCue: "Empuja la plataforma",
         equipment: ["Máquina"],
@@ -434,6 +459,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.6, adductors: 0.4, calves: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-hypertrophy-4",
         name: "Pendulum squat",
         equipment: ["Máquina"],
         technicalDescription:
@@ -451,6 +477,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Potencia",
     exercises: [
       squatExercise({
+        id: "squat-vertical-force-power-1",
         name: "Countermovement jump",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -461,6 +488,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, calves: 0.8, adductors: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "squat-vertical-force-power-2",
         name: "Squat jump",
         intentCue: "Proyecta el cuerpo hacia arriba",
         equipment: ["Peso corporal"],
@@ -472,6 +500,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, calves: 0.7, core: 0.3, adductors: 0.3 }
       }),
       squatExercise({
+        id: "squat-vertical-force-power-3",
         name: "Box jump",
         equipment: ["Peso corporal", "Cajon"],
         technicalDescription:
@@ -482,6 +511,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.7, glutes: 0.8, calves: 0.7, core: 0.3, adductors: 0.3 }
       }),
       squatExercise({
+        id: "squat-vertical-force-power-4",
         name: "Jump squat con carga",
         equipment: ["Mancuerna", "Barra"],
         technicalDescription:
@@ -520,6 +550,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.55, glutes: 0.45, calves: 0.4, hamstrings: 0.25, gluteMed: 0.25, core: 0.25 }
       }),
       squatExercise({
+        id: "squat-vertical-force-plyometrics-2",
         name: "Drop landing",
         intentCue: "Absorbe la caída",
         plyometricType: "landing",
@@ -579,6 +610,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.6, glutes: 0.5, calves: 0.45, gluteMed: 0.4, hamstrings: 0.25, core: 0.3 }
       }),
       squatExercise({
+        id: "squat-vertical-force-plyometrics-4",
         name: "Pogo jump bilateral",
         intentCue: "Rebota rápido contra el suelo",
         plyometricType: "reactive",
@@ -698,6 +730,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { calves: 0.8, soleus: 0.7, quadriceps: 0.35, gluteMed: 0.35, glutes: 0.25, core: 0.2 }
       }),
       squatExercise({
+        id: "squat-vertical-force-plyometrics-6",
         name: "Low hurdle hop",
         plyometricType: "reactive",
         plyometricDirection: "vertical",
@@ -711,6 +744,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { calves: 0.9, quadriceps: 0.6, glutes: 0.6, adductors: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "squat-vertical-force-plyometrics-7",
         name: "Depth jump",
         plyometricType: "reactive",
         plyometricSupport: "bilateral",
@@ -725,6 +759,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, calves: 0.9, adductors: 0.4, core: 0.4, hamstrings: 0.3 }
       }),
       squatExercise({
+        id: "squat-vertical-force-plyometrics-8",
         name: "Drop jump",
         plyometricType: "reactive",
         plyometricSupport: "bilateral",
@@ -799,6 +834,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Control / tolerancia",
     exercises: [
       squatExercise({
+        id: "hinge-horizontal-force-control-1",
         name: "Puente de gluteo con resistencia manual",
         equipment: ["Manual"],
         technicalDescription:
@@ -809,6 +845,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.7, hamstrings: 0.4, core: 0.2, adductors: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-control-2",
         name: "Hip hinge con feedback manual",
         equipment: ["Manual", "Soporte"],
         technicalDescription:
@@ -819,6 +856,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.5, hamstrings: 0.5, spinalErectors: 0.3, core: 0.2, adductors: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-control-3",
         name: "Hip hinge con palo",
         intentCue: "Aleja la cadera hacia atrás",
         equipment: ["Peso corporal", "Palo"],
@@ -830,6 +868,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.4, hamstrings: 0.4, spinalErectors: 0.3, core: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-control-4",
         name: "Wall hinge drill",
         intentCue: "Lleva la cadera hacia la pared",
         equipment: ["Peso corporal", "Pared"],
@@ -848,6 +887,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Fuerza base",
     exercises: [
       squatExercise({
+        id: "hinge-horizontal-force-strength-1",
         name: "Glute bridge",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -858,6 +898,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.4, core: 0.2, adductors: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-strength-2",
         name: "Hip thrust",
         equipment: ["Peso corporal", "Barra"],
         technicalDescription:
@@ -928,6 +969,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 1, hamstrings: 0.5, adductors: 0.3, core: 0.3, spinalErectors: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-strength-3",
         name: "Kettlebell deadlift",
         intentCue: "Empuja el suelo",
         equipment: ["Kettlebell"],
@@ -939,6 +981,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.7, spinalErectors: 0.4, core: 0.3, adductors: 0.3 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-strength-4",
         name: "Romanian deadlift",
         intentCue: "Aleja la cadera hacia atrás",
         equipment: ["Mancuernas", "Barra"],
@@ -1041,6 +1084,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { hamstrings: 0.75, glutes: 0.65, spinalErectors: 0.65, adductors: 0.25, core: 0.35, upperBack: 0.25 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-strength-6",
         name: "Peso muerto con barra hexagonal",
         intentCue: "Empuja el suelo",
         equipment: ["Barra hexagonal"],
@@ -1083,6 +1127,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, hamstrings: 0.8, quadriceps: 0.5, spinalErectors: 0.5, core: 0.3, adductors: 0.3 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-strength-7",
         name: "Conventional deadlift",
         intentCue: "Empuja el suelo",
         equipment: ["Barra"],
@@ -1133,6 +1178,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Hipertrofia",
     exercises: [
       squatExercise({
+        id: "hinge-horizontal-force-hypertrophy-1",
         name: "Back extension",
         equipment: ["Banco 45", "Banco romano"],
         technicalDescription:
@@ -1143,6 +1189,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.7, spinalErectors: 0.5, core: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-hypertrophy-2",
         name: "Hip thrust machine",
         equipment: ["Máquina"],
         technicalDescription:
@@ -1153,6 +1200,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 1, hamstrings: 0.4, adductors: 0.3, core: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-hypertrophy-3",
         name: "Romanian deadlift unilateral",
         equipment: ["Mancuerna", "Kettlebell"],
         technicalDescription:
@@ -1170,6 +1218,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Potencia",
     exercises: [
       squatExercise({
+        id: "hinge-horizontal-force-power-1",
         name: "Hip thrust explosivo",
         equipment: ["Peso corporal", "Barra"],
         technicalDescription:
@@ -1180,6 +1229,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, hamstrings: 0.5, core: 0.3, adductors: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-power-2",
         name: "Hip thrust con salto",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -1190,6 +1240,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.5, core: 0.3, calves: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-power-3",
         name: "Kettlebell swing",
         equipment: ["Kettlebell"],
         technicalDescription:
@@ -1200,6 +1251,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, hamstrings: 0.8, spinalErectors: 0.4, core: 0.3, adductors: 0.2 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-power-4",
         name: "Broad jump",
         intentCue: "Proyecta el cuerpo hacia delante",
         equipment: ["Peso corporal"],
@@ -1211,6 +1263,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, hamstrings: 0.8, calves: 0.7, quadriceps: 0.4, core: 0.3, adductors: 0.3 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-power-5",
         name: "Romanian deadlift + Step up contralateral",
         equipment: ["Mancuerna", "Cajon"],
         technicalDescription:
@@ -1228,6 +1281,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Pliometria",
     exercises: [
       squatExercise({
+        id: "hinge-horizontal-force-plyometrics-1",
         name: "Broad jump landing",
         plyometricType: "landing",
         plyometricSupport: "bilateral",
@@ -1366,6 +1420,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.6, hamstrings: 0.55, calves: 0.45, quadriceps: 0.35, gluteMed: 0.3, core: 0.25 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-plyometrics-4",
         name: "Repeated broad jump",
         plyometricType: "reactive",
         plyometricSupport: "bilateral",
@@ -1380,6 +1435,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.8, calves: 0.8, quadriceps: 0.4, core: 0.3, adductors: 0.3 }
       }),
       squatExercise({
+        id: "hinge-horizontal-force-plyometrics-5",
         name: "Horizontal hurdle hop",
         plyometricType: "reactive",
         plyometricDirection: "horizontal",
@@ -1452,6 +1508,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Control / tolerancia",
     exercises: [
       squatExercise({
+        id: "lunge-unilateral-force-control-1",
         name: "Split stance hold con resistencia manual",
         equipment: ["Manual"],
         technicalDescription:
@@ -1462,6 +1519,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.5, glutes: 0.5, adductors: 0.4, hamstrings: 0.2, calves: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-control-2",
         name: "Split squat iso asistido",
         equipment: ["Peso corporal", "Soporte"],
         technicalDescription:
@@ -1472,6 +1530,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.7, glutes: 0.6, adductors: 0.4, hamstrings: 0.2, calves: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-control-3",
         name: "Assisted split squat",
         equipment: ["Peso corporal", "Soporte"],
         technicalDescription:
@@ -1482,6 +1541,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.7, glutes: 0.7, adductors: 0.4, hamstrings: 0.3, calves: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-control-4",
         name: "Step-down controlado",
         equipment: ["Cajon", "Step"],
         technicalDescription:
@@ -1516,6 +1576,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Fuerza base",
     exercises: [
       squatExercise({
+        id: "lunge-unilateral-force-strength-1",
         name: "Split squat",
         equipment: ["Peso corporal", "Mancuernas"],
         technicalDescription:
@@ -1526,6 +1587,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.9, glutes: 0.8, adductors: 0.4, hamstrings: 0.3, calves: 0.2, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-strength-2",
         name: "Reverse lunge",
         intentCue: "Empuja el suelo para volver",
         equipment: ["Peso corporal", "Mancuernas"],
@@ -1577,6 +1639,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, adductors: 0.4, hamstrings: 0.3, calves: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-strength-3",
         name: "Walking lunge",
         equipment: ["Mancuernas"],
         technicalDescription:
@@ -1617,6 +1680,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.9, glutes: 0.8, adductors: 0.4, hamstrings: 0.3, calves: 0.4, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-strength-4",
         name: "Step-up",
         intentCue: "Eleva el cuerpo sobre el cajón",
         equipment: ["Cajon", "Mancuernas"],
@@ -1666,6 +1730,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Hipertrofia",
     exercises: [
       squatExercise({
+        id: "lunge-unilateral-force-hypertrophy-1",
         name: "Unilateral leg press",
         intentCue: "Empuja la plataforma con una pierna",
         equipment: ["Máquina"],
@@ -1677,6 +1742,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.7, adductors: 0.4, calves: 0.2 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-hypertrophy-2",
         name: "Smith split squat",
         equipment: ["Multipower"],
         technicalDescription:
@@ -1687,6 +1753,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.8, adductors: 0.4, hamstrings: 0.3, calves: 0.2, core: 0.2 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-hypertrophy-3",
         name: "Front foot elevated split squat",
         equipment: ["Mancuernas", "Plataforma"],
         technicalDescription:
@@ -1727,6 +1794,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.8, adductors: 0.5, hamstrings: 0.3, calves: 0.2, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-hypertrophy-4",
         name: "Bulgarian split squat",
         intentCue: "Empuja el suelo manteniendo el dedo gordo apoyado",
         equipment: ["Mancuernas", "Banco"],
@@ -1769,6 +1837,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.9, adductors: 0.5, hamstrings: 0.3, calves: 0.2, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-hypertrophy-5",
         name: "Deficit split squat",
         equipment: ["Mancuernas", "Plataformas"],
         technicalDescription:
@@ -1786,6 +1855,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Potencia",
     exercises: [
       squatExercise({
+        id: "lunge-unilateral-force-power-1",
         name: "Explosive step-up",
         equipment: ["Cajon"],
         technicalDescription:
@@ -1796,6 +1866,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, calves: 0.5, adductors: 0.4, core: 0.3, hamstrings: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-power-2",
         name: "Step-up jump",
         equipment: ["Cajon"],
         technicalDescription:
@@ -1806,6 +1877,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, calves: 0.6, adductors: 0.4, core: 0.3, hamstrings: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-power-3",
         name: "Split squat jump",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -1816,6 +1888,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, calves: 0.7, adductors: 0.4, hamstrings: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-power-4",
         name: "Lunge jump",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -1826,6 +1899,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 0.8, glutes: 0.8, calves: 0.7, adductors: 0.4, hamstrings: 0.3, core: 0.3 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-power-5",
         name: "Lateral push-off",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -1843,6 +1917,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Pliometria",
     exercises: [
       squatExercise({
+        id: "lunge-unilateral-force-plyometrics-1",
         name: "Lateral bound landing",
         plyometricType: "landing",
         plyometricSupport: "unilateral",
@@ -1857,6 +1932,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, quadriceps: 0.7, adductors: 0.5, calves: 0.5, hamstrings: 0.3, core: 0.4 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-plyometrics-2",
         name: "Skater bound",
         intentCue: "Proyecta el cuerpo hacia el lado",
         plyometricType: "reactive",
@@ -1904,6 +1980,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, quadriceps: 0.8, adductors: 0.5, calves: 0.6, hamstrings: 0.4, core: 0.4 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-plyometrics-3",
         name: "Alternating bounds",
         plyometricType: "jump",
         plyometricSupport: "alternating",
@@ -1918,6 +1995,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, quadriceps: 0.8, calves: 0.7, adductors: 0.4, hamstrings: 0.4, core: 0.4 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-plyometrics-4",
         name: "Single-leg bound",
         plyometricType: "jump",
         plyometricSupport: "unilateral",
@@ -1963,6 +2041,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, quadriceps: 0.8, calves: 0.8, adductors: 0.4, hamstrings: 0.4, core: 0.4 }
       }),
       squatExercise({
+        id: "lunge-unilateral-force-plyometrics-5",
         name: "Lateral hurdle hop",
         plyometricType: "reactive",
         plyometricDirection: "lateral",
@@ -2013,6 +2092,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Quad accessories",
     exercises: [
       squatExercise({
+        id: "lower-body-accessories-quads-1",
         name: "Leg extension",
         equipment: ["Máquina"],
         technicalDescription:
@@ -2069,6 +2149,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Hamstring accessories",
     exercises: [
       squatExercise({
+        id: "lower-body-accessories-hamstrings-1",
         name: "Lying leg curl",
         equipment: ["Máquina"],
         technicalDescription:
@@ -2117,6 +2198,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "lower-body-accessories-hamstrings-2",
         name: "Seated leg curl",
         equipment: ["Máquina"],
         technicalDescription:
@@ -2165,6 +2247,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "lower-body-accessories-hamstrings-3",
         name: "Nordic curl",
         intentCue: "Frena la caída",
         equipment: ["Peso corporal", "Soporte"],
@@ -2274,6 +2357,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "lower-body-accessories-glutes-2",
         name: "Hip extension machine",
         equipment: ["Máquina"],
         technicalDescription:
@@ -2329,6 +2413,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Abductor accessories",
     exercises: [
       squatExercise({
+        id: "lower-body-accessories-abductor-accessories-1",
         name: "Abducción de cadera en decúbito lateral",
         equipment: ["Peso corporal", "Miniband", "Tobillera"],
         technicalDescription:
@@ -2440,6 +2525,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "lower-body-accessories-abductor-accessories-3",
         name: "Abducción de cadera unilateral de pie en polea baja",
         equipment: ["Polea baja", "Tobillera"],
         technicalDescription:
@@ -2788,6 +2874,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Calf & ankle accessories",
     exercises: [
       squatExercise({
+        id: "lower-body-accessories-calf-ankle-1",
         name: "Standing calf raise",
         intentCue: "Empuja el suelo con el antepié",
         equipment: ["Máquina", "Mancuernas"],
@@ -2837,6 +2924,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "lower-body-accessories-calf-ankle-2",
         name: "Seated calf raise",
         equipment: ["Máquina"],
         technicalDescription:
@@ -2886,6 +2974,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "lower-body-accessories-calf-ankle-3",
         name: "Tibialis raise",
         equipment: ["Peso corporal", "Máquina"],
         technicalDescription:
@@ -2941,6 +3030,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Potencia",
     exercises: [
       squatExercise({
+        id: "olympic-derivatives-power-1",
         name: "Jump shrug desde hang",
         intentCue: "Empuja el suelo y extiéndete",
         olympicCatch: "none",
@@ -2957,6 +3047,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.7, quadriceps: 0.7, traps: 0.6, calves: 0.4, spinalErectors: 0.4, core: 0.3, forearms: 0.2 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-2",
         name: "Hang clean pull",
         intentCue: "Acelera la barra cerca del cuerpo",
         olympicCatch: "none",
@@ -2973,6 +3064,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.7, quadriceps: 0.7, traps: 0.7, spinalErectors: 0.4, core: 0.3, calves: 0.4, forearms: 0.3, upperBack: 0.4 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-3",
         name: "Hang high pull",
         olympicCatch: "none",
         olympicFamily: "general",
@@ -2988,6 +3080,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.7, quadriceps: 0.7, traps: 0.8, upperBack: 0.6, calves: 0.4, spinalErectors: 0.4, core: 0.3, forearms: 0.3 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-4",
         name: "Clean pull desde suelo",
         olympicCatch: "none",
         olympicFamily: "clean",
@@ -3003,6 +3096,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, hamstrings: 0.8, quadriceps: 0.8, traps: 0.7, spinalErectors: 0.5, core: 0.4, calves: 0.4, forearms: 0.3, upperBack: 0.5 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-5",
         name: "Hang muscle clean",
         olympicCatch: "high",
         olympicFamily: "clean",
@@ -3018,6 +3112,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, quadriceps: 0.7, traps: 0.7, upperBack: 0.5, hamstrings: 0.6, spinalErectors: 0.4, core: 0.4, forearms: 0.3, calves: 0.3 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-6",
         name: "Hang power clean",
         olympicCatch: "high",
         olympicFamily: "clean",
@@ -3073,6 +3168,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, quadriceps: 0.8, hamstrings: 0.7, traps: 0.7, spinalErectors: 0.5, core: 0.4, calves: 0.4, forearms: 0.3, upperBack: 0.5 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-7",
         name: "Power clean",
         intentCue: "Extiéndete y entra bajo la barra",
         olympicCatch: "high",
@@ -3140,6 +3236,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.9, hamstrings: 0.7, quadriceps: 0.8, traps: 0.7, spinalErectors: 0.5, calves: 0.4, core: 0.4, forearms: 0.3, upperBack: 0.5 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-8",
         name: "Clean",
         olympicCatch: "full",
         olympicFamily: "clean",
@@ -3236,6 +3333,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.45, quadriceps: 0.4, hamstrings: 0.3, calves: 0.25, shoulders: 0.4, upperBack: 0.3, traps: 0.3, rotatorCuff: 0.2, core: 0.25 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-10",
         name: "Hang power snatch",
         olympicCatch: "high",
         olympicFamily: "snatch",
@@ -3291,6 +3389,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, quadriceps: 0.7, hamstrings: 0.7, traps: 0.8, upperBack: 0.7, spinalErectors: 0.4, core: 0.5, calves: 0.4, forearms: 0.3 }
       }),
       squatExercise({
+        id: "olympic-derivatives-power-11",
         name: "Power snatch",
         intentCue: "Extiéndete y entra bajo la barra",
         olympicCatch: "high",
@@ -3847,11 +3946,232 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     ]
   },
   {
+    slug: "balance-coordination-control",
+    pattern: "Gait & Carry",
+    block: "Control / tolerancia",
+    exerciseType: "control",
+    exercises: [
+      squatExercise({
+        id: "balance-coordination-static-balance",
+        name: "Equilibrio estático",
+        balanceCategory: "static_balance",
+        equipment: ["Peso corporal", "Almohadilla propioceptiva", "BOSU", "Tronco propioceptivo 5P", "Pelota"],
+        technicalDescription:
+          "Adopta la posición de apoyo prescrita sobre la superficie indicada y mantén el centro de masas controlado. Conserva una respiración fluida, una estrategia de apoyo segura y realiza la tarea adicional solo cuando esté configurada y exista espacio de protección.",
+        errorsToAvoid: [
+          "Elegir una superficie sin dominar antes la posición en suelo firme",
+          "Bloquear la respiración",
+          "Buscar amplitud sacrificando el control",
+          "Realizar tareas con pelota sin espacio de protección",
+          "Continuar cuando no se puede recuperar la posición con seguridad"
+        ],
+        primaryMuscles: ["Core", "Glúteo medio"],
+        secondaryMuscles: ["Gemelos", "Tibial anterior", "Cuádriceps"],
+        fatigueMap: { core: 0.35, gluteMed: 0.4, calves: 0.3, tibialisAnterior: 0.25, quadriceps: 0.15 },
+        balanceConfigurationOptions: {
+          positions: ["hip_width_stance", "feet_together", "semi_tandem", "tandem", "single_leg"],
+          surfaces: ["firm_floor", "proprioceptive_pad", "bosu_dome_up", "bosu_platform_up", "tronco_5p"],
+          additionalTasks: ["maintain_position", "arm_movements", "reaches", "ball_reception"],
+          dualTasks: ["cognitive", "motor"],
+          supportsDuration: true,
+          supportsRepetitions: true,
+          defaultConfiguration: { position: "hip_width_stance", surface: "firm_floor", additionalTask: "maintain_position" },
+          incompatibleCombinations: [
+            { position: "single_leg", surface: "bosu_dome_up" },
+            { position: "single_leg", surface: "bosu_platform_up" },
+            { position: "single_leg", surface: "tronco_5p" },
+            { additionalTask: "ball_reception", surface: "bosu_dome_up" },
+            { additionalTask: "ball_reception", surface: "bosu_platform_up" },
+            { additionalTask: "ball_reception", surface: "tronco_5p" }
+          ],
+          supervisionRequiredCombinations: [
+            { surface: "bosu_dome_up" },
+            { surface: "bosu_platform_up" },
+            { surface: "tronco_5p" },
+            { position: "single_leg", surface: "proprioceptive_pad" }
+          ]
+        }
+      }),
+      squatExercise({
+        id: "balance-coordination-weight-transfer",
+        name: "Transferencias de peso",
+        balanceCategory: "weight_transfer",
+        equipment: ["Peso corporal", "Silla", "Apoyo estable"],
+        technicalDescription:
+          "Desplaza el peso de forma controlada en la dirección prescrita sin perder la base de apoyo. De pie, conserva el contacto de los pies y controla pelvis y tronco; sentado, desplaza el tronco sobre la base de apoyo de la silla sin interpretar la tarea como equivalente al equilibrio en bipedestación.",
+        errorsToAvoid: [
+          "Despegar el pie o apoyo sin que esté prescrito",
+          "Moverse con impulso",
+          "Perder la alineación de rodilla y pie",
+          "Confundir la variante sentada con la demanda de bipedestación",
+          "Alcanzar más lejos de lo que permite recuperar la posición"
+        ],
+        primaryMuscles: ["Core", "Glúteo medio"],
+        secondaryMuscles: ["Cuádriceps", "Aductores", "Gemelos"],
+        fatigueMap: { core: 0.35, gluteMed: 0.35, quadriceps: 0.2, adductors: 0.2, calves: 0.2 },
+        balanceConfigurationOptions: {
+          positions: ["standing", "seated"],
+          directions: ["lateral", "anteroposterior", "diagonal"],
+          additionalTasks: ["reaches"],
+          supportsDuration: true,
+          supportsRepetitions: true,
+          defaultConfiguration: { position: "standing" }
+        }
+      }),
+      squatExercise({
+        id: "balance-coordination-dynamic-gait",
+        name: "Marcha dinámica multidireccional",
+        searchAliases: ["marcha multidireccional", "marcha dinámica"],
+        balanceCategory: "dynamic_gait",
+        equipment: ["Peso corporal", "Apoyo estable", "Pelota ligera", "Obstáculos bajos", "Señales visuales"],
+        technicalDescription:
+          "Realiza el patrón de marcha prescrito sobre suelo firme, manteniendo postura, control de apoyos y capacidad de detenerte con seguridad. Las opciones de velocidad, longitud de paso, paradas y giros se aplican de forma controlada; no son sprints, saltos ni cambios de dirección deportivos.",
+        errorsToAvoid: [
+          "Acelerar hasta convertir la tarea en carrera",
+          "Cruzar obstáculos sin control del apoyo",
+          "Girar con los pies bloqueados",
+          "Añadir una doble tarea antes de dominar la marcha base",
+          "Realizar marcha hacia atrás sin espacio protegido"
+        ],
+        primaryMuscles: ["Glúteo medio", "Gemelos"],
+        secondaryMuscles: ["Cuádriceps", "Tibial anterior", "Core"],
+        fatigueMap: { gluteMed: 0.4, calves: 0.4, quadriceps: 0.25, tibialisAnterior: 0.3, core: 0.3 },
+        balanceConfigurationOptions: {
+          positions: ["standing"],
+          surfaces: ["firm_floor"],
+          movementPatterns: ["forward_walk", "lateral_walk", "backward_walk", "in_place_walk", "tandem_walk"],
+          movementOptions: ["controlled_speed_changes", "variable_step_length", "stops_restarts", "turn_90", "turn_180"],
+          additionalTasks: ["arm_coordination", "light_ball_transport", "low_obstacles", "visual_cues"],
+          dualTasks: ["cognitive", "motor"],
+          supportsDistance: true,
+          supportsDuration: true,
+          supportsRepetitions: true,
+          defaultConfiguration: { position: "standing", surface: "firm_floor", movementPattern: "forward_walk" },
+          incompatibleCombinations: [
+            { movementPattern: "backward_walk", additionalTask: "low_obstacles" },
+            { movementPattern: "backward_walk", additionalTask: "light_ball_transport" },
+            { movementPattern: "tandem_walk", additionalTask: "low_obstacles" },
+            { movementPattern: "tandem_walk", additionalTask: "light_ball_transport" }
+          ],
+          supervisionRequiredCombinations: [
+            { movementPattern: "backward_walk" },
+            { movementPattern: "tandem_walk" },
+            { additionalTask: "low_obstacles" },
+            { additionalTask: "visual_cues" }
+          ],
+          supervisionRequiredMovementOptions: ["turn_90", "turn_180"]
+        }
+      }),
+      squatExercise({
+        id: "balance-coordination-adjustment-steps",
+        name: "Pasos multidireccionales de ajuste",
+        searchAliases: ["pasos de ajuste", "pasos ajuste", "pasos multidireccionales"],
+        balanceCategory: "adjustment_steps",
+        equipment: ["Peso corporal", "Apoyo estable", "Marcas de suelo"],
+        technicalDescription:
+          "Desde una posición estable, realiza de forma voluntaria un paso en la dirección prescrita y regresa al inicio cuando corresponda. Controla el apoyo, la alineación y la recuperación de la base; esta tarea no incluye empujes inesperados, pérdida inducida de equilibrio ni perturbaciones reactivas reales.",
+        errorsToAvoid: [
+          "Convertir el paso en una respuesta a un empuje inesperado",
+          "Dar un paso mayor del que se puede controlar",
+          "Perder la alineación de rodilla y pie",
+          "Regresar con impulso",
+          "Retirar el apoyo estable antes de dominar la tarea"
+        ],
+        primaryMuscles: ["Glúteo medio", "Cuádriceps"],
+        secondaryMuscles: ["Gemelos", "Aductores", "Core"],
+        fatigueMap: { gluteMed: 0.45, quadriceps: 0.3, calves: 0.25, adductors: 0.25, core: 0.3 },
+        balanceConfigurationOptions: {
+          positions: ["standing"],
+          surfaces: ["firm_floor"],
+          directions: ["forward", "lateral", "posterior", "multidirectional"],
+          dualTasks: ["cognitive", "motor"],
+          supportsDistance: true,
+          supportsDuration: true,
+          supportsRepetitions: true,
+          defaultConfiguration: { position: "standing", surface: "firm_floor", direction: "forward" },
+          supervisionRequiredCombinations: [
+            { direction: "posterior" },
+            { direction: "multidirectional" },
+            { dualTask: "motor" }
+          ]
+        }
+      }),
+      squatExercise({
+        id: "balance-coordination-mirror-drill",
+        name: "Juego del espejo",
+        searchAliases: ["mirror drill", "juego espejo", "coordinación por imitación"],
+        balanceCategory: "coordination_games",
+        equipment: ["Peso corporal", "Silla", "Señales visuales"],
+        technicalDescription:
+          "Reproduce de forma controlada los movimientos de otra persona o responde a sus señales manteniendo orientación, ritmo y precisión. La versión funcional prioriza coordinación e imitación a intensidad moderada; no busca la velocidad ni la frenada propias de la agilidad reactiva deportiva.",
+        errorsToAvoid: [
+          "Aumentar la velocidad hasta perder precisión",
+          "Convertir la tarea en una competición de agilidad",
+          "Usar desplazamientos en la ejecución sentada",
+          "Anticipar todas las señales sin observar",
+          "Mantener una base inestable sin que esté prescrita"
+        ],
+        primaryMuscles: ["Core", "Glúteo medio"],
+        secondaryMuscles: ["Hombros", "Cuádriceps", "Gemelos"],
+        fatigueMap: { core: 0.3, gluteMed: 0.3, shoulders: 0.2, quadriceps: 0.2, calves: 0.2 },
+        balanceConfigurationOptions: {
+          positions: ["standing", "seated"],
+          surfaces: ["firm_floor"],
+          movementPatterns: ["mirror_upper_body", "mirror_lateral_steps", "mirror_multidirectional"],
+          dualTasks: ["cognitive", "motor"],
+          supportsDuration: true,
+          defaultConfiguration: { position: "standing", surface: "firm_floor", movementPattern: "mirror_upper_body" },
+          incompatibleCombinations: [
+            { position: "seated", movementPattern: "mirror_lateral_steps" },
+            { position: "seated", movementPattern: "mirror_multidirectional" }
+          ],
+          supervisionRequiredCombinations: [
+            { movementPattern: "mirror_multidirectional" },
+            { dualTask: "motor" }
+          ]
+        }
+      }),
+      squatExercise({
+        id: "balance-coordination-light-ball-passes",
+        name: "Pases y recepciones de pelota ligera",
+        searchAliases: ["coordinación óculo-manual", "pases pelota", "recepción pelota ligera"],
+        balanceCategory: "coordination_games",
+        equipment: ["Pelota ligera", "Silla"],
+        technicalDescription:
+          "Intercambia una pelota ligera de forma repetida con otra persona o contra un objetivo cercano, coordinando mirada, manos y trayectoria. Utiliza pases controlados, no explosivos; esta tarea no sustituye los lanzamientos de balón medicinal ni la recepción añadida a un ejercicio de equilibrio estático.",
+        errorsToAvoid: [
+          "Utilizar una pelota pesada o medicinal",
+          "Lanzar de forma explosiva",
+          "Perder la postura para alcanzar la pelota",
+          "Realizar la tarea sobre una superficie inestable",
+          "Aumentar la distancia hasta perder control de la recepción"
+        ],
+        primaryMuscles: ["Hombros", "Antebrazos"],
+        secondaryMuscles: ["Core", "Tríceps", "Bíceps"],
+        fatigueMap: { shoulders: 0.3, forearms: 0.25, core: 0.25, triceps: 0.15, biceps: 0.15 },
+        balanceConfigurationOptions: {
+          positions: ["seated", "standing"],
+          surfaces: ["firm_floor"],
+          movementPatterns: ["ball_two_hands", "ball_one_hand", "ball_bounce"],
+          dualTasks: ["cognitive", "motor"],
+          supportsDuration: true,
+          supportsRepetitions: true,
+          defaultConfiguration: { position: "seated", surface: "firm_floor", movementPattern: "ball_two_hands" },
+          supervisionRequiredCombinations: [
+            { position: "standing", dualTask: "motor" },
+            { movementPattern: "ball_one_hand", dualTask: "motor" }
+          ]
+        }
+      })
+    ]
+  },
+  {
     slug: "gait-carry-gait-reeducation",
     pattern: "Gait & Carry",
     block: "Reeducación de la marcha",
     exercises: [
       squatExercise({
+        id: "gait-carry-gait-reeducation-1",
         name: "Talon-punta con pasos normales",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -3862,6 +4182,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { calves: 0.4, glutes: 0.2, core: 0.2, quadriceps: 0.2 }
       }),
       squatExercise({
+        id: "gait-carry-gait-reeducation-2",
         name: "Talon-punta con pasos largos",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -3872,6 +4193,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { calves: 0.5, glutes: 0.4, hamstrings: 0.3, quadriceps: 0.3, core: 0.2 }
       }),
       squatExercise({
+        id: "gait-carry-gait-reeducation-3",
         name: "Talon-punta con pasos cortos",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -3882,6 +4204,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { calves: 0.4, core: 0.2, glutes: 0.2, quadriceps: 0.1 }
       }),
       squatExercise({
+        id: "gait-carry-gait-reeducation-4",
         name: "Talon-punta con pasos lentos",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -3899,6 +4222,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Fuerza base",
     exercises: [
       squatExercise({
+        id: "gait-carry-strength-1",
         name: "Farmer hold",
         equipment: ["Mancuernas", "Kettlebells"],
         technicalDescription:
@@ -3909,6 +4233,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { forearms: 1, traps: 0.8, core: 0.6, upperBack: 0.5, glutes: 0.2 }
       }),
       squatExercise({
+        id: "gait-carry-strength-2",
         name: "Suitcase hold",
         equipment: ["Mancuerna", "Kettlebell"],
         technicalDescription:
@@ -3919,6 +4244,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { core: 0.9, obliques: 1, forearms: 0.9, traps: 0.6, glutes: 0.2 }
       }),
       squatExercise({
+        id: "gait-carry-strength-3",
         name: "Farmer carry",
         equipment: ["Mancuernas", "Kettlebells"],
         technicalDescription:
@@ -3929,6 +4255,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { forearms: 1, traps: 0.9, core: 0.8, upperBack: 0.6, glutes: 0.4, calves: 0.3 }
       }),
       squatExercise({
+        id: "gait-carry-strength-4",
         name: "Suitcase carry",
         equipment: ["Mancuerna", "Kettlebell"],
         technicalDescription:
@@ -3939,6 +4266,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 1, core: 0.9, forearms: 0.9, traps: 0.7, glutes: 0.4, calves: 0.3 }
       }),
       squatExercise({
+        id: "gait-carry-strength-5",
         name: "Front rack carry",
         equipment: ["Kettlebells", "Mancuernas"],
         technicalDescription:
@@ -3949,6 +4277,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { core: 0.9, upperBack: 0.7, traps: 0.6, forearms: 0.5, glutes: 0.3, quadriceps: 0.2 }
       }),
       squatExercise({
+        id: "gait-carry-strength-6",
         name: "Zercher carry",
         equipment: ["Barra", "Sandbag"],
         technicalDescription:
@@ -3959,6 +4288,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { core: 0.9, upperBack: 0.7, forearms: 0.5, glutes: 0.4, quadriceps: 0.3, spinalErectors: 0.4 }
       }),
       squatExercise({
+        id: "gait-carry-strength-7",
         name: "Overhead carry",
         equipment: ["Mancuerna", "Kettlebell", "Barra"],
         technicalDescription:
@@ -3976,6 +4306,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Conditioning",
     exercises: [
       squatExercise({
+        id: "gait-carry-conditioning-1",
         name: "Sled push",
         equipment: ["Trineo"],
         technicalDescription:
@@ -3986,6 +4317,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, glutes: 0.8, calves: 0.7, hamstrings: 0.4, core: 0.4, upperBack: 0.3 }
       }),
       squatExercise({
+        id: "gait-carry-conditioning-2",
         name: "Backward sled drag",
         equipment: ["Trineo"],
         technicalDescription:
@@ -3996,6 +4328,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { quadriceps: 1, calves: 0.7, glutes: 0.5, core: 0.3, forearms: 0.3 }
       }),
       squatExercise({
+        id: "gait-carry-conditioning-3",
         name: "Sled pull con arnes",
         equipment: ["Trineo", "Arnes"],
         technicalDescription:
@@ -4006,6 +4339,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.8, hamstrings: 0.7, calves: 0.7, quadriceps: 0.5, core: 0.4, spinalErectors: 0.3 }
       }),
       squatExercise({
+        id: "gait-carry-conditioning-4",
         name: "Loaded carry intervals",
         equipment: ["Mancuernas", "Kettlebells"],
         technicalDescription:
@@ -4016,6 +4350,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { forearms: 1, core: 0.8, traps: 0.8, upperBack: 0.6, glutes: 0.5, calves: 0.4 }
       }),
       squatExercise({
+        id: "gait-carry-conditioning-5",
         name: "Carry medley",
         equipment: ["Material variado"],
         technicalDescription:
@@ -4033,6 +4368,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Control / tolerancia",
     exercises: [
       squatExercise({
+        id: "push-upper-body-press-control-1",
         name: "Scapular retraction-protraction drill",
         equipment: ["Peso corporal", "Pared", "Cuadrupedia"],
         technicalDescription:
@@ -4043,6 +4379,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { serratusAnterior: 0.8, upperBack: 0.5, traps: 0.4, chest: 0.2, anteriorDelts: 0.2, core: 0.3 }
       }),
       squatExercise({
+        id: "push-upper-body-press-control-2",
         name: "Horizontal press manual/banded",
         equipment: ["Manual", "Banda elástica"],
         technicalDescription:
@@ -4053,6 +4390,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.6, triceps: 0.5, anteriorDelts: 0.4, serratusAnterior: 0.3, core: 0.2 }
       }),
       squatExercise({
+        id: "push-upper-body-press-control-3",
         name: "Vertical press manual/banded",
         equipment: ["Manual", "Banda elástica"],
         technicalDescription:
@@ -4063,6 +4401,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { anteriorDelts: 0.7, triceps: 0.5, lateralDelts: 0.4, upperTraps: 0.3, core: 0.4 }
       }),
       squatExercise({
+        id: "push-upper-body-press-control-4",
         name: "Push-up hold",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -4073,6 +4412,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.5, triceps: 0.5, serratusAnterior: 0.5, anteriorDelts: 0.4, core: 0.6 }
       }),
       squatExercise({
+        id: "push-upper-body-press-control-5",
         name: "Bottom-up kettlebell hold",
         equipment: ["Kettlebell"],
         technicalDescription:
@@ -4090,6 +4430,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Fuerza base",
     exercises: [
       squatExercise({
+        id: "push-upper-body-press-strength-1",
         name: "Incline push-up",
         intentCue: "Aleja el cuerpo del apoyo",
         equipment: ["Peso corporal", "Soporte"],
@@ -4101,6 +4442,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.7, triceps: 0.6, anteriorDelts: 0.5, serratusAnterior: 0.4, core: 0.4 }
       }),
       squatExercise({
+        id: "push-upper-body-press-strength-2",
         name: "Push-up",
         intentCue: "Empuja intentando juntar los codos",
         equipment: ["Peso corporal"],
@@ -4152,6 +4494,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.8, triceps: 0.7, anteriorDelts: 0.6, serratusAnterior: 0.5, core: 0.5 }
       }),
       squatExercise({
+        id: "push-upper-body-press-strength-3",
         name: "Bench press",
         intentCue: "Empuja intentando juntar los codos",
         equipment: ["Barra", "Mancuernas"],
@@ -4212,6 +4555,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 1, triceps: 0.8, anteriorDelts: 0.7, core: 0.2, upperBack: 0.2 }
       }),
       squatExercise({
+        id: "push-upper-body-press-strength-4",
         name: "Incline bench press",
         equipment: ["Barra", "Mancuernas"],
         technicalDescription:
@@ -4260,6 +4604,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.9, anteriorDelts: 0.8, triceps: 0.7, upperBack: 0.2, core: 0.2 }
       }),
       squatExercise({
+        id: "push-upper-body-press-strength-5",
         name: "Landmine press",
         intentCue: "Empuja la carga en diagonal",
         equipment: ["Barra", "Landmine"],
@@ -4309,6 +4654,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { anteriorDelts: 0.8, chest: 0.6, triceps: 0.6, serratusAnterior: 0.4, core: 0.4, upperTraps: 0.3 }
       }),
       squatExercise({
+        id: "push-upper-body-press-strength-6",
         name: "Overhead press / Press militar",
         intentCue: "Empuja la barra hacia arriba",
         equipment: ["Barra", "Mancuernas"],
@@ -4366,6 +4712,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Hipertrofia",
     exercises: [
       squatExercise({
+        id: "push-upper-body-press-hypertrophy-1",
         name: "Chest press",
         intentCue: "Empuja las asas hacia delante",
         equipment: ["Máquina"],
@@ -4377,6 +4724,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.9, triceps: 0.7, anteriorDelts: 0.5, serratusAnterior: 0.2 }
       }),
       squatExercise({
+        id: "push-upper-body-press-hypertrophy-2",
         name: "Incline chest press",
         equipment: ["Máquina"],
         technicalDescription:
@@ -4387,6 +4735,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.9, anteriorDelts: 0.7, triceps: 0.6, serratusAnterior: 0.2 }
       }),
       squatExercise({
+        id: "push-upper-body-press-hypertrophy-3",
         name: "Shoulder press",
         equipment: ["Máquina"],
         technicalDescription:
@@ -4404,6 +4753,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Potencia",
     exercises: [
       squatExercise({
+        id: "push-upper-body-press-power-1",
         name: "Medicine ball chest pass",
         equipment: ["Balón medicinal"],
         technicalDescription:
@@ -4414,6 +4764,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.8, triceps: 0.7, anteriorDelts: 0.6, serratusAnterior: 0.4, core: 0.3 }
       }),
       squatExercise({
+        id: "push-upper-body-press-power-2",
         name: "Medicine ball overhead throw",
         equipment: ["Balón medicinal"],
         technicalDescription:
@@ -4424,6 +4775,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { anteriorDelts: 0.8, triceps: 0.7, chest: 0.6, core: 0.5, upperTraps: 0.3, serratusAnterior: 0.3 }
       }),
       squatExercise({
+        id: "push-upper-body-press-power-3",
         name: "Explosive push-up",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -4434,6 +4786,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.8, triceps: 0.8, anteriorDelts: 0.6, serratusAnterior: 0.4, core: 0.4 }
       }),
       squatExercise({
+        id: "push-upper-body-press-power-4",
         name: "Push press",
         equipment: ["Barra", "Mancuernas"],
         technicalDescription:
@@ -4444,6 +4797,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { anteriorDelts: 0.8, triceps: 0.7, quadriceps: 0.4, glutes: 0.3, core: 0.5, upperTraps: 0.4 }
       }),
       squatExercise({
+        id: "push-upper-body-press-power-5",
         name: "Landmine push press",
         equipment: ["Barra", "Landmine"],
         technicalDescription:
@@ -4461,6 +4815,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Pliometria",
     exercises: [
       squatExercise({
+        id: "push-upper-body-press-plyometrics-1",
         name: "Push-up landing",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -4471,6 +4826,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.7, triceps: 0.7, serratusAnterior: 0.5, anteriorDelts: 0.5, core: 0.4 }
       }),
       squatExercise({
+        id: "push-upper-body-press-plyometrics-2",
         name: "Plyo push-up",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -4512,6 +4868,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.9, triceps: 0.8, anteriorDelts: 0.7, core: 0.4, serratusAnterior: 0.4 }
       }),
       squatExercise({
+        id: "push-upper-body-press-plyometrics-3",
         name: "Depth push-up",
         equipment: ["Cajones", "Soportes"],
         technicalDescription:
@@ -4522,6 +4879,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { chest: 0.9, triceps: 0.8, anteriorDelts: 0.7, serratusAnterior: 0.5, core: 0.5 }
       }),
       squatExercise({
+        id: "push-upper-body-press-plyometrics-4",
         name: "Reactive medicine ball chest pass",
         equipment: ["Balón medicinal"],
         technicalDescription:
@@ -4539,6 +4897,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Control / tolerancia",
     exercises: [
       squatExercise({
+        id: "pull-upper-body-pull-control-1",
         name: "Scapular retraction-depression drill",
         equipment: ["Peso corporal", "Banda elástica"],
         technicalDescription:
@@ -4549,6 +4908,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.6, lowerTraps: 0.6, lats: 0.3, upperBack: 0.5, core: 0.2 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-control-2",
         name: "Horizontal pull manual/banded",
         equipment: ["Manual", "Banda elástica"],
         technicalDescription:
@@ -4559,6 +4919,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.6, lats: 0.5, biceps: 0.3, rearDelts: 0.3, core: 0.2 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-control-3",
         name: "External shoulder rotation manual/banded",
         equipment: ["Manual", "Banda elástica"],
         technicalDescription:
@@ -4566,9 +4927,52 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         errorsToAvoid: ["Separar el codo", "Rotar el tronco", "Usar demasiada resistencia"],
         primaryMuscles: ["Manguito rotador"],
         secondaryMuscles: ["Deltoides posterior", "Trapecio inferior"],
-        fatigueMap: { rotatorCuff: 0.8, rearDelts: 0.3, lowerTraps: 0.2 }
+        fatigueMap: { rotatorCuff: 0.8, rearDelts: 0.3, lowerTraps: 0.2 },
+        variants: [
+          {
+            id: "external-shoulder-rotation-control-variant-arm-at-side",
+            name: "Brazo junto al cuerpo",
+            type: "stance",
+            difficulty: "basic",
+            equipment: ["Manual", "Banda elástica"],
+            description:
+              "Realizar rotación externa contra resistencia con el brazo junto al cuerpo y el codo flexionado, manteniendo el codo estable.",
+            coachingNotes:
+              "Usar una toalla fina entre codo y tronco si ayuda a conservar la posición sin elevar el hombro."
+          },
+          {
+            id: "external-shoulder-rotation-control-variant-abducted-90",
+            name: "Hombro abducido 90°",
+            type: "stance",
+            difficulty: "intermediate",
+            equipment: ["Manual", "Banda elástica", "Banco"],
+            description:
+              "Realizar rotación externa contra resistencia con el hombro abducido a 90° y el codo apoyado a la altura del hombro.",
+            coachingNotes:
+              "Mantener escápula, tronco y codo estables; reducir resistencia o rango si se eleva el hombro."
+          }
+        ]
       }),
       squatExercise({
+        id: "mobility-movement-prep-shoulder-mobility-activation-scapular-retraction-band",
+        name: "Retracción escapular con goma",
+        defaultExecutionMode: "completion_only",
+        equipment: ["Banda elástica"],
+        technicalDescription:
+          "Ejercicio de control escapular resistido con banda elástica. Realizar retracción escapular manteniendo cuello relajado, costillas controladas y sin compensar con extensión lumbar.",
+        errorsToAvoid: [
+          "Encoger los hombros",
+          "Tirar con los brazos en vez de mover escápulas",
+          "Arquear la zona lumbar",
+          "Adelantar la cabeza",
+          "Usar demasiada tensión de banda"
+        ],
+        primaryMuscles: ["Espalda alta", "Trapecio"],
+        secondaryMuscles: ["Trapecio inferior", "Manguito rotador", "Hombros", "Core"],
+        fatigueMap: { upperBack: 0.3, traps: 0.25, lowerTraps: 0.2, rotatorCuff: 0.15, shoulders: 0.15, core: 0.1 }
+      }),
+      squatExercise({
+        id: "pull-upper-body-pull-control-4",
         name: "Vertical pull manual/banded",
         equipment: ["Manual", "Banda elástica"],
         technicalDescription:
@@ -4579,6 +4983,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { lats: 0.6, biceps: 0.4, lowerTraps: 0.4, midBack: 0.3, core: 0.2 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-control-5",
         name: "Dead hang",
         equipment: ["Peso corporal", "Barra"],
         technicalDescription:
@@ -4589,6 +4994,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { forearms: 0.8, lats: 0.5, lowerTraps: 0.3, core: 0.2 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-control-6",
         name: "Scapular pull-up hold",
         equipment: ["Peso corporal", "Barra"],
         technicalDescription:
@@ -4606,6 +5012,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Fuerza base",
     exercises: [
       squatExercise({
+        id: "pull-upper-body-pull-strength-1",
         name: "Supported dumbbell row",
         intentCue: "Lleva el codo hacia la cadera",
         equipment: ["Mancuerna", "Banco"],
@@ -4617,6 +5024,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { lats: 0.8, midBack: 0.9, rearDelts: 0.5, biceps: 0.5, forearms: 0.4, core: 0.3 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-strength-2",
         name: "Inverted row / Australian pull-up",
         intentCue: "Acerca el pecho a la barra",
         equipment: ["Peso corporal", "Barra"],
@@ -4628,6 +5036,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.8, lats: 0.7, biceps: 0.5, rearDelts: 0.5, core: 0.5, forearms: 0.4 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-strength-3",
         name: "Seated cable row",
         intentCue: "Junta los codos atrás",
         equipment: ["Polea"],
@@ -4677,6 +5086,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.9, lats: 0.8, biceps: 0.5, rearDelts: 0.4, forearms: 0.4 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-strength-4",
         name: "T-bar row",
         equipment: ["Barra T", "Landmine"],
         technicalDescription:
@@ -4716,6 +5126,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.9, lats: 0.8, biceps: 0.5, spinalErectors: 0.5, forearms: 0.5, rearDelts: 0.4 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-strength-5",
         name: "Assisted pull-up / Chin-up",
         intentCue: "Intenta partir la barra",
         equipment: ["Banda", "Máquina asistida"],
@@ -4758,6 +5169,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { lats: 0.8, biceps: 0.6, midBack: 0.5, lowerTraps: 0.4, forearms: 0.5, core: 0.3 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-strength-6",
         name: "Pull-up / Chin-up",
         intentCue: "Intenta partir la barra",
         equipment: ["Peso corporal"],
@@ -4824,6 +5236,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Hipertrofia",
     exercises: [
       squatExercise({
+        id: "pull-upper-body-pull-hypertrophy-1",
         name: "Chest-supported horizontal row machine",
         equipment: ["Máquina"],
         technicalDescription:
@@ -4834,6 +5247,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.9, lats: 0.7, biceps: 0.4, rearDelts: 0.5, forearms: 0.3 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-hypertrophy-2",
         name: "Diagonal row machine",
         equipment: ["Máquina"],
         technicalDescription:
@@ -4844,6 +5258,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { lats: 0.8, midBack: 0.8, biceps: 0.4, rearDelts: 0.4 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-hypertrophy-3",
         name: "Chest-supported T-bar row",
         equipment: ["Barra T", "Máquina"],
         technicalDescription:
@@ -4854,6 +5269,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.9, lats: 0.8, biceps: 0.5, rearDelts: 0.5, forearms: 0.4 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-hypertrophy-4",
         name: "Lat pulldown",
         intentCue: "Lleva los codos al suelo",
         equipment: ["Máquina", "Polea"],
@@ -4913,6 +5329,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { lats: 0.9, biceps: 0.6, midBack: 0.5, lowerTraps: 0.4, forearms: 0.4 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-hypertrophy-5",
         name: "Cable pullover",
         intentCue: "Lleva las manos hacia los muslos",
         equipment: ["Polea"],
@@ -4931,6 +5348,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Potencia",
     exercises: [
       squatExercise({
+        id: "pull-upper-body-pull-power-1",
         name: "Medicine ball slam",
         equipment: ["Balón medicinal"],
         technicalDescription:
@@ -4941,6 +5359,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { lats: 0.6, core: 0.7, triceps: 0.4, midBack: 0.3, anteriorDelts: 0.3 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-power-2",
         name: "Explosive band row",
         equipment: ["Banda elástica"],
         technicalDescription:
@@ -4951,6 +5370,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.7, lats: 0.6, biceps: 0.4, rearDelts: 0.4, core: 0.3 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-power-3",
         name: "Explosive inverted row",
         equipment: ["Peso corporal", "Barra"],
         technicalDescription:
@@ -4961,6 +5381,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.8, lats: 0.7, biceps: 0.5, rearDelts: 0.5, core: 0.5, forearms: 0.4 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-power-4",
         name: "Explosive pull-up",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -4978,6 +5399,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Pliometria",
     exercises: [
       squatExercise({
+        id: "pull-upper-body-pull-plyometrics-1",
         name: "Reactive band row",
         equipment: ["Banda elástica"],
         technicalDescription:
@@ -4988,6 +5410,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.7, lats: 0.6, biceps: 0.4, rearDelts: 0.4, core: 0.3 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-plyometrics-2",
         name: "Inverted row release/catch",
         equipment: ["Peso corporal", "Barra"],
         technicalDescription:
@@ -4998,6 +5421,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { midBack: 0.8, lats: 0.7, biceps: 0.5, rearDelts: 0.5, forearms: 0.5, core: 0.5 }
       }),
       squatExercise({
+        id: "pull-upper-body-pull-plyometrics-3",
         name: "Band-assisted plyo pull-up",
         equipment: ["Banda", "Barra"],
         technicalDescription:
@@ -5032,6 +5456,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Chest accessories",
     exercises: [
       squatExercise({
+        id: "upper-body-accessories-chest-1",
         name: "Pec deck",
         equipment: ["Máquina"],
         technicalDescription:
@@ -5073,6 +5498,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "upper-body-accessories-chest-2",
         name: "Cable fly",
         equipment: ["Polea"],
         technicalDescription:
@@ -5130,6 +5556,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Shoulder accessories",
     exercises: [
       squatExercise({
+        id: "upper-body-accessories-shoulders-1",
         name: "Lateral raise",
         equipment: ["Mancuernas", "Polea"],
         technicalDescription:
@@ -5179,6 +5606,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "upper-body-accessories-shoulders-2",
         name: "Reverse fly machine",
         equipment: ["Máquina"],
         technicalDescription:
@@ -5269,6 +5697,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "upper-body-accessories-shoulders-4",
         name: "Face pull",
         intentCue: "Lleva los codos atrás y abre las manos",
         equipment: ["Polea", "Banda"],
@@ -5327,6 +5756,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Arm accessories",
     exercises: [
       squatExercise({
+        id: "upper-body-accessories-arms-1",
         name: "Triceps extension",
         equipment: ["Polea", "Mancuerna"],
         technicalDescription:
@@ -5387,6 +5817,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "upper-body-accessories-arms-2",
         name: "Biceps curl",
         equipment: ["Mancuernas", "Barra", "Polea"],
         technicalDescription:
@@ -5455,6 +5886,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "upper-body-accessories-arms-3",
         name: "Spider curl",
         equipment: ["Mancuernas", "Barra"],
         technicalDescription:
@@ -5494,6 +5926,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ]
       }),
       squatExercise({
+        id: "upper-body-accessories-arms-4",
         name: "Preacher curl",
         equipment: ["Banco predicador", "Máquina"],
         technicalDescription:
@@ -5536,13 +5969,185 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     ]
   },
   {
+    slug: "upper-body-accessories-hand-control",
+    pattern: "Upper Body Accessories",
+    block: "Control / tolerancia",
+    exerciseType: "control",
+    exercises: [
+      squatExercise({
+        id: "upper-body-accessories-hand-control-finger-extension-band",
+        name: "Extensión de dedos con goma",
+        equipment: ["Goma de dedos"],
+        technicalDescription:
+          "Coloca una goma alrededor de los dedos y abre la mano de forma controlada contra su resistencia. Mantén la muñeca neutra y regula la tensión desde la prescripción, sin acelerar el regreso.",
+        errorsToAvoid: ["Flexionar la muñeca", "Abrir los dedos con impulso", "Perder control al cerrar", "Usar una resistencia que deforme la posición"],
+        primaryMuscles: ["Extensores de los dedos"],
+        secondaryMuscles: ["Antebrazos", "Manos"],
+        fatigueMap: { forearms: 0.35 },
+        variants: [{
+          id: "finger-extension-band-variant-seated-supported",
+          name: "Extensión de dedos con goma sentado y antebrazo apoyado",
+          type: "support",
+          difficulty: "basic",
+          equipment: ["Goma de dedos", "Mesa", "Silla"],
+          description: "Realizar la misma apertura resistida sentado, con el antebrazo apoyado y la mano libre fuera del borde de una mesa.",
+          coachingNotes: "Conservar la muñeca neutra y ajustar la resistencia en la prescripción."
+        }]
+      }),
+      squatExercise({
+        id: "upper-body-accessories-hand-control-finger-pinch",
+        name: "Pinza de dedos",
+        equipment: ["Pelota blanda", "Masilla terapéutica"],
+        technicalDescription:
+          "Comprime un material blando con un patrón de pinza definido, manteniendo la muñeca neutra y una presión gradual. La resistencia y el volumen se configuran en la prescripción.",
+        errorsToAvoid: ["Convertir la pinza en agarre global", "Flexionar la muñeca", "Aplicar presión brusca", "Perder la forma de la pinza"],
+        primaryMuscles: ["Dedos", "Pulgar"],
+        secondaryMuscles: ["Manos", "Antebrazos"],
+        fatigueMap: { forearms: 0.3 },
+        variants: [
+          {
+            id: "finger-pinch-variant-tip-to-tip",
+            name: "Pinza punta a punta",
+            type: "grip",
+            difficulty: "basic",
+            equipment: ["Pelota blanda", "Masilla terapéutica"],
+            description: "Comprimir el material entre la punta del pulgar y la punta de un dedo, sin colapsar las articulaciones.",
+            coachingNotes: "Mantener una pinza precisa y una presión progresiva."
+          },
+          {
+            id: "finger-pinch-variant-tripod",
+            name: "Pinza trípode",
+            type: "grip",
+            difficulty: "basic",
+            equipment: ["Pelota blanda", "Masilla terapéutica"],
+            description: "Comprimir el material entre pulgar, índice y corazón manteniendo los demás dedos relajados.",
+            coachingNotes: "Evitar convertir la tarea en un cierre completo de la mano."
+          },
+          {
+            id: "finger-pinch-variant-lateral",
+            name: "Pinza lateral",
+            type: "grip",
+            difficulty: "basic",
+            equipment: ["Pelota blanda", "Masilla terapéutica"],
+            description: "Comprimir el material entre el pulgar y el lado del índice con la muñeca estable.",
+            coachingNotes: "Mantener el pulgar alineado y no compensar con flexión de muñeca."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "upper-body-accessories-hand-control-global-grip",
+        name: "Agarre global con material blando",
+        equipment: ["Pelota blanda", "Masilla terapéutica"],
+        technicalDescription:
+          "Cierra todos los dedos y el pulgar alrededor de un material blando con presión gradual y vuelve a abrir la mano con control. Mantén la muñeca neutra y configura la resistencia en la prescripción.",
+        errorsToAvoid: ["Flexionar la muñeca", "Apretar de forma brusca", "No completar la apertura", "Usar un material demasiado resistente"],
+        primaryMuscles: ["Flexores de los dedos", "Manos"],
+        secondaryMuscles: ["Pulgar", "Antebrazos"],
+        fatigueMap: { forearms: 0.4 },
+        variants: [
+          {
+            id: "global-grip-variant-soft-ball",
+            name: "Agarre global con pelota blanda",
+            type: "material",
+            difficulty: "basic",
+            equipment: ["Pelota blanda"],
+            description: "Realizar el cierre global alrededor de una pelota blanda que permita conservar la posición de la muñeca.",
+            coachingNotes: "Regular la resistencia mediante la pelota elegida y la prescripción."
+          },
+          {
+            id: "global-grip-variant-therapy-putty",
+            name: "Agarre global con masilla terapéutica",
+            type: "material",
+            difficulty: "basic",
+            equipment: ["Masilla terapéutica"],
+            description: "Realizar el cierre global deformando la masilla de forma gradual y volver a abrir la mano completamente.",
+            coachingNotes: "Configurar resistencia y volumen sin alterar la técnica del agarre."
+          }
+        ]
+      })
+    ]
+  },
+  {
+    slug: "lower-body-accessories-foot-control",
+    pattern: "Lower Body Accessories",
+    block: "Control / tolerancia",
+    exerciseType: "control",
+    allowedSessionSections: ["activation", "main", "accessory"],
+    exercises: [
+      squatExercise({
+        id: "lower-body-accessories-foot-control-toe-yoga",
+        name: "Toe Yoga",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Con el pie apoyado, alterna la elevación del dedo gordo manteniendo los otros dedos en contacto y la elevación de los otros dedos manteniendo el dedo gordo apoyado. Conserva talón, antepié y arco controlados.",
+        errorsToAvoid: ["Levantar todo el antepié", "Enrollar los dedos", "Perder el apoyo del talón", "Mover el tobillo en lugar de los dedos"],
+        primaryMuscles: ["Musculatura intrínseca del pie"],
+        secondaryMuscles: ["Dedos del pie", "Tobillo"],
+        fatigueMap: { ankles: 0.2 },
+        variants: [
+          {
+            id: "toe-yoga-variant-seated",
+            name: "Toe Yoga sentado",
+            type: "stance",
+            difficulty: "basic",
+            equipment: ["Peso corporal", "Silla"],
+            description: "Realizar la alternancia sentado con ambos pies apoyados para reducir la demanda postural.",
+            coachingNotes: "Mantener talón y antepié en contacto durante toda la tarea."
+          },
+          {
+            id: "toe-yoga-variant-standing",
+            name: "Toe Yoga de pie",
+            type: "stance",
+            difficulty: "intermediate",
+            equipment: ["Peso corporal", "Apoyo estable"],
+            description: "Realizar la alternancia de pie, usando un apoyo estable si es necesario sin descargar completamente el pie.",
+            coachingNotes: "Mantener el peso repartido y evitar compensaciones de rodilla o cadera."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "lower-body-accessories-foot-control-short-foot",
+        name: "Short Foot",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Con el pie apoyado, aproxima suavemente la base del dedo gordo hacia el talón para elevar el arco sin flexionar ni encoger los dedos. Mantén los tres puntos de apoyo del pie y el tobillo alineado.",
+        errorsToAvoid: ["Enrollar los dedos", "Elevar el dedo gordo", "Girar el pie hacia fuera", "Perder el apoyo del talón"],
+        primaryMuscles: ["Musculatura intrínseca del pie"],
+        secondaryMuscles: ["Arco plantar", "Tobillo"],
+        fatigueMap: { ankles: 0.25 },
+        variants: [
+          {
+            id: "short-foot-variant-seated",
+            name: "Short Foot sentado",
+            type: "stance",
+            difficulty: "basic",
+            equipment: ["Peso corporal", "Silla"],
+            description: "Formar el arco sentado con el pie completamente apoyado y menor demanda de carga.",
+            coachingNotes: "Priorizar la coordinación del arco sin flexionar los dedos."
+          },
+          {
+            id: "short-foot-variant-standing",
+            name: "Short Foot de pie",
+            type: "stance",
+            difficulty: "intermediate",
+            equipment: ["Peso corporal", "Apoyo estable"],
+            description: "Formar y mantener el arco de pie, usando apoyo externo para conservar el equilibrio cuando sea necesario.",
+            coachingNotes: "No aumentar la carga si se pierde el trípode del pie."
+          }
+        ]
+      })
+    ]
+  },
+  {
     slug: "mobility-movement-prep-neck-spine",
     pattern: "Mobility / Movement Prep",
     block: "Neck and spine mobility",
     exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
     allowedSessionSections: ["activation"],
     exercises: [
       squatExercise({
+        id: "mobility-movement-prep-neck-spine-1",
         name: "Cervical mobility drill",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -5553,6 +6158,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { cervicalSpine: 0.5, upperTraps: 0.2, neckFlexors: 0.2 }
       }),
       squatExercise({
+        id: "mobility-movement-prep-neck-spine-2",
         name: "Cat-cow / Cat camel",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -5571,10 +6177,132 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     ]
   },
   {
+    slug: "mobility-movement-prep-wrist-hand",
+    pattern: "Mobility / Movement Prep",
+    block: "Wrist & hand mobility",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-movement-prep-wrist-hand-wrist-cars",
+        name: "Wrist CARs",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Realiza círculos articulares lentos de muñeca recorriendo flexión, desviación, extensión y regreso sin mover el antebrazo. Mantén los dedos relajados y usa solo un rango activo controlado.",
+        errorsToAvoid: ["Mover el antebrazo", "Acelerar el círculo", "Cerrar la mano con tensión", "Forzar el rango final"],
+        primaryMuscles: ["Muñecas"],
+        secondaryMuscles: ["Antebrazos", "Manos"],
+        fatigueMap: { forearms: 0.1 },
+        variants: [{
+          id: "wrist-cars-variant-seated-supported",
+          name: "Wrist CARs sentado con antebrazo apoyado",
+          type: "support",
+          difficulty: "basic",
+          equipment: ["Peso corporal", "Mesa", "Silla"],
+          description: "Realizar los círculos sentado con el antebrazo apoyado y la mano libre fuera del borde de una mesa.",
+          coachingNotes: "El apoyo debe impedir compensaciones sin bloquear el movimiento de la muñeca."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-wrist-hand-forearm-pronation-supination",
+        name: "Pronación y supinación activa del antebrazo",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Con el codo flexionado junto al cuerpo, gira el antebrazo para orientar la palma hacia arriba y hacia abajo. Mantén el codo estable, la muñeca neutra y el movimiento libre de resistencia externa.",
+        errorsToAvoid: ["Separar el codo", "Mover el hombro", "Flexionar la muñeca", "Forzar el rango final"],
+        primaryMuscles: ["Antebrazos"],
+        secondaryMuscles: ["Muñecas", "Codos"],
+        fatigueMap: { forearms: 0.12 },
+        variants: [{
+          id: "forearm-pronation-supination-variant-seated-supported",
+          name: "Pronación y supinación sentado con antebrazo apoyado",
+          type: "support",
+          difficulty: "basic",
+          equipment: ["Peso corporal", "Mesa", "Silla"],
+          description: "Realizar la rotación sentado, con el antebrazo apoyado y la mano libre para facilitar el control del codo.",
+          coachingNotes: "Mantener la muñeca alineada y evitar trasladar el movimiento al hombro."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-wrist-hand-finger-tendon-glides",
+        name: "Deslizamientos tendinosos de dedos",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Con la muñeca neutra, recorre lentamente posiciones de mano abierta, gancho, puño recto y puño completo, abriendo de nuevo entre posiciones. Es una secuencia tendinosa local y no un deslizamiento neural.",
+        errorsToAvoid: ["Mover la muñeca", "Saltar posiciones", "Apretar con fuerza máxima", "Confundirlo con una tensión neural"],
+        primaryMuscles: ["Dedos"],
+        secondaryMuscles: ["Manos", "Antebrazos"],
+        fatigueMap: { forearms: 0.1 },
+        variants: [{
+          id: "finger-tendon-glides-variant-seated-supported",
+          name: "Deslizamientos tendinosos sentado con antebrazo apoyado",
+          type: "support",
+          difficulty: "basic",
+          equipment: ["Peso corporal", "Mesa", "Silla"],
+          description: "Realizar la misma secuencia sentado y con el antebrazo apoyado para mantener estable la muñeca.",
+          coachingNotes: "Conservar una transición suave y sin resistencia externa."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-wrist-hand-thumb-active-mobility",
+        name: "Movilidad activa del pulgar",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Mueve activamente el pulgar mediante oposición o abducción según la variante, manteniendo la muñeca neutra y el resto de la mano relajado. Usa un recorrido controlado sin ayuda externa.",
+        errorsToAvoid: ["Flexionar la muñeca", "Mover toda la mano", "Forzar el pulgar con la otra mano", "Acelerar el movimiento"],
+        primaryMuscles: ["Pulgar"],
+        secondaryMuscles: ["Manos", "Antebrazos"],
+        fatigueMap: { forearms: 0.08 },
+        variants: [
+          {
+            id: "thumb-active-mobility-variant-opposition",
+            name: "Oposición activa del pulgar",
+            type: "direction",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description: "Llevar la yema del pulgar hacia cada dedo de la misma mano y regresar con control.",
+            coachingNotes: "Buscar precisión sin empujar el pulgar con la otra mano."
+          },
+          {
+            id: "thumb-active-mobility-variant-abduction",
+            name: "Abducción activa del pulgar",
+            type: "direction",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description: "Separar activamente el pulgar de la palma y regresar sin mover la muñeca ni los demás dedos.",
+            coachingNotes: "Mantener la palma estable y usar un rango activo cómodo."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-wrist-hand-finger-abduction-adduction",
+        name: "Abducción y aducción activa de dedos",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Con la mano abierta y la muñeca neutra, separa los dedos y vuelve a juntarlos lentamente sin resistencia externa. Mantén los dedos extendidos y evita mover todo el antebrazo.",
+        errorsToAvoid: ["Flexionar los dedos", "Mover la muñeca", "Separar con impulso", "Presionar los dedos contra una superficie"],
+        primaryMuscles: ["Dedos"],
+        secondaryMuscles: ["Manos", "Antebrazos"],
+        fatigueMap: { forearms: 0.08 },
+        variants: [{
+          id: "finger-abduction-adduction-variant-seated-supported",
+          name: "Abducción y aducción de dedos sentado con antebrazo apoyado",
+          type: "support",
+          difficulty: "basic",
+          equipment: ["Peso corporal", "Mesa", "Silla"],
+          description: "Realizar la separación y aproximación sentado con el antebrazo apoyado y la mano libre.",
+          coachingNotes: "Evitar presionar la mano contra la mesa o añadir resistencia."
+        }]
+      })
+    ]
+  },
+  {
     slug: "mobility-movement-prep-shoulder-mobility-activation",
     pattern: "Mobility / Movement Prep",
     block: "Shoulder mobility & activation",
     exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
     allowedSessionSections: ["activation"],
     exercises: [
       squatExercise({
@@ -5582,7 +6310,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         name: "Shoulder CARs",
         equipment: ["Peso corporal"],
         technicalDescription:
-          "Realiza círculos articulares lentos de hombro manteniendo costillas controladas. Busca rango activo sin compensar con tronco o cuello.",
+          "Realiza círculos articulares lentos de hombro manteniendo costillas controladas. Orienta progresivamente el pulgar durante el recorrido para acompañar la rotación del hombro sin convertirlo en una variante independiente. Busca rango activo sin compensar con tronco o cuello.",
         errorsToAvoid: ["Arquear lumbar", "Encoger hombros", "Acelerar el movimiento"],
         primaryMuscles: ["Hombros"],
         secondaryMuscles: ["Manguito rotador", "Trapecio superior"],
@@ -5591,48 +6319,45 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       squatExercise({
         id: "mobility-movement-prep-upper-body-2",
         name: "Scapular mobility drill",
-        equipment: ["Peso corporal", "Banda elástica"],
+        equipment: ["Peso corporal"],
         technicalDescription:
-          "Moviliza escápulas en retracción, protracción, elevación y depresión con control. Mantén cuello relajado y costillas estables.",
+          "Sin resistencia externa, moviliza las escápulas en retracción, protracción, elevación y depresión con control. Mantén cuello relajado, codos extendidos cuando corresponda y costillas estables.",
         errorsToAvoid: ["Encoger cuello", "Doblar codos si no toca", "Perder postura"],
         primaryMuscles: ["Escápulas"],
         secondaryMuscles: ["Serrato anterior", "Trapecio"],
         fatigueMap: { serratusAnterior: 0.3, traps: 0.2, shoulders: 0.2 }
       }),
       squatExercise({
-        id: "mobility-movement-prep-shoulder-mobility-activation-scapular-retraction-band",
-        name: "Retracción escapular con goma",
-        equipment: ["Banda elástica"],
-        technicalDescription:
-          "Ejercicio de activación y control escapular con banda elástica. Realizar retracción escapular manteniendo cuello relajado, costillas controladas y sin compensar con extensión lumbar.",
-        errorsToAvoid: [
-          "Encoger los hombros",
-          "Tirar con los brazos en vez de mover escápulas",
-          "Arquear la zona lumbar",
-          "Adelantar la cabeza",
-          "Usar demasiada tensión de banda"
-        ],
-        primaryMuscles: ["Espalda alta", "Trapecio"],
-        secondaryMuscles: ["Trapecio inferior", "Manguito rotador", "Hombros", "Core"],
-        fatigueMap: { upperBack: 0.3, traps: 0.25, lowerTraps: 0.2, rotatorCuff: 0.15, shoulders: 0.15, core: 0.1 }
-      }),
-      squatExercise({
         id: "mobility-movement-prep-upper-body-3",
         name: "Wall slide",
+        libraryTaxonomyReferences: ["foam_roller_mobility"],
         equipment: ["Pared", "Banda elástica"],
         technicalDescription:
-          "Desliza brazos por la pared manteniendo costillas controladas y escápulas activas. Busca elevación limpia sin arquear la espalda.",
+          "De pie mirando hacia la pared, apoya manos o antebrazos y desliza los brazos hacia arriba manteniendo costillas controladas y escápulas activas. Busca elevación limpia sin arquear la espalda ni girarte de espaldas a la pared.",
         errorsToAvoid: ["Arquear lumbar", "Elevar hombros en exceso", "Perder contacto con la pared"],
         primaryMuscles: ["Hombros", "Serrato anterior"],
         secondaryMuscles: ["Trapecio inferior", "Core"],
-        fatigueMap: { shoulders: 0.4, serratusAnterior: 0.3, lowerTraps: 0.2, core: 0.1 }
+        fatigueMap: { shoulders: 0.4, serratusAnterior: 0.3, lowerTraps: 0.2, core: 0.1 },
+        variants: [
+          {
+            id: "wall-slide-variant-foam-roller",
+            name: "Wall slide con foam roller",
+            type: "support",
+            difficulty: "intermediate",
+            equipment: ["Pared", "Foam roller"],
+            description:
+              "Variante con los antebrazos apoyados sobre un foam roller contra la pared para guiar el deslizamiento y mantener una presión suave y continua.",
+            coachingNotes:
+              "Mantener costillas y pelvis controladas; desplazar el rodillo sin elevar los hombros ni compensar con extensión lumbar."
+          }
+        ]
       }),
       squatExercise({
         id: "mobility-movement-prep-shoulder-mobility-activation-7",
         name: "Rotación interna y externa de hombro",
-        equipment: ["Peso corporal", "Pica", "Banda suave", "Pared", "Banco"],
+        equipment: ["Peso corporal", "Pared", "Banco"],
         technicalDescription:
-          "Ejercicio de movilidad y control de rotación interna y externa de hombro. Trabajar el rango disponible manteniendo escápula controlada y sin compensar con tronco o cuello. Puede realizarse sentado con referencia de pared como regresión para controlar mejor la rotación externa.",
+          "Ejercicio activo y sin resistencia para controlar la rotación interna o externa del hombro. Puede realizarse con el brazo junto al cuerpo o con el hombro abducido a 90° y el codo apoyado en pared o banco. Mantener escápula, codo y tronco estables.",
         errorsToAvoid: [
           "Adelantar la cabeza",
           "Elevar el hombro",
@@ -5642,14 +6367,57 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ],
         primaryMuscles: ["Manguito rotador"],
         secondaryMuscles: ["Hombros", "Espalda alta", "Core"],
-        fatigueMap: { rotatorCuff: 0.3, shoulders: 0.2, upperBack: 0.15, core: 0.1 }
+        fatigueMap: { rotatorCuff: 0.3, shoulders: 0.2, upperBack: 0.15, core: 0.1 },
+        variants: [
+          {
+            id: "active-shoulder-rotation-variant-external-arm-at-side",
+            name: "Rotación externa · brazo junto al cuerpo",
+            type: "direction",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description:
+              "Con el brazo junto al cuerpo y el codo flexionado, rotar externamente el hombro sin separar el codo ni girar el tronco.",
+            coachingNotes: "Mantener hombro relajado y escápula estable durante todo el recorrido activo."
+          },
+          {
+            id: "active-shoulder-rotation-variant-internal-arm-at-side",
+            name: "Rotación interna · brazo junto al cuerpo",
+            type: "direction",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description:
+              "Con el brazo junto al cuerpo y el codo flexionado, rotar internamente el hombro dentro del rango controlado.",
+            coachingNotes: "Evitar adelantar el hombro o usar el tronco para ampliar el recorrido."
+          },
+          {
+            id: "active-shoulder-rotation-variant-external-abducted-90",
+            name: "Rotación externa · hombro a 90°",
+            type: "direction",
+            difficulty: "intermediate",
+            equipment: ["Peso corporal", "Pared", "Banco"],
+            description:
+              "Sentado o de pie, apoyar el codo a la altura del hombro con el hombro abducido a 90° y realizar rotación externa activa.",
+            coachingNotes: "Mantener el codo apoyado, las costillas controladas y la escápula estable."
+          },
+          {
+            id: "active-shoulder-rotation-variant-internal-abducted-90",
+            name: "Rotación interna · hombro a 90°",
+            type: "direction",
+            difficulty: "intermediate",
+            equipment: ["Peso corporal", "Pared", "Banco"],
+            description:
+              "Sentado o de pie, apoyar el codo a la altura del hombro con el hombro abducido a 90° y realizar rotación interna activa.",
+            coachingNotes: "No elevar el hombro ni forzar la mano hacia delante a costa de la escápula o el tronco."
+          }
+        ]
       }),
       squatExercise({
         id: "mobility-movement-prep-shoulder-mobility-activation-external-rotation-band",
-        name: "Rotación externa con goma",
+        name: "Rotación externa con goma · brazo junto al cuerpo",
+        searchAliases: ["Rotación externa con goma", "External shoulder rotation manual/banded"],
         equipment: ["Banda elástica"],
         technicalDescription:
-          "Ejercicio de activación del manguito rotador con banda elástica. Mantener el codo próximo al cuerpo o apoyado según variante, controlar la escápula y realizar rotación externa sin compensar con tronco ni muñeca.",
+          "Con el brazo junto al cuerpo y el codo flexionado, realizar rotación externa contra una banda elástica manteniendo el codo estable y la escápula controlada, sin compensar con tronco ni muñeca.",
         errorsToAvoid: [
           "Separar excesivamente el codo",
           "Girar el tronco",
@@ -5663,10 +6431,11 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "mobility-movement-prep-upper-body-4",
-        name: "Movilidad de hombro con pica",
+        name: "Pasadas de hombro con pica",
+        searchAliases: ["Movilidad de hombro con pica"],
         equipment: ["Pica", "PVC", "Banda elástica"],
         technicalDescription:
-          "Ejercicio de movilidad global de hombro con pica, PVC o banda. Agrupa circunducciones de hombro, flexión máxima de hombro y pasadas tipo band shoulder dislocates, manteniendo costillas controladas y rango sin dolor.",
+          "Con agarre amplio sobre pica, PVC o banda, llevar los brazos desde delante del cuerpo hacia arriba y, si el rango lo permite, detrás del cuerpo antes de regresar. Mantener codos extendidos, costillas controladas y un recorrido continuo sin convertir la tarea en Shoulder CARs.",
         errorsToAvoid: [
           "Arquear la zona lumbar",
           "Elevar excesivamente los hombros",
@@ -5683,7 +6452,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         name: "Movilidad de hombro con superband",
         equipment: ["Superband"],
         technicalDescription:
-          "Ejercicio de movilidad y control escapulohumeral con superband. Agrupa variantes de antepulsión y retropulsión de hombro, incluyendo retropulsión con rotación, usando asistencia suave sin perder posición costal ni control escapular.",
+          "Movilidad asistida de hombro de pie con una superband anclada a una estructura estable. Seleccionar una dirección concreta y usar una tensión suave que permita mover el hombro sin perder posición costal ni control escapular.",
         errorsToAvoid: [
           "Usar demasiada tensión de banda",
           "Compensar con el tronco",
@@ -5693,7 +6462,73 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ],
         primaryMuscles: ["Hombros", "Manguito rotador"],
         secondaryMuscles: ["Espalda alta", "Core"],
-        fatigueMap: { shoulders: 0.25, rotatorCuff: 0.25, upperBack: 0.2, core: 0.1 }
+        fatigueMap: { shoulders: 0.25, rotatorCuff: 0.25, upperBack: 0.2, core: 0.1 },
+        variants: [
+          {
+            id: "shoulder-superband-mobility-variant-flexion",
+            name: "Antepulsión asistida",
+            type: "direction",
+            equipment: ["Superband"],
+            description:
+              "De pie y de espaldas a un anclaje bajo situado detrás, colocar la banda alrededor de la parte proximal del brazo y elevarlo en antepulsión dentro del rango controlado.",
+            coachingNotes:
+              "Alejarse solo lo necesario para obtener una asistencia suave; evitar extensión lumbar y elevación excesiva del hombro."
+          },
+          {
+            id: "shoulder-superband-mobility-variant-extension",
+            name: "Retropulsión asistida",
+            type: "direction",
+            equipment: ["Superband"],
+            description:
+              "De pie y mirando hacia un anclaje situado delante, colocar la banda alrededor de la parte proximal del brazo y desplazarlo hacia atrás en retropulsión controlada.",
+            coachingNotes:
+              "Mantener tronco y escápula controlados; no aumentar el recorrido mediante inclinación o rotación del cuerpo."
+          },
+          {
+            id: "shoulder-superband-mobility-variant-extension-rotation",
+            name: "Retropulsión con rotación",
+            type: "complex",
+            equipment: ["Superband"],
+            description:
+              "Desde la posición de retropulsión asistida, añadir únicamente la rotación de hombro que pueda controlarse sin desplazar la escápula ni el tronco.",
+            coachingNotes:
+              "Usar menos tensión y rango que en la retropulsión simple; detenerse si aparece dolor anterior de hombro."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-shoulder-mobility-activation-wall-angels",
+        name: "Wall Angels",
+        equipment: ["Pared"],
+        technicalDescription:
+          "De pie con la espalda contra la pared, mantener pelvis, tronco y cabeza apoyados dentro de una postura cómoda. Deslizar los brazos de forma controlada desde una posición baja hacia elevación y regreso sin perder el control de costillas ni forzar manos o codos contra la pared.",
+        errorsToAvoid: [
+          "Arquear la zona lumbar",
+          "Separar el tronco de la pared para ganar rango",
+          "Forzar manos o codos contra la pared",
+          "Elevar los hombros hacia las orejas",
+          "Mover los brazos con impulso"
+        ],
+        primaryMuscles: ["Hombros", "Serrato anterior"],
+        secondaryMuscles: ["Trapecio inferior", "Manguito rotador", "Core"],
+        fatigueMap: { shoulders: 0.2, serratusAnterior: 0.15, lowerTraps: 0.1, rotatorCuff: 0.1, core: 0.1 }
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-shoulder-mobility-activation-flexion-lift-off",
+        name: "Shoulder Flexion Lift-Off",
+        equipment: ["Banco"],
+        technicalDescription:
+          "Sentado frente a un banco, apoyar los brazos extendidos sobre la superficie y mantener costillas y pelvis controladas. Desde el rango disponible de flexión, despegar activamente uno o ambos brazos unos centímetros sin arquear la zona lumbar ni elevar los hombros.",
+        errorsToAvoid: [
+          "Arquear la zona lumbar para despegar los brazos",
+          "Elevar los hombros hacia las orejas",
+          "Flexionar los codos",
+          "Usar impulso",
+          "Forzar un rango doloroso"
+        ],
+        primaryMuscles: ["Hombros", "Serrato anterior"],
+        secondaryMuscles: ["Trapecio inferior", "Manguito rotador", "Core"],
+        fatigueMap: { shoulders: 0.3, serratusAnterior: 0.2, lowerTraps: 0.15, rotatorCuff: 0.15, core: 0.15 }
       }),
       squatExercise({
         id: "mobility-movement-prep-shoulder-mobility-activation-11",
@@ -5719,14 +6554,16 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     pattern: "Mobility / Movement Prep",
     block: "Hip mobility & activation",
     exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
     allowedSessionSections: ["activation"],
     exercises: [
       squatExercise({
         id: "mobility-movement-prep-hip-mobility-activation-1",
-        name: "Movilidad de cadera en decúbito supino",
+        name: "Abducción-aducción de cadera en decúbito supino",
+        searchAliases: ["Movilidad de cadera en decúbito supino"],
         equipment: ["Peso corporal", "Miniband"],
         technicalDescription:
-          "Ejercicio de movilidad y control de cadera en decúbito supino. Agrupa variantes de abducción-aducción y circunducción de cadera, manteniendo pelvis estable y recorrido controlado. Puede realizarse con peso corporal o miniband suave como activación.",
+          "En decúbito supino, apoyar cabeza, tronco y pelvis en el suelo y mantener la zona lumbopélvica estable. Separar y aproximar la pierna mediante abducción y aducción activa de cadera con recorrido controlado. Puede realizarse con peso corporal o con una miniband suave como activación.",
         errorsToAvoid: [
           "Rotar la pelvis",
           "Arquear la zona lumbar",
@@ -5740,10 +6577,11 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "mobility-movement-prep-lower-body-2",
-        name: "Circunducción de cadera sentado en silla",
+        name: "Hip CARs",
+        searchAliases: ["Circunducción de cadera sentado en silla"],
         equipment: ["Peso corporal", "Silla"],
         technicalDescription:
-          "Ejercicio de movilidad de cadera en posición sentada. Realizar círculos controlados con la cadera, combinando flexión, abducción y rotación sin compensar con el tronco.",
+          "Circunducción activa y controlada de cadera en posición sentada. Realizar círculos combinando flexión, abducción y rotación sin compensar con el tronco ni desplazar la pelvis.",
         errorsToAvoid: [
           "Inclinar el tronco para ganar rango",
           "Mover la pelvis en exceso",
@@ -5753,7 +6591,19 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ],
         primaryMuscles: ["Caderas", "Glúteo medio"],
         secondaryMuscles: ["Glúteos", "Aductores", "Core"],
-        fatigueMap: { gluteMed: 0.25, glutes: 0.2, adductors: 0.15, core: 0.1 }
+        fatigueMap: { gluteMed: 0.25, glutes: 0.2, adductors: 0.15, core: 0.1 },
+        variants: [
+          {
+            id: "hip-cars-variant-supine",
+            name: "En decúbito supino",
+            type: "start_position",
+            equipment: ["Peso corporal"],
+            description:
+              "En decúbito supino, realizar una circunducción completa y controlada de cadera combinando flexión, abducción, extensión y rotación sin desplazar la pelvis.",
+            coachingNotes:
+              "Mantener cabeza, tronco y pelvis apoyados; diferenciar la circunducción continua de una simple abducción-aducción."
+          }
+        ]
       }),
       squatExercise({
         id: "mobility-movement-prep-hip-mobility-activation-2",
@@ -5804,14 +6654,85 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         ],
         primaryMuscles: ["Caderas", "Glúteo medio"],
         secondaryMuscles: ["Glúteos", "Aductores", "Core"],
-        fatigueMap: { gluteMed: 0.3, glutes: 0.2, adductors: 0.2, core: 0.15 }
+        fatigueMap: { gluteMed: 0.3, glutes: 0.2, adductors: 0.2, core: 0.15 },
+        variants: [
+          {
+            id: "hip-rotation-90-90-variant-hands-supported",
+            name: "Con apoyo de manos",
+            type: "support",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description:
+              "Realizar la rotación interna y externa en 90-90 usando las manos como apoyo para mantener el control de pelvis y tronco.",
+            coachingNotes:
+              "Usar el apoyo como regresión sin descargar por completo el movimiento de las caderas."
+          },
+          {
+            id: "hip-rotation-90-90-variant-no-hand-support",
+            name: "Sin apoyo de manos",
+            type: "support",
+            difficulty: "intermediate",
+            equipment: ["Peso corporal"],
+            description:
+              "Realizar la rotación interna y externa en 90-90 sin apoyo de manos, manteniendo pelvis y tronco controlados.",
+            coachingNotes:
+              "Progresar a esta ejecución solo cuando el cambio de lado pueda hacerse sin impulso ni compensación del tronco."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-hip-mobility-activation-seated-hip-rotation-block",
+        name: "Rotaciones de cadera en sedestación",
+        searchAliases: [
+          "Rotaciones de cadera en sedestación con bloque",
+          "Rotaciones de cadera sentado con bloque",
+          "Rotación interna de cadera sentado con bloque",
+          "Rotación externa de cadera sentado con bloque",
+          "Rotación interna de cadera"
+        ],
+        equipment: ["Peso corporal", "Bloque de yoga"],
+        technicalDescription:
+          "Sentado con caderas y rodillas flexionadas, mover el pie de forma controlada para producir rotación interna o externa de cadera sin compensar con pelvis ni tronco. Puede realizarse sin material o con un bloque de yoga entre las rodillas como referencia opcional de posición.",
+        errorsToAvoid: [
+          "Separar o juntar las rodillas para crear movimiento",
+          "Rotar o inclinar la pelvis",
+          "Compensar con el tronco",
+          "Forzar la rodilla",
+          "Mover el pie con impulso"
+        ],
+        primaryMuscles: ["Caderas", "Glúteo medio"],
+        secondaryMuscles: ["Glúteos", "Aductores", "Core"],
+        fatigueMap: { gluteMed: 0.3, glutes: 0.2, adductors: 0.15, core: 0.15 },
+        variants: [
+          {
+            id: "seated-hip-rotation-block-variant-internal",
+            name: "Rotación interna",
+            type: "direction",
+            equipment: ["Peso corporal", "Bloque de yoga"],
+            description:
+              "Mover el pie hacia fuera de forma controlada para producir rotación interna de cadera. El bloque entre las rodillas puede utilizarse como referencia opcional.",
+            coachingNotes:
+              "La rotación debe proceder de la cadera; evitar desplazar la pelvis, inclinar el tronco o forzar la rodilla."
+          },
+          {
+            id: "seated-hip-rotation-block-variant-external",
+            name: "Rotación externa",
+            type: "direction",
+            equipment: ["Peso corporal", "Bloque de yoga"],
+            description:
+              "Mover el pie hacia dentro de forma controlada para producir rotación externa de cadera. El bloque entre las rodillas puede utilizarse como referencia opcional.",
+            coachingNotes:
+              "Mantener las rodillas como referencia estable; si se utiliza bloque, no comprimirlo ni compensar con pelvis o tronco."
+          }
+        ]
       }),
       squatExercise({
         id: "mobility-movement-prep-hip-mobility-activation-hip-internal-rotation",
-        name: "Rotación interna de cadera",
+        name: "Rotación interna de cadera en sedestación",
+        searchAliases: ["Rotación interna de cadera"],
         equipment: ["Peso corporal"],
         technicalDescription:
-          "Ejercicio de movilidad y control de rotación interna de cadera. Trabajar el rango disponible manteniendo pelvis estable y evitando compensaciones lumbares o de rodilla.",
+          "Sentado con caderas y rodillas flexionadas, mover el pie hacia fuera de forma controlada para producir rotación interna de cadera sin material, manteniendo pelvis y tronco estables.",
         errorsToAvoid: [
           "Mover la pelvis para ganar rango",
           "Forzar la rodilla",
@@ -5825,10 +6746,11 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "mobility-movement-prep-hip-mobility-activation-supported-hip-internal-rotation",
-        name: "Rotación interna apoyo de cadera",
+        name: "Rotación interna de cadera de pie con apoyo",
+        searchAliases: ["Rotación interna apoyo de cadera"],
         equipment: ["Peso corporal", "Soporte"],
         technicalDescription:
-          "Ejercicio de control de cadera con apoyo, orientado a mejorar la rotación interna y la estabilidad lumbopélvica. Mantener apoyo estable, pelvis controlada y rotar desde la cadera sin perder alineación de rodilla y pie.",
+          "De pie con ambos pies paralelos y apoyados, utilizar una mano sobre un soporte estable. Realizar una rotación interna controlada de cadera manteniendo el pie de trabajo en contacto con el suelo, la pelvis estable y la alineación de rodilla y pie. No adoptar una posición escalonada ni inclinar el tronco como en B-stance.",
         errorsToAvoid: [
           "Colapsar la rodilla",
           "Perder apoyo del pie",
@@ -5909,40 +6831,56 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     pattern: "Mobility / Movement Prep",
     block: "Ankle mobility",
     exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
     allowedSessionSections: ["activation"],
     exercises: [
       squatExercise({
         id: "mobility-movement-prep-lower-body-1",
-        name: "Dorsiflexión de tobillo asistida semiarrodillado",
-        equipment: ["Mancuerna"],
+        name: "Dorsiflexión de tobillo semiarrodillado",
+        searchAliases: [
+          "Dorsiflexión de tobillo asistida semiarrodillado",
+          "Dorsiflexión resistida con superband",
+          "Dorsiflexión de tobillo con abducción de cadera semiarrodillado"
+        ],
+        equipment: ["Peso corporal", "Mancuerna", "Superband"],
         technicalDescription:
-          "Ejercicio de movilidad de dorsiflexión en posición semiarrodillada. Llevar la rodilla hacia delante sobre el pie usando una mancuerna como asistencia o carga suave, manteniendo el talón apoyado y controlando la alineación de la rodilla.",
+          "En posición semiarrodillada, llevar la rodilla hacia delante sobre el pie manteniendo el talón apoyado, el arco del pie estable y la rodilla alineada con su dirección. Realizar el movimiento con peso corporal o seleccionar una variante compatible de asistencia o posición.",
         errorsToAvoid: ["Levantar el talón", "Colapsar la rodilla hacia dentro", "Girar el pie", "Usar demasiada carga", "Perder control del rango final"],
         primaryMuscles: ["Tobillo"],
         secondaryMuscles: ["Gemelos", "Cuádriceps", "Glúteos", "Core"],
-        fatigueMap: { calves: 0.2, quadriceps: 0.1, glutes: 0.1, core: 0.1 }
+        fatigueMap: { calves: 0.2, quadriceps: 0.1, glutes: 0.1, core: 0.1 },
+        variants: [
+          {
+            id: "ankle-dorsiflexion-half-kneeling-variant-dumbbell",
+            name: "Dorsiflexión semiarrodillada con mancuerna",
+            type: "support",
+            difficulty: "basic",
+            equipment: ["Mancuerna"],
+            description: "Usar una mancuerna como asistencia o carga suave mientras la rodilla avanza sobre el pie con el talón apoyado.",
+            coachingNotes: "La mancuerna no debe alterar la alineación ni forzar el rango final."
+          },
+          {
+            id: "ankle-dorsiflexion-half-kneeling-variant-superband",
+            name: "Dorsiflexión semiarrodillada asistida con superband",
+            type: "support",
+            difficulty: "intermediate",
+            equipment: ["Superband"],
+            description: "Colocar la superband alrededor de la parte anterior del tobillo y anclarla por detrás para aplicar una tracción suave mientras la rodilla avanza sobre el pie.",
+            coachingNotes: "Usar la banda como asistencia a la movilización, no como resistencia muscular; mantener talón y pie estables y evitar presión incómoda."
+          },
+          {
+            id: "ankle-dorsiflexion-half-kneeling-variant-hip-opening",
+            name: "Dorsiflexión semiarrodillada con apertura de cadera",
+            type: "direction",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description: "Orientar la rodilla ligeramente hacia fuera durante el avance para combinar dorsiflexión y apertura controlada de cadera.",
+            coachingNotes: "Mantener pie y talón apoyados, acompañar la dirección con la rodilla y evitar rotar la pelvis o forzar la cadera."
+          }
+        ]
       }),
       squatExercise({
-        name: "Dorsiflexión resistida con superband",
-        equipment: ["Superband"],
-        technicalDescription:
-          "Ejercicio de movilidad de tobillo con resistencia/asistencia de superband. Colocar la banda para facilitar el deslizamiento articular y llevar la rodilla hacia delante manteniendo el talón apoyado.",
-        errorsToAvoid: ["Colocar mal la banda", "Perder apoyo del talón", "Colapsar la rodilla hacia dentro", "Hacer rebotes sin control", "Forzar dolor en el tobillo"],
-        primaryMuscles: ["Tobillo"],
-        secondaryMuscles: ["Gemelos", "Cuádriceps", "Core"],
-        fatigueMap: { calves: 0.2, quadriceps: 0.1, core: 0.1 }
-      }),
-      squatExercise({
-        name: "Dorsiflexión de tobillo con abducción de cadera semiarrodillado",
-        equipment: ["Peso corporal"],
-        technicalDescription:
-          "Ejercicio de movilidad combinada de tobillo y cadera. En posición semiarrodillada, llevar la rodilla hacia delante y ligeramente hacia fuera, buscando dorsiflexión y apertura de cadera con control.",
-        errorsToAvoid: ["Levantar el talón", "Perder alineación pie-rodilla", "Rotar la pelvis", "Forzar demasiado la cadera", "Hacer el movimiento con impulso"],
-        primaryMuscles: ["Tobillo", "Caderas"],
-        secondaryMuscles: ["Gemelos", "Glúteo medio", "Aductores", "Core"],
-        fatigueMap: { calves: 0.2, gluteMed: 0.25, adductors: 0.15, core: 0.1 }
-      }),
-      squatExercise({
+        id: "mobility-movement-prep-ankle-mobility-4",
         name: "Dorsiflexión alterna en sentadilla profunda",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -5955,56 +6893,102 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     ]
   },
   {
+    slug: "mobility-movement-prep-ankle-active-unloaded",
+    pattern: "Mobility / Movement Prep",
+    block: "Unloaded ankle mobility",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-movement-prep-ankle-active-unloaded",
+        name: "Movilidad activa de tobillo en descarga",
+        equipment: ["Peso corporal", "Silla"],
+        technicalDescription:
+          "Sentado con el pie separado del suelo, mueve activamente el tobillo mediante círculos controlados o dibujando el abecedario según la variante. Mantén la pierna estable y diferencia esta tarea en descarga de la dorsiflexión con el pie apoyado.",
+        errorsToAvoid: ["Mover toda la pierna", "Hacer el recorrido con impulso", "Forzar el rango final", "Apoyar el pie durante la secuencia"],
+        primaryMuscles: ["Tobillo"],
+        secondaryMuscles: ["Pie", "Gemelos", "Tibial anterior"],
+        fatigueMap: { ankles: 0.18, calves: 0.08, tibialisAnterior: 0.08 },
+        variants: [
+          {
+            id: "ankle-active-unloaded-variant-circles",
+            name: "Círculos activos de tobillo en descarga",
+            type: "direction",
+            difficulty: "basic",
+            equipment: ["Peso corporal", "Silla"],
+            description: "Dibujar círculos lentos con el pie en ambos sentidos manteniendo estable la pierna.",
+            coachingNotes: "Priorizar un círculo controlado frente a un recorrido grande con compensaciones."
+          },
+          {
+            id: "ankle-active-unloaded-variant-alphabet",
+            name: "Abecedario activo de tobillo en descarga",
+            type: "direction",
+            difficulty: "basic",
+            equipment: ["Peso corporal", "Silla"],
+            description: "Dibujar letras con el pie mediante movimientos activos del tobillo sin desplazar la rodilla o la cadera.",
+            coachingNotes: "Usar letras pequeñas y controladas si la pierna comienza a compensar."
+          }
+        ]
+      })
+    ]
+  },
+  {
     slug: "mobility-movement-prep-thoracic-trunk-mobility",
     pattern: "Mobility / Movement Prep",
     block: "Thoracic & trunk mobility",
     exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
     allowedSessionSections: ["activation"],
     exercises: [
       squatExercise({
         id: "mobility-movement-prep-neck-spine-3",
-        name: "Rotación torácica sentado con brazos en pecho",
-        equipment: ["Peso corporal", "Silla"],
+        name: "Rotación torácica",
+        searchAliases: [
+          "Rotación torácica sentado con brazos en pecho",
+          "Rotación torácica tumbado lateral (Open book)",
+          "Rotación torácica semiarrodillado en pared",
+          "Rotación torácica en cuadrupedia"
+        ],
+        equipment: ["Peso corporal", "Silla", "Pared"],
         technicalDescription:
-          "Ejercicio básico de rotación torácica en sedestación. Sentarse con pelvis estable, cruzar brazos sobre el pecho y rotar el tronco hacia un lado y otro sin compensar con la pelvis.",
+          "Sentado en una silla estable, mantener la pelvis fija, cruzar los brazos sobre el pecho y rotar el tronco hacia un lado y otro desde la región torácica. Conservar el cuello relajado y evitar compensaciones lumbares.",
         errorsToAvoid: ["Girar la pelvis", "Inclinar el tronco", "Elevar los hombros", "Forzar el cuello", "Hacer el movimiento rápido y sin control"],
         primaryMuscles: ["Columna torácica"],
         secondaryMuscles: ["Core", "Erectores espinales", "Oblicuos"],
-        fatigueMap: { core: 0.2, spinalErectors: 0.15, obliques: 0.2 }
+        fatigueMap: { core: 0.2, spinalErectors: 0.15, obliques: 0.2 },
+        variants: [
+          {
+            id: "thoracic-rotation-variant-open-book",
+            name: "Rotación torácica Open Book",
+            type: "stance",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description: "En decúbito lateral con las rodillas flexionadas y juntas, abrir el brazo y el pecho hacia el techo y hacia atrás manteniendo la pelvis estable.",
+            coachingNotes: "Evitar despegar las rodillas, girar la pelvis, arquear la zona lumbar, forzar el hombro o mover solo el brazo sin rotar el tronco."
+          },
+          {
+            id: "thoracic-rotation-variant-quadruped",
+            name: "Rotación torácica en cuadrupedia",
+            type: "stance",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description: "Desde apoyo de manos y rodillas, rotar el tronco llevando el codo o la mano hacia el techo mientras pelvis y región lumbar permanecen controladas.",
+            coachingNotes: "Evitar hundir la zona lumbar, desplazar demasiado el peso, rotar la pelvis, forzar el cuello o mover solo el brazo."
+          },
+          {
+            id: "thoracic-rotation-variant-half-kneeling",
+            name: "Rotación torácica semiarrodillado",
+            type: "stance",
+            difficulty: "intermediate",
+            equipment: ["Pared", "Peso corporal"],
+            description: "En posición semiarrodillada, usar la pared como referencia externa y abrir el pecho mediante rotación torácica; también puede realizarse sin pared si se conserva el control.",
+            coachingNotes: "Mantener pelvis y equilibrio estables; evitar inclinar el tronco, forzar el hombro contra la pared o mover solo el brazo sin acompañar con el pecho."
+          }
+        ]
       }),
       squatExercise({
-        id: "mobility-movement-prep-neck-spine-4",
-        name: "Rotación torácica tumbado lateral (Open book)",
-        equipment: ["Peso corporal"],
-        technicalDescription:
-          "Ejercicio de movilidad torácica en decúbito lateral. Mantener rodillas flexionadas y pelvis estable, abrir el brazo y el pecho hacia el techo y hacia atrás como si se abriera un libro.",
-        errorsToAvoid: ["Despegar las rodillas", "Girar la pelvis", "Arquear la zona lumbar", "Forzar el hombro", "Mover solo el brazo sin rotar el tronco"],
-        primaryMuscles: ["Columna torácica"],
-        secondaryMuscles: ["Core", "Erectores espinales", "Oblicuos"],
-        fatigueMap: { core: 0.15, spinalErectors: 0.15, obliques: 0.2 }
-      }),
-      squatExercise({
-        name: "Rotación torácica semiarrodillado en pared",
-        equipment: ["Pared"],
-        technicalDescription:
-          "Variante típica de open book en posición semiarrodillada junto a una pared. Mantener pelvis estable, usar la pared como referencia y abrir el pecho rotando desde la columna torácica. Puede hacerse también sin pared como variante.",
-        errorsToAvoid: ["Rotar la pelvis", "Perder la posición semiarrodillada", "Inclinar el tronco", "Forzar el hombro contra la pared", "Mover solo el brazo sin acompañar con el pecho"],
-        primaryMuscles: ["Columna torácica"],
-        secondaryMuscles: ["Core", "Erectores espinales", "Oblicuos", "Glúteos"],
-        fatigueMap: { core: 0.2, spinalErectors: 0.15, obliques: 0.2, glutes: 0.1 }
-      }),
-      squatExercise({
-        id: "mobility-movement-prep-neck-spine-5",
-        name: "Rotación torácica en cuadrupedia",
-        equipment: ["Peso corporal"],
-        technicalDescription:
-          "Ejercicio de movilidad torácica en cuadrupedia. Desde apoyo de manos y rodillas, rotar el tronco llevando el codo o la mano hacia el techo manteniendo pelvis y zona lumbar controladas.",
-        errorsToAvoid: ["Hundir la zona lumbar", "Desplazar demasiado el peso", "Rotar la pelvis", "Forzar el cuello", "Mover solo el brazo sin rotación torácica"],
-        primaryMuscles: ["Columna torácica"],
-        secondaryMuscles: ["Core", "Erectores espinales", "Oblicuos", "Hombros"],
-        fatigueMap: { core: 0.2, spinalErectors: 0.15, obliques: 0.2, shoulders: 0.1 }
-      }),
-      squatExercise({
+        id: "mobility-movement-prep-thoracic-trunk-mobility-5",
         name: "Inclinación lateral de tronco",
         equipment: ["Peso corporal", "Pared"],
         technicalDescription:
@@ -6015,6 +6999,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { core: 0.2, spinalErectors: 0.15, obliques: 0.25 }
       }),
       squatExercise({
+        id: "mobility-movement-prep-thoracic-trunk-mobility-6",
         name: "Zancada adelante + rotación de tronco",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6025,6 +7010,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { glutes: 0.25, quadriceps: 0.2, adductors: 0.15, core: 0.25, calves: 0.1 }
       }),
       squatExercise({
+        id: "mobility-movement-prep-thoracic-trunk-mobility-7",
         name: "Zancada lateral + rotación de tronco",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6041,9 +7027,11 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     pattern: "Mobility / Movement Prep",
     block: "Integrated mobility",
     exerciseType: "mobility",
+    libraryTaxonomyKey: "mobility_active",
     allowedSessionSections: ["activation"],
     exercises: [
       squatExercise({
+        id: "mobility-movement-prep-integrated-1",
         name: "World greatest stretch",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6063,6 +7051,558 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         primaryMuscles: ["Hombros", "Caderas"],
         secondaryMuscles: ["Isquios", "Gemelos", "Core"],
         fatigueMap: { shoulders: 0.3, hips: 0.3, hamstrings: 0.2, calves: 0.2, core: 0.2 }
+      }),
+      squatExercise({
+        id: "mobility-movement-prep-integrated-downward-dog",
+        name: "Perro boca abajo (Downward Dog)",
+        searchAliases: ["Perro boca abajo", "Downward Dog", "Adho Mukha Svanasana", "Movilidad global"],
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Desde el apoyo de manos y pies, eleva la cadera y alarga brazos y columna dentro del rango disponible. Reparte la carga entre los apoyos, mantén el cuello relajado y adapta la posición flexionando las rodillas o elevando los talones cuando sea necesario; el contacto de los talones con el suelo no es un requisito.",
+        errorsToAvoid: [
+          "Forzar los talones hacia el suelo",
+          "Bloquear las rodillas cuando limita la posición de la pelvis",
+          "Colapsar los hombros o cargar todo el peso en las muñecas",
+          "Redondear la espalda para buscar más rango",
+          "Realizar movimientos bruscos o perder el control de los apoyos"
+        ],
+        primaryMuscles: ["Hombros", "Caderas", "Columna torácica"],
+        secondaryMuscles: ["Isquios", "Gemelos", "Core", "Muñecas"],
+        fatigueMap: { shoulders: 0.25, hips: 0.25, thoracicSpine: 0.2, hamstrings: 0.2, calves: 0.15, core: 0.15, forearms: 0.1 },
+        variants: [
+          {
+            id: "downward-dog-variant-classic",
+            name: "Perro boca abajo clásico",
+            type: "range",
+            difficulty: "basic",
+            equipment: ["Peso corporal"],
+            description:
+              "Mantener manos y pies apoyados con la cadera elevada y buscar una extensión cómoda de brazos y columna, permitiendo flexionar las rodillas y elevar los talones.",
+            coachingNotes: "Priorizar la longitud de la columna y una distribución tolerable de la carga; no exigir que los talones contacten con el suelo."
+          },
+          {
+            id: "downward-dog-variant-dynamic-exploration",
+            name: "Perro boca abajo con exploración dinámica",
+            type: "direction",
+            difficulty: "intermediate",
+            equipment: ["Peso corporal"],
+            description:
+              "Desde la posición base, alternar de forma suave la flexión de rodillas y la elevación de talones, incorporando pequeños movimientos controlados de pelvis sin perder los apoyos.",
+            coachingNotes: "Mantener una velocidad lenta, repartir la carga y evitar rebotes o exploraciones bruscas del rango."
+          },
+          {
+            id: "downward-dog-variant-contralateral-touch",
+            name: "Perro boca abajo con toque contralateral",
+            type: "progression",
+            difficulty: "advanced",
+            equipment: ["Peso corporal"],
+            description:
+              "Desde la posición base, liberar una mano y dirigirla hacia el pie contrario mediante una transferencia de peso y una rotación controlada del tronco, antes de recuperar el apoyo.",
+            coachingNotes: "Requiere control suficiente de hombro, muñeca y apoyos. Seleccionarla de forma individual; no usarla como progresión automática para todos los deportistas."
+          }
+        ]
+      })
+    ]
+  },
+  {
+    slug: "mobility-passive-stretching",
+    pattern: "Mobility / Movement Prep",
+    block: "Integrated mobility",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "passive_stretching",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-passive-stretch-hip-flexors",
+        name: "Estiramiento de flexores de cadera",
+        equipment: ["Colchoneta"],
+        technicalDescription:
+          "Desde semiarrodillado, realizar una ligera retroversión pélvica y desplazar el cuerpo hacia delante hasta notar una tensión tolerable en la parte anterior de la cadera de la pierna apoyada. Mantener el tronco alto y usar un apoyo estable si es necesario.",
+        errorsToAvoid: ["Arquear la zona lumbar", "Perder la retroversión pélvica", "Forzar el avance de la pelvis", "Apoyar la rodilla sobre una superficie incómoda"],
+        primaryMuscles: ["Flexores de cadera"],
+        secondaryMuscles: ["Cuádriceps"],
+        fatigueMap: { hipFlexors: 0.1, quadriceps: 0.05 },
+        variants: [{
+          id: "passive-stretch-hip-flexors-variant-couch",
+          name: "Couch stretch",
+          type: "stance",
+          difficulty: "intermediate",
+          equipment: ["Pared", "Colchoneta"],
+          description: "Apoyar el pie posterior en una pared o superficie estable para aumentar la flexión de rodilla y el énfasis sobre recto femoral además de los flexores de cadera.",
+          coachingNotes: "Separarse de la pared lo necesario para conservar pelvis y zona lumbar controladas, sin buscar dolor en rodilla o cadera."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-hamstrings",
+        name: "Estiramiento de isquiosurales",
+        equipment: ["Cinta de estiramiento"],
+        technicalDescription:
+          "Tumbado boca arriba, elevar una pierna con ayuda de una cinta manteniendo pelvis estable y rodilla en una extensión cómoda. Acercar la pierna solo hasta notar tensión tolerable en la parte posterior del muslo.",
+        errorsToAvoid: ["Elevar la pelvis", "Forzar la rodilla en extensión", "Tirar bruscamente de la cinta", "Buscar dolor detrás de la rodilla"],
+        primaryMuscles: ["Isquiosurales"],
+        secondaryMuscles: ["Gemelos"],
+        fatigueMap: { hamstrings: 0.1, calves: 0.05 },
+        variants: [
+          { id: "passive-stretch-hamstrings-variant-seated", name: "Isquiosurales sentado", type: "stance", difficulty: "basic", equipment: ["Banco"], description: "Sentarse con una pierna extendida y bascular el tronco desde la cadera manteniendo la espalda larga.", coachingNotes: "Usar un asiento estable y reducir el alcance si la pelvis se redondea." },
+          { id: "passive-stretch-hamstrings-variant-standing", name: "Isquiosurales de pie con pierna adelantada", type: "stance", difficulty: "basic", equipment: ["Apoyo estable"], description: "Adelantar una pierna con el talón apoyado y realizar una bisagra corta de cadera sobre la pierna de apoyo.", coachingNotes: "Mantener equilibrio con pared o silla y evitar redondear la espalda." },
+          { id: "passive-stretch-hamstrings-variant-elevated", name: "Isquiosurales con apoyo elevado", type: "support", difficulty: "intermediate", equipment: ["Banco", "Cajón"], description: "Apoyar el talón sobre una superficie estable y orientar el tronco desde la cadera sin elevarla en exceso.", coachingNotes: "Elegir una altura que permita estabilidad y tensión tolerable."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-adductors",
+        name: "Estiramiento de aductores",
+        equipment: ["Colchoneta"],
+        technicalDescription:
+          "Sentado en posición de mariposa, unir las plantas de los pies y permitir que las rodillas desciendan dentro de un rango cómodo. Mantener el tronco largo y ajustar la distancia de los pies sin empujar las rodillas.",
+        errorsToAvoid: ["Empujar las rodillas con las manos", "Redondear el tronco para ganar rango", "Forzar la apertura de cadera", "Usar rebotes"],
+        primaryMuscles: ["Aductores"],
+        secondaryMuscles: ["Caderas"],
+        fatigueMap: { adductors: 0.1, hips: 0.05 },
+        variants: [
+          { id: "passive-stretch-adductors-variant-frog", name: "Estiramiento de aductores en rana", type: "stance", difficulty: "intermediate", equipment: ["Colchoneta"], description: "Desde cuadrupedia, separar las rodillas y desplazar la pelvis lentamente hacia atrás con pies y rodillas apoyados de forma cómoda.", coachingNotes: "Acolchar las rodillas y limitar la apertura si aparece presión articular." },
+          { id: "passive-stretch-adductors-variant-standing-lateral", name: "Aductores de pie con desplazamiento lateral", type: "stance", difficulty: "basic", equipment: ["Apoyo estable"], description: "Desde una posición amplia, flexionar una rodilla y desplazar la pelvis lateralmente manteniendo la pierna contraria extendida de forma cómoda.", coachingNotes: "Usar apoyo estable, mantener ambos pies asentados y evitar colapsar la rodilla flexionada." }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-calves-soleus",
+        name: "Estiramiento de gemelos y sóleo",
+        equipment: ["Pared"],
+        technicalDescription:
+          "Frente a una pared, retrasar una pierna con el talón apoyado y la rodilla extendida de forma cómoda. Desplazar el cuerpo hacia delante manteniendo el pie orientado al frente hasta notar tensión tolerable en la pantorrilla.",
+        errorsToAvoid: ["Levantar el talón", "Girar el pie hacia fuera", "Bloquear la rodilla con fuerza", "Forzar el tobillo"],
+        primaryMuscles: ["Gemelos"],
+        secondaryMuscles: ["Sóleo", "Tobillos"],
+        fatigueMap: { calves: 0.1, soleus: 0.05, ankles: 0.05 },
+        variants: [
+          { id: "passive-stretch-calves-soleus-variant-bent-knee", name: "Sóleo con rodilla flexionada", type: "stance", difficulty: "basic", equipment: ["Pared"], description: "Mantener el talón apoyado y flexionar la rodilla posterior para aumentar el énfasis sobre el sóleo.", coachingNotes: "Conservar el arco del pie y una flexión cómoda sin desplazar el talón." },
+          { id: "passive-stretch-calves-soleus-variant-step", name: "Pantorrilla con apoyo en escalón", type: "support", difficulty: "intermediate", equipment: ["Escalón", "Barandilla"], description: "Apoyar el antepié en un escalón y permitir un descenso controlado del talón usando una barandilla u otro apoyo estable.", coachingNotes: "No dejar caer el talón ni usar esta posición si falta equilibrio o control."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-glutes",
+        name: "Estiramiento de glúteos en figura 4",
+        equipment: ["Colchoneta"],
+        technicalDescription:
+          "Tumbado boca arriba, cruzar un tobillo sobre el muslo contrario y acercar la pierna de apoyo hacia el tronco hasta notar una tensión tolerable en la región glútea. Mantener cabeza y pelvis apoyadas.",
+        errorsToAvoid: ["Presionar la rodilla cruzada", "Elevar la pelvis", "Tensar el cuello", "Forzar la rotación de cadera"],
+        primaryMuscles: ["Glúteos"],
+        secondaryMuscles: ["Rotadores de cadera"],
+        fatigueMap: { glutes: 0.1, hips: 0.05 },
+        variants: [{ id: "passive-stretch-glutes-variant-seated", name: "Figura 4 sentado", type: "stance", difficulty: "basic", equipment: ["Silla"], description: "Sentado en una silla estable, cruzar el tobillo sobre el muslo contrario e inclinar el tronco desde la cadera.", coachingNotes: "Mantener el pie de apoyo estable y elegir una altura de silla que permita control." }]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-pectoral",
+        name: "Estiramiento de pectoral en marco de puerta",
+        equipment: ["Marco de puerta", "Pared"],
+        technicalDescription:
+          "Apoyar el antebrazo en un marco de puerta o pared con el hombro en una posición cómoda y avanzar o girar suavemente el tronco hasta notar tensión tolerable en el pectoral. Mantener hombro alejado de la oreja.",
+        errorsToAvoid: ["Forzar el hombro hacia atrás", "Arquear la zona lumbar", "Elevar el hombro", "Girar con impulso"],
+        primaryMuscles: ["Pectoral"],
+        secondaryMuscles: ["Deltoides anterior"],
+        fatigueMap: { chest: 0.1, anteriorDelts: 0.05 },
+        variants: [
+          { id: "passive-stretch-pectoral-variant-low-arm", name: "Pectoral con brazo bajo", type: "stance", difficulty: "basic", equipment: ["Marco de puerta", "Pared"], description: "Colocar el brazo por debajo de la altura del hombro para modificar el ángulo de tensión.", coachingNotes: "Mantener el hombro centrado y usar un giro pequeño del tronco." },
+          { id: "passive-stretch-pectoral-variant-high-arm", name: "Pectoral con brazo alto", type: "stance", difficulty: "intermediate", equipment: ["Marco de puerta", "Pared"], description: "Elevar el apoyo por encima de la altura del hombro solo si existe un rango cómodo y controlado.", coachingNotes: "Reducir la altura ante molestia anterior o elevación compensatoria del hombro." }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-quadriceps",
+        name: "Estiramiento de cuádriceps de pie",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "De pie, flexionar una rodilla y acercar el talón hacia el glúteo sujetando el tobillo o el empeine. Mantener las rodillas próximas, la pelvis controlada y usar un apoyo estable cuando sea necesario.",
+        errorsToAvoid: ["Arquear la zona lumbar", "Separar mucho las rodillas", "Tirar con fuerza del pie", "Perder el equilibrio"],
+        primaryMuscles: ["Cuádriceps"],
+        secondaryMuscles: ["Flexores de cadera"],
+        fatigueMap: { quadriceps: 0.1, hipFlexors: 0.05 },
+        variants: [
+          { id: "passive-stretch-quadriceps-variant-wall-support", name: "Cuádriceps con apoyo en pared", type: "support", difficulty: "basic", equipment: ["Pared"], description: "Mantener una mano apoyada en la pared para estabilizar la posición de pie.", coachingNotes: "Situarse cerca del apoyo antes de elevar el pie." },
+          { id: "passive-stretch-quadriceps-variant-chair-support", name: "Cuádriceps con apoyo en silla", type: "support", difficulty: "basic", equipment: ["Silla"], description: "Usar el respaldo de una silla estable como apoyo durante el estiramiento.", coachingNotes: "Comprobar que la silla no pueda deslizarse."
+          }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-triceps",
+        name: "Estiramiento de tríceps por encima de la cabeza",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Elevar un brazo, flexionar el codo y orientar la mano hacia la espalda. Con la otra mano, acompañar suavemente el codo sin tirar de él, manteniendo costillas y cuello en posición cómoda.",
+        errorsToAvoid: ["Empujar con fuerza el codo", "Arquear la zona lumbar", "Adelantar la cabeza", "Elevar el hombro hacia la oreja"],
+        primaryMuscles: ["Tríceps"],
+        secondaryMuscles: ["Hombros"],
+        fatigueMap: { triceps: 0.1, shoulders: 0.05 },
+        variants: [{ id: "passive-stretch-triceps-variant-seated", name: "Tríceps sentado", type: "stance", difficulty: "basic", equipment: ["Silla"], description: "Realizar la misma posición sentado en una silla estable para reducir la demanda de equilibrio.", coachingNotes: "Mantener pies apoyados y evitar compensar con extensión lumbar." }]
+      }),
+      squatExercise({
+        id: "mobility-passive-stretch-posterior-shoulder",
+        name: "Estiramiento posterior de hombro",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "Cruzar un brazo por delante del pecho y acompañarlo suavemente con el brazo contrario por encima del codo. Mantener el hombro alejado de la oreja y el tronco orientado al frente.",
+        errorsToAvoid: ["Presionar directamente el codo", "Elevar el hombro", "Rotar el tronco", "Forzar el brazo contra el pecho"],
+        primaryMuscles: ["Deltoides posterior"],
+        secondaryMuscles: ["Manguito rotador", "Espalda alta"],
+        fatigueMap: { rearDelts: 0.1, rotatorCuff: 0.05, upperBack: 0.05 },
+        variants: [{ id: "passive-stretch-posterior-shoulder-variant-seated", name: "Hombro posterior sentado", type: "stance", difficulty: "basic", equipment: ["Silla"], description: "Realizar el cruce del brazo sentado en una silla estable para facilitar el control del tronco.", coachingNotes: "Mantener ambos pies apoyados y el hombro relajado." }]
+      })
+    ]
+  },
+  {
+    slug: "mobility-neurodynamics",
+    pattern: "Mobility / Movement Prep",
+    block: "Integrated mobility",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "neurodynamics",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-neurodynamic-sciatic-nerve-slider",
+        name: "Deslizamiento neural del nervio ciático",
+        equipment: ["Silla"],
+        technicalDescription:
+          "Sentado en una silla estable con el tronco erguido, extender lentamente una rodilla mientras se orienta el pie en flexión plantar; al volver a flexionar la rodilla, llevar el tobillo suavemente hacia dorsiflexión. Alternar ambos extremos como un deslizamiento, sin mantener simultáneamente rodilla extendida y tobillo en dorsiflexión. Realizar movimientos suaves en un rango tolerable y detenerse ante dolor, hormigueo creciente o síntomas persistentes. Los signos neurológicos, lesiones o síntomas relevantes requieren valoración profesional adecuada.",
+        errorsToAvoid: ["Combinar extensión de rodilla y dorsiflexión mantenidas", "Forzar el rango", "Moverse con rebotes", "Continuar si aumentan los síntomas"],
+        primaryMuscles: ["Caderas", "Isquiosurales"],
+        secondaryMuscles: ["Gemelos", "Tobillos"],
+        fatigueMap: { hips: 0.05, hamstrings: 0.05, calves: 0.05, ankles: 0.05 },
+        variants: [{
+          id: "neurodynamic-sciatic-slider-variant-supine",
+          name: "Deslizamiento ciático tumbado",
+          type: "stance",
+          difficulty: "basic",
+          equipment: ["Colchoneta", "Cinta de estiramiento"],
+          description: "Tumbado boca arriba, sostener el muslo en una flexión cómoda y coordinar extensión de rodilla con flexión plantar, regresando con flexión de rodilla y dorsiflexión suave.",
+          coachingNotes: "Sujetar el muslo o usar una cinta sin tirar de la pierna; no convertir la secuencia en un estiramiento mantenido."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-neurodynamic-median-nerve-slider",
+        name: "Deslizamiento neural del nervio mediano",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "De pie o sentado, mantener el hombro bajo y ligeramente separado del tronco, con el codo flexionado y la mano en una posición cómoda. Extender gradualmente el codo mientras se relajan muñeca y dedos; al flexionar de nuevo el codo, acompañar con una extensión suave de muñeca y dedos. La coordinación debe producir un deslizamiento alterno, no una tensión máxima simultánea. Detenerse ante dolor, hormigueo creciente o síntomas persistentes y solicitar valoración profesional ante signos neurológicos o síntomas relevantes.",
+        errorsToAvoid: ["Elevar o llevar atrás el hombro", "Extender a la vez codo, muñeca y dedos al máximo", "Forzar la muñeca", "Continuar si aumentan los síntomas"],
+        primaryMuscles: ["Hombros", "Antebrazos"],
+        secondaryMuscles: ["Pectoral", "Bíceps"],
+        fatigueMap: { shoulders: 0.05, forearms: 0.05, chest: 0.05, biceps: 0.05 },
+        variants: [{
+          id: "neurodynamic-median-slider-variant-supported",
+          name: "Deslizamiento mediano con brazo apoyado",
+          type: "support",
+          difficulty: "basic",
+          equipment: ["Mesa"],
+          description: "Apoyar parcialmente el brazo sobre una superficie estable para reducir la demanda de sostén del hombro durante la misma coordinación de codo y muñeca.",
+          coachingNotes: "Elegir una altura que permita mantener el hombro relajado y un recorrido pequeño y tolerable."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-neurodynamic-ulnar-nerve-slider",
+        name: "Deslizamiento neural del nervio cubital",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "De pie o sentado, mantener el hombro relajado y el brazo ligeramente separado del tronco. Al flexionar el codo, permitir que la muñeca se relaje hacia flexión; al abrir el codo, acompañar con una extensión suave de muñeca. Usar un recorrido corto que alterne la carga entre ambos extremos sin buscar una posición final intensa. Detenerse ante dolor, hormigueo creciente o síntomas persistentes y requerir valoración profesional cuando existan signos neurológicos, lesión o síntomas relevantes.",
+        errorsToAvoid: ["Llevar el codo y la mano a una posición final forzada", "Elevar el hombro", "Mantener la muñeca rígida", "Continuar si aumentan los síntomas"],
+        primaryMuscles: ["Hombros", "Antebrazos"],
+        secondaryMuscles: ["Tríceps", "Bíceps"],
+        fatigueMap: { shoulders: 0.05, forearms: 0.05, triceps: 0.05, biceps: 0.05 },
+        variants: [{
+          id: "neurodynamic-ulnar-slider-variant-seated",
+          name: "Deslizamiento cubital sentado",
+          type: "stance",
+          difficulty: "basic",
+          equipment: ["Silla"],
+          description: "Realizar la misma coordinación sentado con los pies apoyados para facilitar el control del tronco y del hombro.",
+          coachingNotes: "Mantener el cuello neutro y evitar acercar la mano a la cara como objetivo de rango."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-neurodynamic-radial-nerve-slider",
+        name: "Deslizamiento neural del nervio radial",
+        equipment: ["Peso corporal"],
+        technicalDescription:
+          "De pie o sentado, mantener el hombro relajado y el brazo próximo al costado. Extender gradualmente el codo mientras se permite que la muñeca se desplace hacia extensión; al flexionar el codo, acompañar con una flexión suave de muñeca. Alternar ambos movimientos con un rango pequeño, sin añadir depresión forzada del hombro ni rotaciones extremas. Detenerse ante dolor, hormigueo creciente o síntomas persistentes y solicitar valoración profesional ante signos neurológicos, lesiones o síntomas relevantes.",
+        errorsToAvoid: ["Deprimir el hombro con fuerza", "Combinar codo extendido y muñeca flexionada al máximo", "Usar movimientos bruscos", "Continuar si aumentan los síntomas"],
+        primaryMuscles: ["Hombros", "Antebrazos"],
+        secondaryMuscles: ["Tríceps"],
+        fatigueMap: { shoulders: 0.05, forearms: 0.05, triceps: 0.05 },
+        variants: [{
+          id: "neurodynamic-radial-slider-variant-seated",
+          name: "Deslizamiento radial sentado",
+          type: "stance",
+          difficulty: "basic",
+          equipment: ["Silla"],
+          description: "Ejecutar la coordinación sentado con el tronco estable para reducir demandas de equilibrio y controlar mejor el recorrido.",
+          coachingNotes: "Mantener hombro y cuello relajados y limitar el movimiento ante cualquier aumento de síntomas."
+        }]
+      })
+    ]
+  },
+  {
+    slug: "mobility-foam-roller-myofascial-lower-body",
+    pattern: "Mobility / Movement Prep",
+    block: "Hip mobility & activation",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "foam_roller_myofascial_release",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-quadriceps",
+        name: "Automasaje de cuádriceps",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "En apoyo prono, colocar el foam roller bajo el muslo y desplazar el cuerpo lentamente por la zona muscular del cuádriceps con una presión tolerable. Ajustar la carga con brazos y pierna contraria, sin buscar dolor intenso ni atribuir al ejercicio cambios estructurales permanentes.",
+        errorsToAvoid: ["Rodar directamente sobre la rótula", "Aplicar una presión dolorosa", "Moverse rápido sin control", "Perder estabilidad del tronco"],
+        primaryMuscles: ["Cuádriceps"],
+        secondaryMuscles: ["Flexores cadera"],
+        fatigueMap: { quadriceps: 0.1, hipFlexors: 0.05 },
+        variants: [{
+          id: "foam-roller-quadriceps-variant-single-side",
+          name: "Cuádriceps con énfasis unilateral",
+          type: "stance",
+          difficulty: "intermediate",
+          equipment: ["Foam roller"],
+          description: "Desplazar ligeramente el peso hacia un muslo para trabajar una zona más concreta sin perder control.",
+          coachingNotes: "Regular la presión con los apoyos y evitar pasar sobre la rótula o la pelvis."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-hamstrings",
+        name: "Automasaje de isquiosurales",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "Sentado con el foam roller bajo la parte posterior del muslo, sostener el cuerpo con las manos y realizar desplazamientos lentos entre la zona inferior del glúteo y la parte proximal de la rodilla. Mantener una presión tolerable y evitar comprimir directamente el hueco poplíteo.",
+        errorsToAvoid: ["Rodar sobre el hueco poplíteo", "Aplicar una presión dolorosa", "Encoger los hombros durante el apoyo", "Moverse con impulso"],
+        primaryMuscles: ["Isquiosurales"],
+        secondaryMuscles: ["Glúteos"],
+        fatigueMap: { hamstrings: 0.1, glutes: 0.05 },
+        variants: [{
+          id: "foam-roller-hamstrings-variant-single-side",
+          name: "Isquiosurales con énfasis unilateral",
+          type: "stance",
+          difficulty: "intermediate",
+          equipment: ["Foam roller"],
+          description: "Cruzar o retirar parcialmente la pierna contraria para concentrar de forma gradual el apoyo en un muslo.",
+          coachingNotes: "Mantener suficiente apoyo de manos para modular la presión."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-glutes",
+        name: "Automasaje de glúteos",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "Sentado sobre el foam roller, orientar suavemente el peso hacia un glúteo y realizar desplazamientos cortos y controlados sobre tejido muscular. Mantener apoyos estables y evitar presión directa sobre sacro, cóccix o prominencias óseas.",
+        errorsToAvoid: ["Rodar directamente sobre el sacro o el cóccix", "Aplicar una presión dolorosa", "Perder el apoyo de las manos", "Usar recorridos rápidos y amplios"],
+        primaryMuscles: ["Glúteos"],
+        secondaryMuscles: ["Glúteo medio", "Rotadores de cadera"],
+        fatigueMap: { glutes: 0.1, gluteMed: 0.05, hips: 0.05 },
+        variants: [{
+          id: "foam-roller-glutes-variant-figure-four",
+          name: "Glúteos en posición de cuatro",
+          type: "stance",
+          difficulty: "intermediate",
+          equipment: ["Foam roller"],
+          description: "Cruzar el tobillo sobre la rodilla contraria para modificar la posición de la cadera y orientar el apoyo.",
+          coachingNotes: "Usar un rango cómodo y mantener la presión lejos de referencias óseas."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-adductors",
+        name: "Automasaje de aductores",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "En posición prona o semiprona, colocar el foam roller bajo la cara interna del muslo con la cadera abierta y la rodilla flexionada. Realizar desplazamientos cortos y controlados sobre la masa muscular, evitando la región inguinal y la cara interna de la rodilla.",
+        errorsToAvoid: ["Presionar la región inguinal", "Rodar sobre la cara interna de la rodilla", "Forzar la apertura de cadera", "Aplicar una presión dolorosa"],
+        primaryMuscles: ["Aductores"],
+        secondaryMuscles: ["Caderas"],
+        fatigueMap: { adductors: 0.1, hips: 0.05 },
+        variants: [{
+          id: "foam-roller-adductors-variant-bent-knee",
+          name: "Aductores con ajuste de flexión de rodilla",
+          type: "range",
+          difficulty: "basic",
+          equipment: ["Foam roller"],
+          description: "Modificar de forma cómoda la flexión de rodilla para acceder a distintas zonas del muslo sin cambiar la finalidad del ejercicio.",
+          coachingNotes: "La posición debe permitir control pélvico y una presión tolerable."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-lateral-hip",
+        name: "Automasaje de región lateral de cadera",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "En apoyo lateral y ligeramente rotado, situar el foam roller sobre la musculatura lateral y posterolateral de la cadera. Usar recorridos cortos con presión moderada, evitando presión intensa directa sobre el trocánter mayor, la cresta ilíaca u otras prominencias óseas.",
+        errorsToAvoid: ["Presionar intensamente el trocánter mayor", "Rodar sobre la cresta ilíaca", "Confundir dolor intenso con eficacia", "Perder el control de los apoyos"],
+        primaryMuscles: ["Glúteo medio"],
+        secondaryMuscles: ["Glúteos", "Caderas"],
+        fatigueMap: { gluteMed: 0.1, glutes: 0.05, hips: 0.05 },
+        variants: [{
+          id: "foam-roller-lateral-hip-variant-trunk-angle",
+          name: "Región lateral con ajuste del ángulo del tronco",
+          type: "stance",
+          difficulty: "intermediate",
+          equipment: ["Foam roller"],
+          description: "Rotar ligeramente el tronco hacia delante o atrás para orientar el apoyo hacia tejido muscular tolerable.",
+          coachingNotes: "Evitar usar el ángulo para aumentar presión sobre referencias óseas."
+        }]
+      })
+    ]
+  },
+  {
+    slug: "mobility-foam-roller-myofascial-calf",
+    pattern: "Mobility / Movement Prep",
+    block: "Ankle mobility",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "foam_roller_myofascial_release",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-calves-soleus",
+        name: "Automasaje de gemelos y sóleo",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "Sentado con el foam roller bajo la pantorrilla, elevar ligeramente la pierna con apoyo de las manos y recorrer de forma lenta la masa muscular de gemelos y sóleo. Cambiar suavemente la rotación de la pierna sin comprimir la parte posterior de la rodilla ni el tendón de Aquiles.",
+        errorsToAvoid: ["Rodar sobre el hueco poplíteo", "Comprimir directamente el tendón de Aquiles", "Aplicar una presión dolorosa", "Moverse rápido sin control"],
+        primaryMuscles: ["Gemelos", "Sóleo"],
+        secondaryMuscles: ["Tobillos"],
+        fatigueMap: { calves: 0.1, soleus: 0.1, ankles: 0.05 },
+        variants: [{
+          id: "foam-roller-calves-variant-cross-leg",
+          name: "Pantorrilla con pierna cruzada",
+          type: "stance",
+          difficulty: "intermediate",
+          equipment: ["Foam roller"],
+          description: "Apoyar la pierna contraria de forma progresiva para modificar la presión sobre la pantorrilla.",
+          coachingNotes: "Mantener la carga tolerable y retirar el cruce si reduce el control."
+        }]
+      })
+    ]
+  },
+  {
+    slug: "mobility-foam-roller-myofascial-upper-body",
+    pattern: "Mobility / Movement Prep",
+    block: "Thoracic & trunk mobility",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "foam_roller_myofascial_release",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-latissimus-dorsi",
+        name: "Automasaje de dorsal ancho",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "En apoyo lateral, colocar el foam roller bajo la región muscular situada por debajo y detrás de la axila. Realizar desplazamientos lentos y cortos sobre el dorsal ancho, regulando la presión con piernas y brazo de apoyo y evitando comprimir directamente la axila o las costillas.",
+        errorsToAvoid: ["Presionar directamente la axila", "Rodar de forma agresiva sobre las costillas", "Elevar el hombro sin control", "Aplicar una presión dolorosa"],
+        primaryMuscles: ["Dorsal ancho"],
+        secondaryMuscles: ["Espalda alta", "Hombros"],
+        fatigueMap: { lats: 0.1, upperBack: 0.05, shoulders: 0.05 },
+        variants: [{
+          id: "foam-roller-latissimus-variant-arm-position",
+          name: "Dorsal ancho con ajuste de posición del brazo",
+          type: "range",
+          difficulty: "intermediate",
+          equipment: ["Foam roller"],
+          description: "Modificar gradualmente la elevación del brazo para orientar el contacto sin perder estabilidad escapular.",
+          coachingNotes: "Evitar posiciones que provoquen síntomas en hombro o brazo."
+        }]
+      }),
+      squatExercise({
+        id: "mobility-foam-roller-myofascial-upper-back",
+        name: "Automasaje de espalda alta",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "En decúbito supino con el foam roller transversal bajo la región torácica alta, sostener la cabeza si es necesario y realizar desplazamientos cortos mediante las piernas. Mantener la pelvis controlada y evitar rodar sobre la región cervical o lumbar.",
+        errorsToAvoid: ["Rodar sobre la columna cervical", "Desplazarse hacia la zona lumbar", "Tirar del cuello con las manos", "Usar recorridos rápidos"],
+        primaryMuscles: ["Espalda alta"],
+        secondaryMuscles: ["Columna torácica", "Trapecio"],
+        fatigueMap: { upperBack: 0.1, thoracicSpine: 0.05, traps: 0.05 },
+        variants: [{
+          id: "foam-roller-upper-back-variant-arm-position",
+          name: "Espalda alta con brazos cruzados",
+          type: "stance",
+          difficulty: "basic",
+          equipment: ["Foam roller"],
+          description: "Cruzar los brazos sobre el pecho para separar ligeramente las escápulas y cambiar el contacto con la musculatura de la espalda alta.",
+          coachingNotes: "Mantener la cabeza apoyada o sostenida sin flexionar bruscamente el cuello."
+        }]
+      })
+    ]
+  },
+  {
+    slug: "mobility-foam-roller-mobility-shoulder",
+    pattern: "Mobility / Movement Prep",
+    block: "Shoulder mobility & activation",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "foam_roller_mobility",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-foam-roller-pectoral-opening-longitudinal",
+        name: "Apertura pectoral sobre foam roller longitudinal",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "Tumbado en decúbito supino con el foam roller longitudinal alineado bajo cabeza y tronco, mantener pelvis y pies apoyados y colocar los brazos en una posición cómoda de apertura. Se puede mantener de forma estática o explorar posiciones T, W y cactus sin forzar el hombro.",
+        errorsToAvoid: ["Dejar la cabeza sin apoyo", "Arquear en exceso la zona lumbar", "Forzar los hombros contra el suelo", "Perder estabilidad sobre el rodillo"],
+        primaryMuscles: ["Pectoral", "Hombros"],
+        secondaryMuscles: ["Columna torácica", "Core"],
+        fatigueMap: { chest: 0.1, shoulders: 0.05, thoracicSpine: 0.05, core: 0.05 },
+        variants: [
+          { id: "foam-roller-pectoral-opening-variant-t", name: "Apertura en T", type: "stance", difficulty: "basic", equipment: ["Foam roller"], description: "Colocar los brazos abiertos aproximadamente a la altura de los hombros dentro de un rango cómodo.", coachingNotes: "Mantener apoyo de cabeza y tronco y evitar empujar los brazos contra el suelo." },
+          { id: "foam-roller-pectoral-opening-variant-w", name: "Apertura en W", type: "stance", difficulty: "basic", equipment: ["Foam roller"], description: "Flexionar codos y colocar los brazos en W para variar la posición de apertura.", coachingNotes: "Conservar costillas controladas y reducir el ángulo si aparece molestia anterior de hombro." },
+          { id: "foam-roller-pectoral-opening-variant-cactus", name: "Apertura en cactus", type: "stance", difficulty: "intermediate", equipment: ["Foam roller"], description: "Usar una posición de hombros y codos cercana a noventa grados cuando el rango sea tolerable.", coachingNotes: "No forzar el contacto de manos o codos con el suelo." },
+          { id: "foam-roller-pectoral-opening-variant-static", name: "Mantenimiento estático", type: "tempo", difficulty: "basic", equipment: ["Foam roller"], description: "Mantener una posición de brazos cómoda con respiración tranquila y sin desplazamiento.", coachingNotes: "La duración se define en la prescripción, no en la variante." }
+        ]
+      }),
+      squatExercise({
+        id: "mobility-foam-roller-shoulder-angels-longitudinal",
+        name: "Ángeles de hombro sobre foam roller longitudinal",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "Tumbado sobre el foam roller longitudinal con cabeza y tronco apoyados, deslizar los brazos de forma controlada desde una posición baja hacia elevación y regreso. Mantener costillas y pelvis estables, utilizando únicamente el rango que no requiera compensación lumbar.",
+        errorsToAvoid: ["Arquear la zona lumbar", "Forzar manos o codos contra el suelo", "Elevar los hombros hacia las orejas", "Mover los brazos sin control"],
+        primaryMuscles: ["Hombros", "Serrato anterior"],
+        secondaryMuscles: ["Pectoral", "Trapecio inferior", "Core"],
+        fatigueMap: { shoulders: 0.15, serratusAnterior: 0.1, chest: 0.05, lowerTraps: 0.05, core: 0.05 },
+        variants: [{
+          id: "foam-roller-shoulder-angels-variant-partial-range",
+          name: "Ángeles de hombro en rango parcial",
+          type: "range",
+          difficulty: "basic",
+          equipment: ["Foam roller"],
+          description: "Limitar el recorrido al rango en el que costillas, pelvis y hombros permanecen controlados.",
+          coachingNotes: "Ampliar el rango solo si no aparecen compensaciones lumbares ni molestias."
+        }]
+      })
+    ]
+  },
+  {
+    slug: "mobility-foam-roller-mobility-thoracic",
+    pattern: "Mobility / Movement Prep",
+    block: "Thoracic & trunk mobility",
+    exerciseType: "mobility",
+    libraryTaxonomyKey: "foam_roller_mobility",
+    allowedSessionSections: ["activation"],
+    exercises: [
+      squatExercise({
+        id: "mobility-foam-roller-thoracic-extension-transverse",
+        name: "Extensión torácica sobre foam roller transversal",
+        equipment: ["Foam roller"],
+        technicalDescription:
+          "En decúbito supino, colocar el foam roller transversal bajo una zona de la columna torácica y sostener la cabeza con las manos. Realizar una extensión torácica pequeña y controlada alrededor del rodillo, manteniendo pelvis y costillas inferiores controladas y sin buscar extensión lumbar forzada.",
+        errorsToAvoid: ["Convertir el gesto en extensión lumbar", "Forzar el cuello hacia atrás", "Realizar rebotes", "Colocar el rodillo sobre la región lumbar"],
+        primaryMuscles: ["Columna torácica"],
+        secondaryMuscles: ["Espalda alta", "Core"],
+        fatigueMap: { thoracicSpine: 0.15, upperBack: 0.05, core: 0.05 },
+        variants: [{
+          id: "foam-roller-thoracic-extension-variant-arms-crossed",
+          name: "Extensión torácica con brazos cruzados",
+          type: "support",
+          difficulty: "intermediate",
+          equipment: ["Foam roller"],
+          description: "Cruzar los brazos sobre el pecho cuando exista control cervical suficiente sin apoyo manual de la cabeza.",
+          coachingNotes: "Volver al apoyo de cabeza si el cuello participa o aparece fatiga."
+        }]
       })
     ]
   },
@@ -6170,6 +7710,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Rotation",
     exercises: [
       squatExercise({
+        id: "core-trunk-control-rotation-1",
         name: "Half-kneeling band rotation",
         equipment: ["Banda elástica"],
         technicalDescription:
@@ -6180,6 +7721,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.7, transverseAbdominis: 0.6, glutes: 0.3, shoulders: 0.3, rectusAbdominis: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-rotation-2",
         name: "Standing cable rotation",
         intentCue: "Gira contra la resistencia",
         equipment: ["Polea"],
@@ -6191,6 +7733,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.8, transverseAbdominis: 0.6, hips: 0.5, shoulders: 0.4, glutes: 0.4 }
       }),
       squatExercise({
+        id: "core-trunk-control-rotation-3",
         name: "Landmine rotation",
         equipment: ["Barra", "Landmine"],
         technicalDescription:
@@ -6201,6 +7744,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.8, shoulders: 0.6, transverseAbdominis: 0.5, hips: 0.5, lats: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-rotation-4",
         name: "Medicine ball rotational throw",
         equipment: ["Balón medicinal"],
         technicalDescription:
@@ -6262,6 +7806,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Anti-rotation",
     exercises: [
       squatExercise({
+        id: "core-trunk-control-anti-rotation-1",
         name: "Pallof press",
         intentCue: "Que la polea no te gire",
         coreLimbMovement: true,
@@ -6274,6 +7819,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.9, transverseAbdominis: 0.8, rectusAbdominis: 0.4, glutes: 0.3, shoulders: 0.2 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-rotation-2",
         name: "Half-kneeling Pallof press",
         coreLimbMovement: true,
         equipment: ["Banda elástica", "Polea"],
@@ -6285,6 +7831,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.9, transverseAbdominis: 0.8, glutes: 0.4, rectusAbdominis: 0.4, shoulders: 0.2 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-rotation-3",
         name: "Anti-rotation walkout",
         coreLimbMovement: true,
         equipment: ["Banda elástica", "Polea"],
@@ -6296,6 +7843,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.9, transverseAbdominis: 0.8, glutes: 0.4, shoulders: 0.3, adductors: 0.2 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-rotation-4",
         name: "Dead bug anti-rotation",
         coreLimbMovement: true,
         equipment: ["Banda elástica"],
@@ -6381,6 +7929,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Lateral flexion",
     exercises: [
       squatExercise({
+        id: "core-trunk-control-lateral-flexion-1",
         name: "Side bend",
         equipment: ["Mancuerna", "Polea"],
         technicalDescription:
@@ -6391,6 +7940,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.8, lumbarStabilizers: 0.5, transverseAbdominis: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-lateral-flexion-2",
         name: "45-degree side bend",
         equipment: ["Banco romano"],
         technicalDescription:
@@ -6401,6 +7951,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 0.8, lumbarStabilizers: 0.6, gluteMed: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-lateral-flexion-3",
         name: "Cable oblique crunch",
         equipment: ["Polea"],
         technicalDescription:
@@ -6418,6 +7969,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Anti-lateral flexion",
     exercises: [
       squatExercise({
+        id: "core-trunk-control-anti-lateral-flexion-1",
         name: "Side plank",
         intentCue: "Impide que la cadera caiga",
         equipment: ["Peso corporal"],
@@ -6429,6 +7981,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 1, transverseAbdominis: 0.8, gluteMed: 0.6, shoulders: 0.4, adductors: 0.2 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-lateral-flexion-2",
         name: "Side plank with reach",
         coreLimbMovement: true,
         equipment: ["Peso corporal"],
@@ -6440,6 +7993,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { obliques: 1, transverseAbdominis: 0.8, gluteMed: 0.6, shoulders: 0.5, serratusAnterior: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-lateral-flexion-3",
         name: "Copenhagen plank",
         equipment: ["Banco", "Peso corporal"],
         technicalDescription:
@@ -6450,6 +8004,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { adductors: 0.9, obliques: 0.8, transverseAbdominis: 0.6, gluteMed: 0.4, shoulders: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-lateral-flexion-4",
         name: "Offset hold",
         equipment: ["Mancuerna", "Kettlebell"],
         technicalDescription:
@@ -6489,6 +8044,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Flexion-extension",
     exercises: [
       squatExercise({
+        id: "core-trunk-control-flexion-extension-1",
         name: "Crunch",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6499,6 +8055,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { rectusAbdominis: 0.8, obliques: 0.3, transverseAbdominis: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-flexion-extension-2",
         name: "Cable crunch",
         equipment: ["Polea"],
         technicalDescription:
@@ -6509,6 +8066,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { rectusAbdominis: 1, obliques: 0.4, transverseAbdominis: 0.4 }
       }),
       squatExercise({
+        id: "core-trunk-control-flexion-extension-3",
         name: "Reverse crunch",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6519,6 +8077,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { rectusAbdominis: 0.8, transverseAbdominis: 0.5, hipFlexors: 0.4, obliques: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-flexion-extension-4",
         name: "Hanging knee raise",
         equipment: ["Barra"],
         technicalDescription:
@@ -6529,6 +8088,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { rectusAbdominis: 0.8, hipFlexors: 0.7, transverseAbdominis: 0.5, lats: 0.3, forearms: 0.4 }
       }),
       squatExercise({
+        id: "core-trunk-control-flexion-extension-5",
         name: "Prone trunk extension",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6568,6 +8128,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     block: "Anti-flexion-extension",
     exercises: [
       squatExercise({
+        id: "core-trunk-control-anti-flexion-extension-1",
         name: "Dead bug",
         coreLimbMovement: true,
         equipment: ["Peso corporal", "Bloque de yoga", "Fitball"],
@@ -6579,6 +8140,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { transverseAbdominis: 0.9, rectusAbdominis: 0.6, hipFlexors: 0.3, obliques: 0.4, lumbarStabilizers: 0.5 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-flexion-extension-2",
         name: "Bird dog",
         coreLimbMovement: true,
         equipment: ["Peso corporal", "Banda elástica"],
@@ -6590,6 +8152,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { transverseAbdominis: 0.8, lumbarStabilizers: 0.7, glutes: 0.4, shoulders: 0.3, obliques: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-flexion-extension-3",
         name: "Plank",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6600,6 +8163,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { transverseAbdominis: 0.9, rectusAbdominis: 0.7, shoulders: 0.4, glutes: 0.3, serratusAnterior: 0.3 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-flexion-extension-4",
         name: "Hollow hold",
         equipment: ["Peso corporal"],
         technicalDescription:
@@ -6610,6 +8174,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         fatigueMap: { rectusAbdominis: 0.9, transverseAbdominis: 0.8, hipFlexors: 0.4, obliques: 0.4 }
       }),
       squatExercise({
+        id: "core-trunk-control-anti-flexion-extension-5",
         name: "Ab wheel rollout",
         intentCue: "Aleja la rueda manteniendo el tronco firme",
         coreLimbMovement: true,
@@ -6686,7 +8251,8 @@ export const exerciseLibrary: ExerciseDefinition[] = exerciseGroups.flatMap((gro
     allowedSessionSections,
     bodyRegion: patternBodyRegions[group.pattern],
     exerciseType,
-    id: exercise.id ?? `${group.slug}-${index + 1}`,
+    id: exercise.id,
+    ...(group.libraryTaxonomyKey ? { libraryTaxonomyKey: group.libraryTaxonomyKey } : {}),
     pattern: group.pattern,
     block: group.block,
     rank: index + 1
@@ -6859,6 +8425,7 @@ function getExerciseSearchText(exercise: ExerciseDefinition) {
       exercise.block,
       exercise.bodyRegion,
       exercise.exerciseType,
+      ...(exercise.searchAliases ?? []),
       ...exercise.equipment,
       ...exercise.primaryMuscles,
       ...exercise.secondaryMuscles

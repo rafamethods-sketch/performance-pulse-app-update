@@ -84,6 +84,21 @@ import { formatExerciseTempo, isCompleteExerciseTempo, normalizeExerciseTempo, t
 import { formatPrescriptionRest, getContextualPrescriptionRules, isContextualPrescriptionComplete, isPrescriptionIntensityInputAllowed } from "@/lib/session-prescription";
 import { getExerciseGroupRestDefaults, resolveSessionRest, type SessionRestSource } from "@/lib/session-rest-defaults";
 import {
+  balanceAdditionalTaskLabels,
+  balanceConfigurationRequiresSupervision,
+  balanceDirectionLabels,
+  balanceDualTaskLabels,
+  balanceMovementOptionLabels,
+  balanceMovementPatternLabels,
+  balancePositionLabels,
+  balanceSurfaceLabels,
+  getCompatibleBalanceAxisValues,
+  getDefaultBalanceExerciseConfiguration,
+  normalizeBalanceExerciseConfiguration,
+  sanitizeBalanceExerciseConfiguration,
+  type BalanceExerciseConfiguration
+} from "@/lib/exercise-balance-configuration";
+import {
   cleanupOrphanGroups,
   getExerciseGroupMethodLabel,
   getExerciseGroupPosition,
@@ -140,6 +155,12 @@ import {
   type ExerciseVariantDifficulty,
   type ExerciseVariantType
 } from "@/lib/exercises";
+import {
+  getEquipmentAfterVariantChange,
+  getExerciseSelectionDisplay,
+  getExerciseVariantOptions,
+  materialsMatch
+} from "@/lib/exercise-variant-options";
 import {
   hasPlyometricProfile,
   plyometricDemandLabels,
@@ -1341,6 +1362,7 @@ type CoachPrivateNote = {
 };
 
 type ConnectedSessionExercise = SessionExerciseInput & {
+  balanceConfiguration?: BalanceExerciseConfiguration | null;
   actualRest?: number | string | null;
   athleteNotes?: string | null;
   bandColor?: string | null;
@@ -9964,6 +9986,11 @@ function ExerciseDetailCard({ selectedExercise }: { selectedExercise?: ExerciseD
   const olympicNextSteps = selectedExercise && isOlympicExercise(selectedExercise)
     ? getOlympicNextSteps(selectedExercise, exerciseLibrary)
     : [];
+  const variantOptions = selectedExercise ? getExerciseVariantOptions(selectedExercise) : null;
+  const materialVariants = variantOptions?.materialVariants ?? [];
+  const technicalVariants = sortExerciseVariantsByDifficulty(variantOptions?.displayTechnicalVariants ?? []);
+  const specialConfigurations = sortExerciseVariantsByDifficulty(variantOptions?.specialConfigurations ?? []);
+  const balanceOptions = selectedExercise?.balanceConfigurationOptions;
 
   return (
     <section className="coach-surface rounded-md p-4">
@@ -9978,9 +10005,25 @@ function ExerciseDetailCard({ selectedExercise }: { selectedExercise?: ExerciseD
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {selectedExercise.coreLimbMovement ? <span className="rounded-md border border-line bg-panel/50 px-3 py-1 text-xs font-semibold text-ink/65">Extremidades en movimiento</span> : null}
-              <span className="rounded-md bg-mint px-3 py-1 text-xs font-semibold text-moss">{selectedExercise.equipment.join(" / ")}</span>
             </div>
           </div>
+
+          <section className="mt-4 rounded-md border border-line bg-panel/20 p-3">
+            <h3 className="text-sm font-semibold text-ink">Material disponible</h3>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(variantOptions?.availableMaterials ?? selectedExercise.equipment).map((material) => (
+                <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/65" key={material}>{material}</span>
+              ))}
+            </div>
+            {materialVariants.length ? (
+              <details className="mt-3 border-t border-line pt-2">
+                <summary className="cursor-pointer text-xs font-semibold text-ink/55">Indicaciones por material · {materialVariants.length}</summary>
+                <div className="mt-2 grid gap-2">
+                  {sortExerciseVariantsByDifficulty(materialVariants).map((variant) => <ExerciseVariantDetailRow key={variant.id} variant={variant} />)}
+                </div>
+              </details>
+            ) : null}
+          </section>
 
           <div className="mt-5 rounded-md bg-panel/45 p-4">
             <h3 className="text-sm font-semibold text-ink">Ejecución</h3>
@@ -9999,6 +10042,22 @@ function ExerciseDetailCard({ selectedExercise }: { selectedExercise?: ExerciseD
               </ul>
             </div>
           </div>
+
+          {balanceOptions ? (
+            <section className="mt-4 rounded-md border border-line p-3">
+              <h3 className="text-sm font-semibold text-ink">Configuración de equilibrio</h3>
+              <div className="mt-2 grid gap-2 text-xs text-ink/65 sm:grid-cols-2">
+                {balanceOptions.positions?.length ? <p><span className="font-semibold text-ink">Posiciones:</span> {balanceOptions.positions.map((value) => balancePositionLabels[value]).join(" · ")}</p> : null}
+                {balanceOptions.surfaces?.length ? <p><span className="font-semibold text-ink">Superficies:</span> {balanceOptions.surfaces.map((value) => balanceSurfaceLabels[value]).join(" · ")}</p> : null}
+                {balanceOptions.directions?.length ? <p><span className="font-semibold text-ink">Direcciones:</span> {balanceOptions.directions.map((value) => balanceDirectionLabels[value]).join(" · ")}</p> : null}
+                {balanceOptions.movementPatterns?.length ? <p><span className="font-semibold text-ink">Patrones:</span> {balanceOptions.movementPatterns.map((value) => balanceMovementPatternLabels[value]).join(" · ")}</p> : null}
+                {balanceOptions.movementOptions?.length ? <p><span className="font-semibold text-ink">Opciones técnicas:</span> {balanceOptions.movementOptions.map((value) => balanceMovementOptionLabels[value]).join(" · ")}</p> : null}
+                {balanceOptions.additionalTasks?.length ? <p><span className="font-semibold text-ink">Tareas:</span> {balanceOptions.additionalTasks.map((value) => balanceAdditionalTaskLabels[value]).join(" · ")}</p> : null}
+              </div>
+              <p className="mt-2 text-xs font-medium text-ink/50">Prescripción: {[balanceOptions.supportsDistance ? "distancia" : "", balanceOptions.supportsDuration ? "duración" : "", balanceOptions.supportsRepetitions ? "repeticiones" : ""].filter(Boolean).join(", ")}.</p>
+              {balanceOptions.supervisionRequiredCombinations?.length ? <p className="mt-2 rounded-md bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-800">Las superficies inestables y las progresiones señaladas requieren supervisión directa y entorno de protección.</p> : null}
+            </section>
+          ) : null}
 
           <details className="mt-4 rounded-md border border-line p-4">
             <summary className="cursor-pointer text-sm font-semibold text-ink">Musculatura implicada</summary>
@@ -10073,26 +10132,21 @@ function ExerciseDetailCard({ selectedExercise }: { selectedExercise?: ExerciseD
             </div>
           ) : null}
 
-          {selectedExercise.variants?.length ? (
-            <details className="mt-4 rounded-md border border-line p-4">
-              <summary className="cursor-pointer text-sm font-semibold text-ink">Variantes · {selectedExercise.variants.length}</summary>
-              <div className="mt-3 grid gap-3">
-                {sortExerciseVariantsByDifficulty(selectedExercise.variants).map((variant) => (
-                  <article className="rounded-md bg-panel/45 p-3" key={variant.id}>
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                      <div>
-                        <h4 className="text-sm font-semibold text-ink">{variant.name}</h4>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/65">{exerciseVariantTypeLabels[variant.type]}</span>
-                          {variant.difficulty ? <span className="rounded-md bg-mint px-2 py-1 text-xs font-semibold text-moss">{exerciseVariantDifficultyLabels[variant.difficulty]}</span> : null}
-                        </div>
-                      </div>
-                      {variant.equipment?.length ? <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/55">{variant.equipment.join(" / ")}</span> : null}
-                    </div>
-                    {variant.description ? <p className="mt-3 text-sm leading-6 text-ink/70">{variant.description}</p> : null}
-                    {variant.coachingNotes ? <p className="mt-2 rounded-md bg-white px-3 py-2 text-sm text-ink/65">{variant.coachingNotes}</p> : null}
-                  </article>
-                ))}
+          {technicalVariants.length ? (
+            <section className="mt-4 rounded-md border border-line p-3">
+              <h3 className="text-sm font-semibold text-ink">Variantes técnicas · {technicalVariants.length}</h3>
+              <div className="mt-2 grid gap-2">
+                {technicalVariants.map((variant) => <ExerciseVariantDetailRow key={variant.id} variant={variant} />)}
+              </div>
+            </section>
+          ) : null}
+
+          {specialConfigurations.length ? (
+            <details className="mt-4 rounded-md border border-line p-3">
+              <summary className="cursor-pointer text-sm font-semibold text-ink">Configuraciones especiales · {specialConfigurations.length}</summary>
+              <p className="mt-2 text-xs text-ink/50">Configuraciones conservadas sin interpretar sus materiales como alternativas.</p>
+              <div className="mt-2 grid gap-2">
+                {specialConfigurations.map((variant) => <ExerciseVariantDetailRow key={variant.id} variant={variant} />)}
               </div>
             </details>
           ) : null}
@@ -10101,6 +10155,25 @@ function ExerciseDetailCard({ selectedExercise }: { selectedExercise?: ExerciseD
         <div className="mt-4 rounded-md border border-dashed border-line bg-panel/35 p-6 text-center text-sm text-ink/50">Selecciona un ejercicio para ver su ficha.</div>
       )}
     </section>
+  );
+}
+
+function ExerciseVariantDetailRow({ variant }: { variant: ExerciseVariant }) {
+  return (
+    <details className="rounded-md border border-line bg-panel/30 px-3 py-2">
+      <summary className="cursor-pointer list-none">
+        <span className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-ink">{variant.name}</span>
+          <span className="flex flex-wrap items-center justify-end gap-1.5">
+            <span className="rounded-md border border-line bg-white px-2 py-0.5 text-[11px] font-semibold text-ink/60">{exerciseVariantTypeLabels[variant.type]}</span>
+            {variant.difficulty ? <span className="rounded-md bg-mint px-2 py-0.5 text-[11px] font-semibold text-moss">{exerciseVariantDifficultyLabels[variant.difficulty]}</span> : null}
+            {variant.equipment?.length ? <span className="rounded-md border border-line bg-white px-2 py-0.5 text-[11px] font-semibold text-ink/50">{variant.equipment.join(" / ")}</span> : null}
+          </span>
+        </span>
+      </summary>
+      {variant.description ? <p className="mt-2 text-sm leading-6 text-ink/70">{variant.description}</p> : null}
+      {variant.coachingNotes ? <p className="mt-2 rounded-md bg-white px-3 py-2 text-sm text-ink/65">{variant.coachingNotes}</p> : null}
+    </details>
   );
 }
 function formatFatigueKey(key: string) {
@@ -12663,6 +12736,7 @@ type SessionExerciseBlock = "activation" | "main" | "complementary";
 type StrengthIntensityMethod = "rir" | "rpe" | "percent_1rm" | "velocity" | "kg" | "external_load";
 type EnduranceIntensityMethod = "zones" | "rounds" | "thresholds";
 type PlannedStrengthExerciseDraft = {
+  balanceConfiguration?: BalanceExerciseConfiguration;
   bandColor?: string;
   bandResistance?: string;
   block: StrengthSessionBlock;
@@ -12700,11 +12774,6 @@ type PlannedStrengthExerciseDraft = {
   videoUrl?: string;
 };
 type SessionTemplateExercise = PlannedStrengthExerciseDraft;
-const equipmentOnlySessionVariantIds = new Set([
-  "push-press-variant-dumbbells",
-  "push-press-variant-kettlebells",
-  "push-press-variant-landmine"
-]);
 type SessionTemplateCategory = "Fuerza" | "Potencia" | "Resistencia" | "Mixto" | "Recuperación";
 type SessionTemplate = {
   cardioPlanDraft?: CardioPlanDraft;
@@ -13409,6 +13478,7 @@ function CoachTrainingPlanner({
       setSelectedResistanceSport(existingSession.resistanceSport ?? "generic");
       setTargetResistanceZoneId(existingSession.targetResistanceZoneId ?? "");
       setStrengthExercises(sourceExercises.map((exercise, index) => ({
+        balanceConfiguration: normalizeBalanceExerciseConfiguration(exercise.balanceConfiguration),
         bandColor: exercise.bandColor ?? "",
         bandResistance: exercise.bandResistance ?? "",
         block: (exercise.block === "activation" || exercise.block === "main" || exercise.block === "auxiliary") ? exercise.block : "main",
@@ -13697,6 +13767,7 @@ function CoachTrainingPlanner({
   };
   const selectStrengthLibraryExercise = (draftExerciseId: string, libraryExercise: ExerciseDefinition) => {
     updateStrengthExercise(draftExerciseId, {
+      balanceConfiguration: getDefaultBalanceExerciseConfiguration(libraryExercise.balanceConfigurationOptions),
       exerciseId: libraryExercise.id,
       exerciseSearch: libraryExercise.name,
       executionMode: getDefaultSessionExerciseExecutionMode(libraryExercise.id),
@@ -13819,6 +13890,10 @@ function CoachTrainingPlanner({
     });
   };
   const plannedTemplateExercises = strengthExercises.map((exercise) => ({
+    balanceConfiguration: sanitizeBalanceExerciseConfiguration(
+      getExerciseById(exercise.exerciseId)?.balanceConfigurationOptions,
+      exercise.balanceConfiguration
+    ),
     bandColor: exercise.bandColor || undefined,
     bandResistance: exercise.bandResistance || undefined,
     block: exercise.block,
@@ -13902,6 +13977,10 @@ function CoachTrainingPlanner({
     }
 
     const plannedExercises: ConnectedSessionExercise[] = strengthExercises.map((exercise) => ({
+      balanceConfiguration: sanitizeBalanceExerciseConfiguration(
+        getExerciseById(exercise.exerciseId)?.balanceConfigurationOptions,
+        exercise.balanceConfiguration
+      ),
       block: exercise.block,
       bandColor: exercise.bandColor || undefined,
       bandResistance: exercise.bandResistance || undefined,
@@ -14051,6 +14130,7 @@ function CoachTrainingPlanner({
 
         return {
           ...exercise,
+          balanceConfiguration: normalizeBalanceExerciseConfiguration(exercise.balanceConfiguration),
           executionMode: exercise.executionMode ?? getDefaultSessionExerciseExecutionMode(exercise.exerciseId),
           id: `exercise-${Date.now()}-${index}`,
           intensityMethod: exercise.intensityMethod ?? "",
@@ -14120,8 +14200,9 @@ function CoachTrainingPlanner({
     const prescription = [volume, intensity, intraClusterRest, rest].filter(Boolean).join(" · ");
     const advanced = [method !== "straight" ? getSetMethodLabel(method) : "", tempo ? `Tempo ${tempo}` : ""].filter(Boolean).join(" · ");
     const bandSummary = getBandSummary(exercise);
+    const selectionDisplay = getExerciseSelectionDisplay(getExerciseById(exercise.exerciseId), exercise);
     const variantLine = [
-      exercise.selectedVariantName ? `Variante: ${exercise.selectedVariantName}` : "",
+      selectionDisplay.variant ? `Variante: ${selectionDisplay.variant}` : "",
       bandSummary ? `Banda elástica: ${bandSummary}` : ""
     ].filter(Boolean).join(" · ");
 
@@ -14204,18 +14285,34 @@ function CoachTrainingPlanner({
             const exerciseSuggestions = searchExercises(exercise.exerciseSearch, { section: sessionSection });
             const selectedLibraryExercise = getExerciseById(exercise.exerciseId);
             const effectiveIntensityMethod = exercise.intensityMethod ?? "";
-            const libraryVariants = selectedLibraryExercise?.variants ?? [];
-            const equipmentOptions = Array.from(new Set([
-              ...(selectedLibraryExercise?.equipment ?? []),
-              ...libraryVariants.flatMap((variant) => variant.equipment ?? [])
-            ]));
-            const selectedEquipmentOnlyVariant = libraryVariants.find((variant) =>
-              equipmentOnlySessionVariantIds.has(variant.id) &&
-              (variant.id === exercise.selectedVariantId || (!exercise.selectedVariantId && variant.name === exercise.selectedVariantName))
-            ) ?? null;
-            const selectableVariants = libraryVariants.filter((variant) => !equipmentOnlySessionVariantIds.has(variant.id));
-            const selectedVariant = selectableVariants.find((variant) => variant.id === exercise.selectedVariantId) ?? null;
-            const selectedEquipmentValue = selectedEquipmentOnlyVariant?.equipment?.[0] ?? exercise.selectedEquipment ?? "";
+            const variantOptions = selectedLibraryExercise
+              ? getExerciseVariantOptions(selectedLibraryExercise, exercise)
+              : null;
+            const equipmentOptions = variantOptions?.equipmentOptions ?? [];
+            const selectableVariants = variantOptions?.technicalVariants ?? [];
+            const selectedVariant = variantOptions?.selectedTechnicalVariant ?? null;
+            const selectedEquipmentValue = variantOptions?.selectedEquipment ?? exercise.selectedEquipment ?? "";
+            const balanceOptions = selectedLibraryExercise?.balanceConfigurationOptions;
+            const balanceConfiguration = exercise.balanceConfiguration ?? {};
+            const compatiblePositions = balanceOptions
+              ? getCompatibleBalanceAxisValues(balanceOptions, balanceConfiguration, "position", balanceOptions.positions ?? [])
+              : [];
+            const compatibleSurfaces = balanceOptions
+              ? getCompatibleBalanceAxisValues(balanceOptions, balanceConfiguration, "surface", balanceOptions.surfaces ?? [])
+              : [];
+            const compatibleAdditionalTasks = balanceOptions
+              ? getCompatibleBalanceAxisValues(balanceOptions, balanceConfiguration, "additionalTask", balanceOptions.additionalTasks ?? [])
+              : [];
+            const compatibleMovementPatterns = balanceOptions
+              ? getCompatibleBalanceAxisValues(balanceOptions, balanceConfiguration, "movementPattern", balanceOptions.movementPatterns ?? [])
+              : [];
+            const compatibleDirections = balanceOptions
+              ? getCompatibleBalanceAxisValues(balanceOptions, balanceConfiguration, "direction", balanceOptions.directions ?? [])
+              : [];
+            const compatibleDualTasks = balanceOptions
+              ? getCompatibleBalanceAxisValues(balanceOptions, balanceConfiguration, "dualTask", balanceOptions.dualTasks ?? [])
+              : [];
+            const balanceRequiresSupervision = balanceConfigurationRequiresSupervision(balanceOptions, balanceConfiguration);
             const isExpanded = expandedStrengthExerciseId === exercise.id;
             const exerciseSummary = getExerciseSummaryLine(exercise);
             const prescriptionRules = getContextualPrescriptionRules(exercise.sessionBlock);
@@ -14334,8 +14431,8 @@ function CoachTrainingPlanner({
                     <select
                       className="h-8 rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink outline-none focus:border-moss"
                       onChange={(event) => {
-                        const currentVariant = libraryVariants.find((variant) => variant.id === exercise.selectedVariantId);
-                        const variantSupportsEquipment = !currentVariant?.equipment?.length || currentVariant.equipment.includes(event.target.value);
+                        const currentVariant = variantOptions?.selectedMaterialVariant ?? selectedVariant;
+                        const variantSupportsEquipment = !currentVariant?.equipment?.length || currentVariant.equipment.some((material) => materialsMatch(material, event.target.value));
                         updateStrengthExercise(exercise.id, {
                           bandColor: isElasticBandEquipment(event.target.value) ? exercise.bandColor ?? "" : "",
                           bandResistance: isElasticBandEquipment(event.target.value) ? exercise.bandResistance ?? "" : "",
@@ -14359,7 +14456,7 @@ function CoachTrainingPlanner({
                       onChange={(event) => {
                         const variant = selectableVariants.find((item) => item.id === event.target.value);
                         updateStrengthExercise(exercise.id, {
-                          selectedEquipment: variant?.equipment?.length === 1 ? variant.equipment[0] : exercise.selectedEquipment,
+                          selectedEquipment: getEquipmentAfterVariantChange(variant ?? null, exercise.selectedEquipment ?? ""),
                           selectedVariantId: variant?.id ?? "",
                           selectedVariantName: variant?.name ?? ""
                         });
@@ -14377,6 +14474,26 @@ function CoachTrainingPlanner({
                 </> : null}
                 {exercise.prescriptionSource === "custom" && exercise.prescriptionRole ? <button className="rounded-md border border-moss/25 bg-mint px-3 py-2 text-xs font-semibold text-moss" onClick={() => restoreStrengthExerciseDefault(exercise.id)} type="button">Restaurar default</button> : null}
               </div>
+              {balanceOptions ? (
+                <div className="mb-3 rounded-md border border-line bg-panel/20 p-2.5">
+                  <div className="flex flex-wrap items-end gap-2">
+                    <span className="pb-2 text-xs font-bold uppercase tracking-wide text-ink/45">Equilibrio</span>
+                    {compatiblePositions.length ? <label className="min-w-36 flex-1 text-[11px] font-semibold text-ink/55">Posición<select className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, position: (event.target.value || undefined) as BalanceExerciseConfiguration["position"] } })} value={balanceConfiguration.position ?? ""}><option value="">Sin especificar</option>{compatiblePositions.map((value) => <option key={value} value={value}>{balancePositionLabels[value]}</option>)}</select></label> : null}
+                    {compatibleSurfaces.length ? <label className="min-w-44 flex-1 text-[11px] font-semibold text-ink/55">Superficie<select className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, surface: (event.target.value || undefined) as BalanceExerciseConfiguration["surface"] } })} value={balanceConfiguration.surface ?? ""}><option value="">Sin especificar</option>{compatibleSurfaces.map((value) => <option key={value} value={value}>{balanceSurfaceLabels[value]}</option>)}</select></label> : null}
+                    {compatibleDirections.length ? <label className="min-w-36 flex-1 text-[11px] font-semibold text-ink/55">Dirección<select className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, direction: (event.target.value || undefined) as BalanceExerciseConfiguration["direction"] } })} value={balanceConfiguration.direction ?? ""}><option value="">Sin especificar</option>{compatibleDirections.map((value) => <option key={value} value={value}>{balanceDirectionLabels[value]}</option>)}</select></label> : null}
+                    {compatibleMovementPatterns.length ? <label className="min-w-44 flex-1 text-[11px] font-semibold text-ink/55">Patrón<select className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, movementPattern: (event.target.value || undefined) as BalanceExerciseConfiguration["movementPattern"] } })} value={balanceConfiguration.movementPattern ?? ""}><option value="">Sin especificar</option>{compatibleMovementPatterns.map((value) => <option key={value} value={value}>{balanceMovementPatternLabels[value]}</option>)}</select></label> : null}
+                  </div>
+                  {(compatibleAdditionalTasks.length || compatibleDualTasks.length || balanceOptions.movementOptions?.length || balanceOptions.supportsDistance || balanceOptions.supportsDuration) ? <details className="mt-2 border-t border-line pt-2"><summary className="cursor-pointer text-xs font-semibold text-steel">Opciones adicionales</summary><div className="mt-2 grid gap-2 sm:grid-cols-3">
+                    {compatibleAdditionalTasks.length ? <label className="text-[11px] font-semibold text-ink/55">Tarea adicional<select className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, additionalTask: (event.target.value || undefined) as BalanceExerciseConfiguration["additionalTask"] } })} value={balanceConfiguration.additionalTask ?? ""}><option value="">Sin tarea adicional</option>{compatibleAdditionalTasks.map((value) => <option key={value} value={value}>{balanceAdditionalTaskLabels[value]}</option>)}</select></label> : null}
+                    {compatibleDualTasks.length ? <label className="text-[11px] font-semibold text-ink/55">Doble tarea<select className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, dualTask: (event.target.value || undefined) as BalanceExerciseConfiguration["dualTask"] } })} value={balanceConfiguration.dualTask ?? ""}><option value="">Sin doble tarea</option>{compatibleDualTasks.map((value) => <option key={value} value={value}>{balanceDualTaskLabels[value]}</option>)}</select></label> : null}
+                    {balanceOptions.supportsDuration ? <label className="text-[11px] font-semibold text-ink/55">Duración (s)<input className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-sm font-semibold text-ink" inputMode="numeric" min="1" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, durationSeconds: event.target.value ? Number(event.target.value) : undefined } })} type="number" value={balanceConfiguration.durationSeconds ?? ""} /></label> : null}
+                    {balanceOptions.supportsDistance ? <label className="text-[11px] font-semibold text-ink/55">Distancia (m)<input className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-sm font-semibold text-ink" inputMode="numeric" min="1" onChange={(event) => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, distanceMeters: event.target.value ? Number(event.target.value) : undefined } })} type="number" value={balanceConfiguration.distanceMeters ?? ""} /></label> : null}
+                    {balanceOptions.supportsRepetitions ? <p className="self-end pb-2 text-xs font-medium text-ink/45">Las repeticiones se prescriben en el control principal.</p> : null}
+                    {balanceOptions.movementOptions?.length ? <fieldset className="sm:col-span-3"><legend className="text-[11px] font-semibold text-ink/55">Opciones técnicas</legend><div className="mt-1 flex flex-wrap gap-2">{balanceOptions.movementOptions.map((value) => { const selected = balanceConfiguration.movementOptions?.includes(value) ?? false; return <label className="inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-2 py-1.5 text-xs font-semibold text-ink/65" key={value}><input checked={selected} onChange={() => updateStrengthExercise(exercise.id, { balanceConfiguration: { ...balanceConfiguration, movementOptions: selected ? balanceConfiguration.movementOptions?.filter((item) => item !== value) : [...(balanceConfiguration.movementOptions ?? []), value] } })} type="checkbox" />{balanceMovementOptionLabels[value]}</label>; })}</div></fieldset> : null}
+                  </div></details> : null}
+                  {balanceRequiresSupervision ? <p className="mt-2 rounded-md bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-800">Esta configuración requiere supervisión directa y un entorno de protección.</p> : null}
+                </div>
+              ) : null}
               {selectedLibraryExercise && selectedVariant ? (
                 <div className="mt-3 flex flex-wrap items-start gap-3">
                   {selectedVariant ? (
@@ -15334,6 +15451,7 @@ function CoachTrainingPlanner({
 }
 
 type ReviewSessionExercise = SessionExerciseInput & {
+  balanceConfiguration?: BalanceExerciseConfiguration | null;
   actualRest?: number | string | null;
   actualRpe?: number | string | null;
   athleteNotes?: string | null;
@@ -15569,9 +15687,10 @@ function getSetDetailsReps(entry?: ReviewSessionExercise) {
 
 function getExerciseMetaLabel(entry?: ReviewSessionExercise) {
   const bandSummary = getBandSummaryLabel(entry);
+  const selectionDisplay = getExerciseSelectionDisplay(getExerciseById(entry?.exerciseId ?? ""), entry ?? {});
   const meta = [
-    entry?.selectedEquipment ? `Material: ${entry.selectedEquipment}` : "",
-    entry?.selectedVariantName ? `Variante: ${entry.selectedVariantName}` : "",
+    selectionDisplay.equipment ? `Material: ${selectionDisplay.equipment}` : "",
+    selectionDisplay.variant ? `Variante: ${selectionDisplay.variant}` : "",
     bandSummary ? `Banda elástica: ${bandSummary}` : ""
   ].filter(Boolean);
 

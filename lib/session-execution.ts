@@ -29,7 +29,8 @@ export function getSessionExerciseExecutionMode(exercise?: SessionExecutionInput
 }
 
 export function getDefaultSessionExerciseExecutionMode(exerciseId?: string | null): SessionExerciseExecutionMode {
-  return getExerciseById(exerciseId ?? "")?.exerciseType === "mobility" ? "completion_only" : "set_tracking";
+  const exercise = getExerciseById(exerciseId ?? "");
+  return exercise?.defaultExecutionMode ?? (exercise?.exerciseType === "mobility" ? "completion_only" : "set_tracking");
 }
 
 export function isCompletionOnlyExercise(exercise?: SessionExecutionInput | null) {

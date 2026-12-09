@@ -14,6 +14,8 @@ import {
 import { SessionPlanVsActual } from "@/components/shared/session-plan-vs-actual";
 import type { ExerciseTempo } from "@/lib/exercise-tempo";
 import { getExerciseById } from "@/lib/exercises";
+import { getExerciseSelectionDisplay } from "@/lib/exercise-variant-options";
+import { formatBalanceExerciseConfiguration, type BalanceExerciseConfiguration } from "@/lib/exercise-balance-configuration";
 import type { CardioPlan, CardioResult, CardioZone } from "@/lib/cardio-deviation";
 import type { IntakeQuestionnaire } from "@/lib/intake-questionnaire";
 import { calculateSessionLoad } from "@/lib/client-metrics";
@@ -69,6 +71,7 @@ type AthleteSetDetail = {
 };
 
 type AthleteExercise = {
+  balanceConfiguration?: BalanceExerciseConfiguration | null;
   actualRest?: number | string | null;
   athleteNotes?: string | null;
   bandColor?: string | null;
@@ -499,11 +502,14 @@ function getAthleteExerciseMaterialVariant(exercise: AthleteExercise) {
   const bandSummary = [exercise.bandColor, exercise.bandResistance]
     .filter((value) => hasAthleteDisplayValue(value))
     .join(" · ");
+  const selectionDisplay = getExerciseSelectionDisplay(getExerciseById(exercise.exerciseId ?? ""), exercise);
+  const balanceSummary = formatBalanceExerciseConfiguration(exercise.balanceConfiguration);
 
   return [
-    hasAthleteDisplayValue(exercise.selectedEquipment) ? `Material: ${exercise.selectedEquipment}` : "",
-    hasAthleteDisplayValue(exercise.selectedVariantName) ? `Variante: ${exercise.selectedVariantName}` : "",
-    bandSummary ? `Banda elástica: ${bandSummary}` : ""
+    hasAthleteDisplayValue(selectionDisplay.equipment) ? `Material: ${selectionDisplay.equipment}` : "",
+    hasAthleteDisplayValue(selectionDisplay.variant) ? `Variante: ${selectionDisplay.variant}` : "",
+    bandSummary ? `Banda elástica: ${bandSummary}` : "",
+    balanceSummary ? `Configuración: ${balanceSummary}` : ""
   ].filter(Boolean).join(" · ");
 }
 
