@@ -36,7 +36,7 @@ export type PlyometricSupport = "alternating" | "bilateral" | "unilateral";
 export type PlyometricDirection = "horizontal" | "lateral" | "vertical";
 export type PlyometricDemand = 1 | 2 | 3;
 export type SessionExerciseSection = "activation" | "accessory" | "main";
-export type BalanceExerciseCategory = "static_balance" | "weight_transfer";
+export type BalanceExerciseCategory = "static_balance" | "weight_transfer" | "dynamic_gait" | "adjustment_steps";
 
 export type ExerciseBlock =
   | "Control / tolerancia"
@@ -4016,6 +4016,84 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           supportsDuration: true,
           supportsRepetitions: true,
           defaultConfiguration: { position: "standing" }
+        }
+      }),
+      squatExercise({
+        id: "balance-coordination-dynamic-gait",
+        name: "Marcha dinámica multidireccional",
+        searchAliases: ["marcha multidireccional", "marcha dinámica"],
+        balanceCategory: "dynamic_gait",
+        equipment: ["Peso corporal", "Apoyo estable", "Pelota ligera", "Obstáculos bajos", "Señales visuales"],
+        technicalDescription:
+          "Realiza el patrón de marcha prescrito sobre suelo firme, manteniendo postura, control de apoyos y capacidad de detenerte con seguridad. Las opciones de velocidad, longitud de paso, paradas y giros se aplican de forma controlada; no son sprints, saltos ni cambios de dirección deportivos.",
+        errorsToAvoid: [
+          "Acelerar hasta convertir la tarea en carrera",
+          "Cruzar obstáculos sin control del apoyo",
+          "Girar con los pies bloqueados",
+          "Añadir una doble tarea antes de dominar la marcha base",
+          "Realizar marcha hacia atrás sin espacio protegido"
+        ],
+        primaryMuscles: ["Glúteo medio", "Gemelos"],
+        secondaryMuscles: ["Cuádriceps", "Tibial anterior", "Core"],
+        fatigueMap: { gluteMed: 0.4, calves: 0.4, quadriceps: 0.25, tibialisAnterior: 0.3, core: 0.3 },
+        balanceConfigurationOptions: {
+          positions: ["standing"],
+          surfaces: ["firm_floor"],
+          movementPatterns: ["forward_walk", "lateral_walk", "backward_walk", "in_place_walk", "tandem_walk"],
+          movementOptions: ["controlled_speed_changes", "variable_step_length", "stops_restarts", "turn_90", "turn_180"],
+          additionalTasks: ["arm_coordination", "light_ball_transport", "low_obstacles", "visual_cues"],
+          dualTasks: ["cognitive", "motor"],
+          supportsDistance: true,
+          supportsDuration: true,
+          supportsRepetitions: true,
+          defaultConfiguration: { position: "standing", surface: "firm_floor", movementPattern: "forward_walk" },
+          incompatibleCombinations: [
+            { movementPattern: "backward_walk", additionalTask: "low_obstacles" },
+            { movementPattern: "backward_walk", additionalTask: "light_ball_transport" },
+            { movementPattern: "tandem_walk", additionalTask: "low_obstacles" },
+            { movementPattern: "tandem_walk", additionalTask: "light_ball_transport" }
+          ],
+          supervisionRequiredCombinations: [
+            { movementPattern: "backward_walk" },
+            { movementPattern: "tandem_walk" },
+            { additionalTask: "low_obstacles" },
+            { additionalTask: "visual_cues" }
+          ],
+          supervisionRequiredMovementOptions: ["turn_90", "turn_180"]
+        }
+      }),
+      squatExercise({
+        id: "balance-coordination-adjustment-steps",
+        name: "Pasos multidireccionales de ajuste",
+        searchAliases: ["pasos de ajuste", "pasos ajuste", "pasos multidireccionales"],
+        balanceCategory: "adjustment_steps",
+        equipment: ["Peso corporal", "Apoyo estable", "Marcas de suelo"],
+        technicalDescription:
+          "Desde una posición estable, realiza de forma voluntaria un paso en la dirección prescrita y regresa al inicio cuando corresponda. Controla el apoyo, la alineación y la recuperación de la base; esta tarea no incluye empujes inesperados, pérdida inducida de equilibrio ni perturbaciones reactivas reales.",
+        errorsToAvoid: [
+          "Convertir el paso en una respuesta a un empuje inesperado",
+          "Dar un paso mayor del que se puede controlar",
+          "Perder la alineación de rodilla y pie",
+          "Regresar con impulso",
+          "Retirar el apoyo estable antes de dominar la tarea"
+        ],
+        primaryMuscles: ["Glúteo medio", "Cuádriceps"],
+        secondaryMuscles: ["Gemelos", "Aductores", "Core"],
+        fatigueMap: { gluteMed: 0.45, quadriceps: 0.3, calves: 0.25, adductors: 0.25, core: 0.3 },
+        balanceConfigurationOptions: {
+          positions: ["standing"],
+          surfaces: ["firm_floor"],
+          directions: ["forward", "lateral", "posterior", "multidirectional"],
+          dualTasks: ["cognitive", "motor"],
+          supportsDistance: true,
+          supportsDuration: true,
+          supportsRepetitions: true,
+          defaultConfiguration: { position: "standing", surface: "firm_floor", direction: "forward" },
+          supervisionRequiredCombinations: [
+            { direction: "posterior" },
+            { direction: "multidirectional" },
+            { dualTask: "motor" }
+          ]
         }
       })
     ]

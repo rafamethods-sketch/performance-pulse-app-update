@@ -47,7 +47,9 @@ export const strengthLibraryRegionLabels: Record<StrengthLibraryRegion, string> 
 export const exerciseLibraryGroups: Record<ExerciseLibraryFamily, readonly ExerciseLibraryGroup[]> = {
   balance_coordination: [
     { family: "balance_coordination", key: "static_balance", label: "Equilibrio estático" },
-    { family: "balance_coordination", key: "weight_transfer", label: "Transferencias de peso" }
+    { family: "balance_coordination", key: "weight_transfer", label: "Transferencias de peso" },
+    { family: "balance_coordination", key: "dynamic_gait", label: "Marcha dinámica" },
+    { family: "balance_coordination", key: "adjustment_steps", label: "Pasos de ajuste" }
   ],
   conditioning_movement: [
     { family: "conditioning_movement", key: "gait", label: "Marcha" },
