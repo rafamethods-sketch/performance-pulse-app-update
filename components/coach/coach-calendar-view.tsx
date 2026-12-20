@@ -5,6 +5,7 @@ import {
   Activity,
   AlertTriangle,
   Camera,
+  ClipboardCheck,
   Dumbbell,
   FileText,
   Flag,
@@ -17,6 +18,8 @@ import {
   TrendingUp,
   Zap
 } from "lucide-react";
+import { ScheduledAssessmentBadge, ScheduledAssessmentDate, getScheduledAssessmentScope } from "./scheduled-assessment-fields";
+import { getScheduledAssessmentItemKey, getScheduledAssessmentStatus, getScheduledAssessmentsForDates, scheduledAssessmentTypes, type ScheduledAssessmentItem } from "@/lib/scheduled-assessments";
 import type { CoachCalendarEventForViews, CoachClientForViews, CoachSessionRecordForViews, TargetTrainingSession } from "./types";
 
 const primaryCardClass = "mt-6 rounded-md border border-line bg-white p-4 shadow-soft sm:p-5";
@@ -54,7 +57,8 @@ type WeeklyCalendarSession = {
   clientName?: string;
   date: Date;
   eventKind?: string;
-  itemKind?: "session" | "event";
+  itemKind?: "session" | "event" | "assessment";
+  scheduledAssessment?: ScheduledAssessmentItem;
   rpeTarget?: string;
   sessionDate?: string;
   sessionIndex?: number;
@@ -254,7 +258,7 @@ function getCalendarSessionDetail(session: WeeklyCalendarSession) {
   ].join("\n");
 }
 
-function buildWeeklyCalendarSessions(clients: CoachClientForViews[], weekDates: Date[]) {
+function buildWeeklyCalendarSessions(clients: CoachClientForViews[], weekDates: Date[], scheduledAssessments: readonly ScheduledAssessmentItem[]) {
   const weekDateKeys = new Set(weekDates.map(getDateKey));
   const sessionsFromRecords: WeeklyCalendarSession[] = clients.flatMap((listedClient) =>
     (listedClient.sessionRecords ?? []).flatMap((session, sessionIndex) => {
@@ -312,7 +316,22 @@ function buildWeeklyCalendarSessions(clients: CoachClientForViews[], weekDates: 
     }))
   );
 
-  return [...sessionsFromRecords, ...sessionsFromEvents, ...sessionsFromPlanning].sort((a, b) => a.date.getTime() - b.date.getTime());
+  const clientIds = new Set(clients.map(({ id }) => id));
+  const assessments: WeeklyCalendarSession[] = getScheduledAssessmentsForDates(scheduledAssessments, weekDateKeys).flatMap((item) => {
+    const date = parseDateValue(item.assessment.date);
+    if (!date || !clientIds.has(item.clientId)) return [];
+    return [{
+      clientId: item.clientId,
+      clientName: item.clientName,
+      date,
+      itemKind: "assessment",
+      scheduledAssessment: item,
+      status: item.completed ? "Completada" : "Planificada",
+      summary: scheduledAssessmentTypes[item.assessment.type],
+      type: "Valoración"
+    } satisfies WeeklyCalendarSession];
+  });
+  return [...sessionsFromRecords, ...sessionsFromEvents, ...sessionsFromPlanning, ...assessments].sort((a, b) => a.date.getTime() - b.date.getTime());
 }
 
 function ClientInfoCard({ className = "", label, value }: { className?: string; label: string; value: string }) {
@@ -337,11 +356,15 @@ type CalendarViewProps = {
   onMoveSessionFromCalendar: (clientId: string, sessionIndex: number, newDate: string) => { ok: boolean; message: string };
   onUpdateCalendarEventTime: (clientId: string, eventId: string, time?: string) => { ok: boolean; message: string };
   onDeleteSession: (clientId: string, sessionIndex: number) => { ok: boolean; message: string };
+  scheduledAssessments: readonly ScheduledAssessmentItem[];
+  assessmentToday: string;
+  onOpenScheduledAssessment: (clientId: string, assessmentId: string) => void;
+  onEditScheduledAssessment: (clientId: string, assessmentId: string) => void;
   onOpenTrainingDraft: (target: TargetTrainingSession) => void;
   onOpenTrainingSession: (clientId: string, target?: TargetTrainingSession) => void;
 };
 
-export function CalendarView({ client, clients, draftClient, onCreateCalendarEvent, onCreateRecurringSessions, onDeleteCalendarEvent, onDeleteSession, onDuplicateSession, onMoveCalendarEvent, onMoveSession, onMoveSessionFromCalendar, onOpenTrainingDraft, onOpenTrainingSession, onUpdateCalendarEventTime }: CalendarViewProps) {
+export function CalendarView({ client, clients, draftClient, onCreateCalendarEvent, onCreateRecurringSessions, onDeleteCalendarEvent, onDeleteSession, onDuplicateSession, onMoveCalendarEvent, onMoveSession, onMoveSessionFromCalendar, onOpenTrainingDraft, onOpenTrainingSession, onUpdateCalendarEventTime, scheduledAssessments, assessmentToday, onOpenScheduledAssessment, onEditScheduledAssessment }: CalendarViewProps) {
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedSession, setSelectedSession] = useState<WeeklyCalendarSession | null>(null);
   const [selectedDraft, setSelectedDraft] = useState<CalendarDraftSelection | null>(null);
@@ -362,7 +385,11 @@ export function CalendarView({ client, clients, draftClient, onCreateCalendarEve
   const weekLabels = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
   const visibleClients = client ? [client] : clients;
   const associatedDraftClient = client ?? draftClient ?? null;
-  const weeklySessions = buildWeeklyCalendarSessions(visibleClients, weekDates);
+  const weeklySessions = buildWeeklyCalendarSessions(visibleClients, weekDates, scheduledAssessments);
+  const selectedAssessment = selectedSession?.scheduledAssessment;
+  const liveAssessment = selectedAssessment
+    ? scheduledAssessments.find((item) => getScheduledAssessmentItemKey(item) === getScheduledAssessmentItemKey(selectedAssessment))
+    : undefined;
   const timedSessionHours = weeklySessions.map((session) => getCalendarHour(session.time)).filter((hour): hour is number => hour !== null);
   const visibleStartHour = Math.min(defaultCalendarStartHour, ...timedSessionHours);
   const visibleEndHour = Math.max(defaultCalendarEndHour, ...timedSessionHours);
@@ -711,6 +738,25 @@ export function CalendarView({ client, clients, draftClient, onCreateCalendarEve
   }
 
   function renderCalendarItem(session: WeeklyCalendarSession, key: string) {
+    if (session.scheduledAssessment) {
+      const item = session.scheduledAssessment;
+      const scope = getScheduledAssessmentScope(item.assessment);
+      const label = [item.clientName, scheduledAssessmentTypes[item.assessment.type], formatDateShort(item.assessment.date), scope].filter(Boolean).join(" · ");
+      return (
+        <button aria-label={label} className={`${compactChipClass} w-full border-steel/25 bg-sky text-steel`}
+          key={getScheduledAssessmentItemKey(item)} title={label} type="button" onClick={() => {
+            setSelectedDraft(null);
+            setSessionAction(null);
+            setSelectedSession(session);
+          }}>
+          <ClipboardCheck className="shrink-0" size={14} aria-hidden="true" />
+          <span className="min-w-0">
+            <span className="block truncate">{item.clientName} · {scheduledAssessmentTypes[item.assessment.type]}</span>
+            {scope ? <span className="block truncate text-[10px] font-normal">{scope}</span> : null}
+          </span>
+        </button>
+      );
+    }
     const typeConfig = getCalendarTypeConfig(session);
     const Icon = typeConfig.Icon;
     const detail = getCalendarSessionDetail(session);
@@ -942,7 +988,26 @@ export function CalendarView({ client, clients, draftClient, onCreateCalendarEve
         </section>
       ) : null}
 
-      {selectedSession ? (
+      {liveAssessment ? (
+        <section className="mt-5 grid gap-2 rounded-md border border-line bg-white p-3" aria-label="Detalle de valoración programada">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-ink">
+            <ClipboardCheck size={16} aria-hidden="true" className="text-steel" />
+            <strong>{liveAssessment.clientName} · {scheduledAssessmentTypes[liveAssessment.assessment.type]}</strong>
+            <ScheduledAssessmentDate date={liveAssessment.assessment.date} />
+            <ScheduledAssessmentBadge status={getScheduledAssessmentStatus(liveAssessment.assessment.date, assessmentToday, liveAssessment.completed)} />
+          </div>
+          {[getScheduledAssessmentScope(liveAssessment.assessment), liveAssessment.mesocycle].filter(Boolean).length ? (
+            <p className="text-xs text-ink/70">{[getScheduledAssessmentScope(liveAssessment.assessment), liveAssessment.mesocycle].filter(Boolean).join(" · ")}</p>
+          ) : null}
+          {liveAssessment.assessment.notes ? <p className="whitespace-pre-wrap text-xs text-ink/65">{liveAssessment.assessment.notes}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            <button className={primaryButtonClass} onClick={() => onOpenScheduledAssessment(liveAssessment.clientId, liveAssessment.assessment.id)} type="button">Ir a Valoraciones</button>
+            <button className={secondaryButtonClass} onClick={() => onEditScheduledAssessment(liveAssessment.clientId, liveAssessment.assessment.id)} type="button">Editar en Planificación</button>
+          </div>
+        </section>
+      ) : null}
+
+      {selectedSession && !selectedSession.scheduledAssessment ? (
         <section className="mt-5 rounded-md border border-line bg-white p-4 shadow-soft">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div>

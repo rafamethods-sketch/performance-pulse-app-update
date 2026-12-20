@@ -1,10 +1,16 @@
+import type { PlanningSessionOrigin } from "@/lib/planning-session-guide";
+
 export type TargetTrainingSession = {
   clientId?: string;
+  choosePlanningGuide?: boolean;
+  draftPlanningOrigin?: PlanningSessionOrigin;
+  draftPlanningWeek?: number;
   draftSessionSummary?: string;
   draftSessionType?: string;
   sessionDate?: string;
   sessionId?: string;
   sessionIndex?: number;
+  viewSessionOnly?: boolean;
 };
 
 export type CoachDecisionLogEntry = {

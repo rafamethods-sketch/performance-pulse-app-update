@@ -1,10 +1,13 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { CalendarDays, Clock3, Dumbbell, Gauge, Sparkles } from "lucide-react";
 import { AthleteIntakeQuestionnaire } from "@/components/athlete/athlete-intake-questionnaire";
+import { MixedSessionBlocks } from "@/components/shared/mixed-session-blocks";
+import { MixedSessionPlan } from "@/components/shared/mixed-session-plan";
 import { AthleteSessionPlan } from "@/components/shared/athlete-session-plan";
+import { AthleteExerciseOptions, AthleteObservation, AthleteSessionObservations } from "@/components/shared/athlete-exercise-options";
 import {
   getExerciseGroupMethodLabel,
   getExerciseGroupPosition,
@@ -17,6 +20,8 @@ import { getExerciseById } from "@/lib/exercises";
 import { getExerciseSelectionDisplay } from "@/lib/exercise-variant-options";
 import { formatBalanceExerciseConfiguration, type BalanceExerciseConfiguration } from "@/lib/exercise-balance-configuration";
 import type { CardioPlan, CardioResult, CardioZone } from "@/lib/cardio-deviation";
+import { getCardioPrescriptionLines, getCardioResultMeasurements, hasSeparateCardioPhases, isLegacyActivation, isMixedSessionType, type MixedBlockOrder } from "@/lib/cardio-prescription";
+import { CardioPhaseSummary } from "@/components/shared/cardio-warmup-summary";
 import type { IntakeQuestionnaire } from "@/lib/intake-questionnaire";
 import { calculateSessionLoad } from "@/lib/client-metrics";
 import { getResistanceMethodById, type ResistanceMethod } from "@/lib/resistance-methods";
@@ -86,6 +91,7 @@ type AthleteExercise = {
   intensityMethod?: string | null;
   load?: number | string | null;
   name?: string | null;
+  athleteObservation?: string | null;
   observation?: string | null;
   omittedSetNumbers?: number[] | null;
   percent1RM?: number | string | null;
@@ -132,6 +138,8 @@ type AthleteSessionDiscomfort = {
 };
 
 type AthleteSessionRecord = {
+  mixedBlockOrder?: MixedBlockOrder;
+  athleteObservation?: string | null;
   actualDurationMinutes?: number | string | null;
   athleteQuickFeedback?: "up" | "down" | null;
   athleteQuickFeedbackNote?: string | null;
@@ -276,12 +284,13 @@ const athleteResistanceZoneMetricLabels: Array<{ key: keyof NonNullable<Resistan
   { key: "hrMaxPercent", label: "HRmax" },
   { key: "hrrPercent", label: "HRR" },
   { key: "mlssPowerPercent", label: "W-MLSS" },
-  { key: "rpe", label: "RPE" }
+  { key: "rpe", label: "Borg (6–20)" }
 ];
 
 function getAthleteResistanceZoneGuide(sport?: ResistanceSport, zoneId?: string | null) {
   const profile = getSportZoneProfile(sport ?? "generic");
-  const zone = profile.zones.find((item) => item.id === zoneId) ?? null;
+  const zone = profile.zones.find((item) => item.id === zoneId)
+    ?? getSportZoneProfile("generic").zones.find((item) => item.id === zoneId) ?? null;
   const metrics = zone
     ? athleteResistanceZoneMetricLabels
         .map((metric) => {
@@ -629,14 +638,17 @@ export function AthleteTodayView<TClient extends AthleteClient>({
   const resistanceMethod = getResistanceMethodById(session?.resistanceMethodId);
   const resistanceZoneGuide = getAthleteResistanceZoneGuide(session?.resistanceSport, session?.targetResistanceZoneId);
   const sessionTypeText = `${session?.type ?? ""}`.toLowerCase();
-  const isMixedSession = sessionTypeText.includes("mixta") || sessionTypeText.includes("mixed");
+  const isMixedSession = isMixedSessionType(session?.type);
   const isResistanceSession = Boolean(
+    isMixedSession ||
     session?.cardioPlan ||
     session?.resistanceMethodId ||
     sessionTypeText.includes("cardio") ||
     sessionTypeText.includes("resistencia")
   );
+  const hasCardioPhases = session?.type === "Cardio" && hasSeparateCardioPhases(session.cardioPlan);
   const shouldShowStrengthRegister = performedExercises.length > 0 && (!isResistanceSession || isMixedSession);
+  const separateCardioDuration = isMixedSession || hasCardioPhases;
 
   useEffect(() => {
     setWellness(normalizeAthleteWellness(session?.wellness));
@@ -656,6 +668,16 @@ export function AthleteTodayView<TClient extends AthleteClient>({
       setOpenExerciseKey(nextExercises.length ? getAthleteExerciseUiKey(nextExercises[0], 0) : null);
       setFinishedExerciseKeys(new Set());
       activeSessionNavigationKeyRef.current = sessionNavigationKey;
+      setCardioResultDraft({
+        distanceKm: "",
+        durationMinutes: "",
+        intensityCompleted: "",
+        intervalsCompleted: "",
+        notes: "",
+        perceivedRpe: "",
+        recoveryCompleted: "",
+        timeInZonesMinutes: { z1: "", z2: "", z3: "", z4: "", z5: "" }
+      });
     }
     setActualDurationMinutes(0);
     setFinalRpe(0);
@@ -667,22 +689,6 @@ export function AthleteTodayView<TClient extends AthleteClient>({
       intensity: 0,
       notes: "",
       phase: ""
-    });
-    setCardioResultDraft({
-      distanceKm: "",
-      durationMinutes: "",
-      intensityCompleted: "",
-      intervalsCompleted: "",
-      notes: "",
-      perceivedRpe: "",
-      recoveryCompleted: "",
-      timeInZonesMinutes: {
-        z1: "",
-        z2: "",
-        z3: "",
-        z4: "",
-        z5: ""
-      }
     });
     const tracking = client?.menstrualTracking;
     const todayEntry = tracking?.entries?.find((entry) => entry.date === todayKey);
@@ -852,6 +858,15 @@ export function AthleteTodayView<TClient extends AthleteClient>({
       return;
     }
 
+    const cardioRpe = parsePositiveNumber(cardioResultDraft.perceivedRpe);
+    if (isMixedSession && cardioResultDraft.perceivedRpe && (cardioRpe < 1 || cardioRpe > 10)) {
+      setValidationMessage("Indica un RPE de Cardio entre 1 y 10 o deja el campo vacío.");
+      return;
+    }
+    if (isMixedSession && cardioResultDraft.durationMinutes && parsePositiveNumber(cardioResultDraft.durationMinutes) <= 0) {
+      setValidationMessage("Indica una duración positiva para Cardio o deja el campo vacío.");
+      return;
+    }
     const discomfortExerciseIndex = Number(discomfortDraft.exerciseKey);
     const discomfortExercise = Number.isInteger(discomfortExerciseIndex)
       ? performedExercises[discomfortExerciseIndex]
@@ -876,8 +891,10 @@ export function AthleteTodayView<TClient extends AthleteClient>({
       cardioResult: isResistanceSession
         ? buildCardioResultFromDraft({
             ...cardioResultDraft,
-            durationMinutes: `${actualDurationMinutes}`,
-            perceivedRpe: `${finalRpe}`
+            ...getCardioResultMeasurements(cardioResultDraft, {
+              durationMinutes: actualDurationMinutes,
+              perceivedRpe: finalRpe
+            }, isMixedSession, hasCardioPhases)
           })
         : session.cardioResult,
       completed: true,
@@ -1198,6 +1215,282 @@ export function AthleteTodayView<TClient extends AthleteClient>({
   const todayFocus = session.summary?.trim();
   const plannedExerciseCount = session.plannedExercises?.length ?? 0;
 
+  const renderExerciseRegister = (activationOnly = false) => {
+    if (!shouldShowStrengthRegister) return null;
+    const exerciseBlocks = athleteExerciseBlocks.filter((candidate) =>
+      (!isMixedSession || (candidate.key === "activation") === activationOnly) &&
+      performedExercises.some((exercise) => getAthleteExerciseBlockKey(exercise) === candidate.key)
+    );
+    if (!exerciseBlocks.length) return null;
+    return (
+      <section className="rounded-md border border-line bg-white p-4 shadow-soft sm:p-5">
+        <h3 className="text-lg font-semibold text-ink">{isMixedSession ? activationOnly ? "Calentamiento" : "Fuerza" : "Ejercicios planificados"}</h3>
+        {activationOnly ? <CardioPhaseSummary className="mt-3" parts={session.cardioPlan?.warmup} hideHeading /> : null}
+        <div className="mt-4 space-y-4">
+          {exerciseBlocks.map((block, blockIndex, existingBlocks) => {
+            const blockExercises = performedExercises
+              .map((exercise, index) => ({ exercise, index }))
+              .filter(({ exercise }) => getAthleteExerciseBlockKey(exercise) === block.key);
+            const isOpen = openExerciseBlock === block.key;
+            const presentationGroups = block.key === "activation"
+              ? getAthleteActivationGroups(blockExercises)
+              : [{ key: block.key, label: "", exercises: blockExercises }];
+            const completionExercises = blockExercises.filter(({ exercise }) => getSessionExerciseExecutionMode(exercise) === "completion_only");
+            const trackedExercises = blockExercises.filter(({ exercise }) => getSessionExerciseExecutionMode(exercise) === "set_tracking");
+            const completedExercises = completionExercises.filter(({ exercise }) => exercise.completion?.completed).length;
+            const plannedSets = trackedExercises.reduce((total, { exercise }) => total + getFinalizePlannedSetCount(exercise), 0);
+            const completedSets = trackedExercises.reduce((total, { exercise }) =>
+              total + getFinalizeRecordedSetCount(exercise) + (exercise.omittedSetNumbers ?? []).filter((setNumber) => setNumber <= getFinalizePlannedSetCount(exercise)).length, 0
+            );
+            const blockFinished = blockExercises.every(({ exercise, index }) =>
+              getSessionExerciseExecutionMode(exercise) === "completion_only"
+                ? exercise.completion?.completed === true
+                : finishedExerciseKeys.has(getAthleteExerciseUiKey(exercise, index))
+            );
+            const progressLabel = [
+              completionExercises.length ? `${completedExercises}/${completionExercises.length} ejercicios` : "",
+              plannedSets ? `${completedSets}/${plannedSets} series` : ""
+            ].filter(Boolean).join(" · ") || "Pendiente";
+            const nextBlock = existingBlocks[blockIndex + 1];
+            if (blockExercises.length === 0) return null;
+
+            return (
+              <section className="rounded-md border border-line bg-panel/35 p-3 sm:p-4" key={block.key}>
+                <button
+                  aria-expanded={isOpen}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-md px-1 text-left text-sm font-semibold uppercase tracking-wide text-ink transition hover:text-moss"
+                  onClick={() => {
+                    if (isOpen) {
+                      setOpenExerciseBlock(null);
+                      setOpenExerciseKey(null);
+                      return;
+                    }
+                    openExerciseBlockWithFirstExercise(block.key);
+                  }}
+                  type="button"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block">{block.label}</span>
+                    <span className="mt-0.5 block text-[11px] font-semibold normal-case tracking-normal text-ink/50">{progressLabel}</span>
+                  </span>
+                  <span className={`text-lg leading-none transition ${isOpen ? "rotate-180" : ""}`}>⌄</span>
+                </button>
+                {isOpen ? (
+                  <div className="mt-3 grid gap-4">
+                    {presentationGroups.map((group) => (
+                      <div className="grid gap-3" key={group.key}>
+                        {group.label ? <h4 className="text-xs font-bold uppercase tracking-[0.12em] text-ink/45">{group.label}</h4> : null}
+                        {group.exercises.map(({ exercise, index }) => {
+                          const exerciseKey = getAthleteExerciseUiKey(exercise, index);
+                          const explicitGroup = exercise.exerciseGroupId ? session.exerciseGroups?.find((candidate) => candidate.id === exercise.exerciseGroupId) : undefined;
+                          const explicitGroupLabel = explicitGroup ? getGroupLabel(session.exerciseGroups, explicitGroup.id, explicitGroup.sessionBlock, performedExercises) : "";
+                          const explicitGroupPosition = explicitGroup ? getExerciseGroupPosition(performedExercises, exercise) : null;
+                          const explicitGroupMembers = explicitGroup ? performedExercises.filter((candidate) => candidate.exerciseGroupId === explicitGroup.id) : [];
+                          const plannedRestOverride = explicitGroup
+                            ? (explicitGroupPosition === explicitGroupMembers.length ? explicitGroup.restBetweenRounds : explicitGroup.restBetweenExercises)
+                            : undefined;
+                          const groupMethodLabel = explicitGroup && explicitGroupPosition === 1
+                            ? getExerciseGroupMethodLabel(explicitGroup.method, explicitGroupMembers.length)
+                            : undefined;
+                          return (
+                          <AthleteExerciseCard
+                            exercise={exercise}
+                            prescribedOptions={session.plannedExercises?.find((planned) => exercise.id && planned.id === exercise.id) ?? exercise}
+                            index={index}
+                            isFinished={finishedExerciseKeys.has(exerciseKey)}
+                            isOpen={openExerciseKey === exerciseKey}
+                            key={exerciseKey}
+                            groupMethodLabel={groupMethodLabel}
+                            navigationLabel={explicitGroup && explicitGroupPosition ? `${explicitGroupLabel}${explicitGroupPosition}` : undefined}
+                            plannedRestOverride={plannedRestOverride}
+                            onFinish={() => finishExercise(index)}
+                            onOpen={() => setOpenExerciseKey((current) => current === exerciseKey ? null : exerciseKey)}
+                            onUpdateExecution={persistExerciseExecution}
+                            onToggleCompletion={persistExerciseCompletion}
+                            onUpdate={updateExercise}
+                          />
+                          );
+                        })}
+                      </div>
+                    ))}
+                    {nextBlock && blockFinished ? (
+                      <button
+                        className="min-h-11 w-full rounded-md bg-ink px-4 text-sm font-semibold text-white transition hover:bg-ink/90 sm:ml-auto sm:w-auto"
+                        onClick={() => openExerciseBlockWithFirstExercise(nextBlock.key)}
+                        type="button"
+                      >
+                        Continuar a {nextBlock.label.toLowerCase()}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </section>
+            );
+          })}
+        </div>
+      </section>
+    );
+  };
+  const cardioRegister = isResistanceSession ? (
+    <section className="rounded-md border border-line bg-white p-4 shadow-soft sm:p-5">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h3 className="text-lg font-semibold text-ink">{isMixedSession ? "Cardio" : "Registro de resistencia"}</h3>
+        </div>
+        <span className="w-fit rounded-md bg-panel/60 px-3 py-1 text-xs font-semibold text-ink/65">
+          {resistanceZoneGuide.zone?.shortLabel ?? session.cardioPlan?.targetZone?.toUpperCase() ?? "Sin zona objetivo"}
+        </span>
+      </div>
+      {hasCardioPhases ? (
+        <>
+          <CardioPhaseSummary className="mt-3" parts={session.cardioPlan?.warmup} />
+          <h4 className="mt-3 text-sm font-semibold text-ink">Bloque principal</h4>
+        </>
+      ) : null}
+      {resistanceZoneGuide.zone ? (
+        <div className="mt-4 rounded-md border border-line bg-panel/35 p-3 text-sm text-ink/65">
+          <p className="font-semibold text-ink">Zona objetivo planificada</p>
+          <p className="mt-1">{resistanceZoneGuide.profile.name} · {resistanceZoneGuide.zone.label}</p>
+          <p className="mt-1">{resistanceZoneGuide.zone.description}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {resistanceZoneGuide.metrics.length > 0 ? resistanceZoneGuide.metrics.map((metric) => (
+              <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/60" key={metric}>
+                {metric}
+              </span>
+            )) : (
+              <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/55">
+                Sin porcentajes añadidos todavía.
+              </span>
+            )}
+            <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/60">
+              {resistanceZoneGuide.profile.mainReferenceMetric}
+            </span>
+          </div>
+          <p className="mt-2 text-xs font-medium text-ink/50">
+            Guía metodológica. Individualiza con test, deporte, nivel y contexto.
+          </p>
+        </div>
+      ) : null}
+      {session.cardioPlan ? (
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        <ClientInfoCard label="Modalidad" value={session.cardioPlan.sport ? cardioSportLabels[session.cardioPlan.sport] : "Sin especificar"} />
+        <ClientInfoCard label="Duración objetivo" value={session.cardioPlan.targetDurationMinutes ? `${session.cardioPlan.targetDurationMinutes} min` : "Sin especificar"} />
+        <ClientInfoCard label="Distancia objetivo" value={session.cardioPlan.targetDistanceMeters ? `${session.cardioPlan.targetDistanceMeters} m` : "Sin especificar"} />
+        <ClientInfoCard
+          label="RPE objetivo"
+          value={session.cardioPlan.targetRpeMin && session.cardioPlan.targetRpeMax ? `${session.cardioPlan.targetRpeMin}-${session.cardioPlan.targetRpeMax}/10` : "Sin especificar"}
+        />
+        </div>
+      ) : null}
+      {session.cardioPlan?.prescription ? (
+        <div className="mt-3 space-y-1 rounded-md border border-line bg-panel/35 p-3 text-sm text-ink/65">
+          <p className="font-semibold text-ink">{resistanceMethod ? getAthleteResistanceMethodLabel(resistanceMethod) : "Prescripción de cardio"}</p>
+          {getCardioPrescriptionLines(session.cardioPlan.prescription).map((line) => <p key={line}>{line}</p>)}
+        </div>
+      ) : resistanceMethod ? (
+        <div className="mt-3 rounded-md border border-line bg-panel/35 p-3 text-sm text-ink/65">
+          <p className="font-semibold text-ink">Método planificado: {getAthleteResistanceMethodLabel(resistanceMethod)}</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <ClientInfoCard label="Intensidad" value={resistanceMethod.intensity || "Sin especificar"} />
+            <ClientInfoCard label="Repeticiones / duración" value={[resistanceMethod.repetitions, resistanceMethod.repetitionDuration].filter(Boolean).join(" · ") || "Sin especificar"} />
+            <ClientInfoCard label="Recuperación" value={resistanceMethod.recoveryBetweenRepetitions || "Sin especificar"} />
+            <ClientInfoCard label="Series" value={resistanceMethod.series || "Sin especificar"} />
+          </div>
+        </div>
+      ) : null}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {separateCardioDuration ? <label className="space-y-2 text-sm font-medium text-ink/75">
+          {isMixedSession ? "Duración de Cardio (min, opcional)" : "Duración del bloque principal (min, opcional)"}
+          <input className="h-11 w-full rounded-md border border-line bg-panel/35 px-3 text-ink" min={0} step="any" type="number" value={cardioResultDraft.durationMinutes}
+            onChange={(event) => setCardioResultDraft((current) => ({ ...current, durationMinutes: event.target.value }))} />
+        </label> : null}
+        {isMixedSession ? <label className="space-y-2 text-sm font-medium text-ink/75">
+          RPE de Cardio (1–10, opcional)
+          <input className="h-11 w-full rounded-md border border-line bg-panel/35 px-3 text-ink" min={1} max={10} step="any" type="number" value={cardioResultDraft.perceivedRpe}
+            onChange={(event) => setCardioResultDraft((current) => ({ ...current, perceivedRpe: event.target.value }))} />
+        </label> : null}
+        <label className="space-y-2 text-sm font-medium text-ink/75">
+          {isMixedSession ? "Distancia de Cardio (opcional)" : hasCardioPhases ? "Distancia del bloque principal (opcional)" : "Distancia real opcional"}
+          <input
+            className="h-11 w-full rounded-md border border-line bg-panel/35 px-3 text-ink outline-none focus:border-moss"
+            inputMode="decimal"
+            onChange={(event) => setCardioResultDraft((current) => ({ ...current, distanceKm: event.target.value }))}
+            placeholder="Km"
+            type="text"
+            value={cardioResultDraft.distanceKm}
+          />
+        </label>
+        <label className="space-y-2 text-sm font-medium text-ink/75">
+          Repeticiones o intervalos realizados
+          <input
+            className="h-11 w-full rounded-md border border-line bg-panel/35 px-3 text-ink outline-none focus:border-moss"
+            onChange={(event) => setCardioResultDraft((current) => ({ ...current, intervalsCompleted: event.target.value }))}
+            placeholder="Ej: 6 repeticiones de 4 min"
+            type="text"
+            value={cardioResultDraft.intervalsCompleted}
+          />
+        </label>
+        <label className="space-y-2 text-sm font-medium text-ink/75">
+          Intensidad realizada
+          <input
+            className="h-11 w-full rounded-md border border-line bg-panel/35 px-3 text-ink outline-none focus:border-moss"
+            onChange={(event) => setCardioResultDraft((current) => ({ ...current, intensityCompleted: event.target.value }))}
+            placeholder="Ej: Z3 estable, 4:30/km, 240 W"
+            type="text"
+            value={cardioResultDraft.intensityCompleted}
+          />
+        </label>
+        <label className="space-y-2 text-sm font-medium text-ink/75">
+          Recuperación realizada
+          <input
+            className="h-11 w-full rounded-md border border-line bg-panel/35 px-3 text-ink outline-none focus:border-moss"
+            onChange={(event) => setCardioResultDraft((current) => ({ ...current, recoveryCompleted: event.target.value }))}
+            placeholder="Ej: 2 min suave entre repeticiones"
+            type="text"
+            value={cardioResultDraft.recoveryCompleted}
+          />
+        </label>
+        <label className="space-y-2 text-sm font-medium text-ink/75 sm:col-span-2">
+          Observaciones sobre método
+          <textarea
+            className="min-h-20 w-full rounded-md border border-line bg-panel/35 px-3 py-3 text-ink outline-none focus:border-moss"
+            onChange={(event) => setCardioResultDraft((current) => ({ ...current, notes: event.target.value }))}
+            placeholder="Sensación, ajustes de ritmo, cumplimiento del método..."
+            value={cardioResultDraft.notes}
+          />
+        </label>
+      </div>
+    <div className="mt-4 rounded-md border border-line bg-panel/35 p-3">
+        <p className="text-sm font-semibold text-ink">{isMixedSession ? "Tiempo en zonas de Cardio" : "Tiempo en zonas"}</p>
+        <p className="mt-1 text-xs text-ink/50">Introduce minutos por zona solo si los tienes. Se guardan internamente en segundos.</p>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {cardioZoneFields.map((zone) => (
+            <label className="space-y-1 text-xs font-semibold text-ink/60" key={zone.key}>
+              {zone.label}
+              <input
+                className="h-10 w-full rounded-md border border-line bg-white px-2 text-sm text-ink outline-none focus:border-moss"
+                inputMode="decimal"
+                onChange={(event) =>
+                  setCardioResultDraft((current) => ({
+                    ...current,
+                    timeInZonesMinutes: {
+                      ...current.timeInZonesMinutes,
+                      [zone.key]: event.target.value
+                    }
+                  }))
+                }
+                type="text"
+                value={cardioResultDraft.timeInZonesMinutes[zone.key]}
+              />
+            </label>
+          ))}
+        </div>
+      </div>
+      {session.type === "Cardio" ? <CardioPhaseSummary className="mt-4" phase="cooldown" parts={session.cardioPlan?.cooldown} /> : null}
+    </section>
+  ) : null;
+
+
   return (
     <div className="mt-4 w-full min-w-0 space-y-4 sm:mt-5 sm:space-y-5">
       {intakeEditBlock}
@@ -1231,7 +1524,7 @@ export function AthleteTodayView<TClient extends AthleteClient>({
             {targetDuration ? (
               <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.07] px-3 py-2">
                 <Clock3 aria-hidden="true" size={15} />
-                {targetDuration} min estimados
+                {targetDuration} min {isMixedSession ? "de Cardio" : "estimados"}
               </span>
             ) : null}
             {session.targetRpe ? (
@@ -1246,6 +1539,7 @@ export function AthleteTodayView<TClient extends AthleteClient>({
             </span>
           </div>
         </div>
+        <AthleteSessionObservations observation={session.athleteObservation} cardioNotes={session.cardioPlan?.notes} className="px-4 pb-4 text-white/85 sm:px-5" />
         {!sessionAlreadySent ? (
           <div className="grid gap-3 border-t border-white/10 bg-black/10 p-4 sm:grid-cols-[0.8fr_1.2fr] sm:p-5">
             <button
@@ -1280,13 +1574,35 @@ export function AthleteTodayView<TClient extends AthleteClient>({
             </div>
             {session.finalNotes ? <p className="mt-3 rounded-md border border-line bg-white px-3 py-2 text-sm text-ink/65">{session.finalNotes}</p> : null}
           </section>
-          <SessionPlanVsActual
-            date={session.date}
-            performedExercises={session.performedExercises ?? []}
-            plannedExercises={session.plannedExercises ?? []}
-            summary={session.summary}
-            type={session.type}
-          />
+          {isMixedSession ? (
+            <MixedSessionPlan
+              exercises={session.plannedExercises ?? []}
+              groups={session.exerciseGroups}
+              cardioPlan={session.cardioPlan}
+              cardioResult={session.cardioResult}
+              cardioMethod={resistanceMethod ? getAthleteResistanceMethodLabel(resistanceMethod) : undefined}
+              zone={resistanceZoneGuide.zone?.label ?? session.targetResistanceZoneId}
+              order={session.mixedBlockOrder}
+              strengthDetail={
+                <SessionPlanVsActual
+                  date={session.date}
+                  performedExercises={(session.performedExercises ?? []).filter((exercise) => !isLegacyActivation(exercise))}
+                  plannedExercises={(session.plannedExercises ?? []).filter((exercise) => !isLegacyActivation(exercise))}
+                  showHeader={false}
+                  summary={session.summary}
+                  type={session.type}
+                />
+              }
+            />
+          ) : (
+            <SessionPlanVsActual
+              date={session.date}
+              performedExercises={session.performedExercises ?? []}
+              plannedExercises={session.plannedExercises ?? []}
+              summary={session.summary}
+              type={session.type}
+            />
+          )}
         </div>
       ) : (
         <>
@@ -1340,113 +1656,19 @@ export function AthleteTodayView<TClient extends AthleteClient>({
 
           {wellnessConfirmed ? (
             <>
-              {shouldShowStrengthRegister ? (
+              {isMixedSession ? (
                 <>
-                <section className="rounded-md border border-line bg-white p-4 shadow-soft sm:p-5">
-                  <h3 className="text-lg font-semibold text-ink">Ejercicios planificados</h3>
-                  <div className="mt-4 space-y-4">
-                    {athleteExerciseBlocks.filter((candidate) => performedExercises.some((exercise) => getAthleteExerciseBlockKey(exercise) === candidate.key)).map((block, blockIndex, existingBlocks) => {
-                      const blockExercises = performedExercises
-                        .map((exercise, index) => ({ exercise, index }))
-                        .filter(({ exercise }) => getAthleteExerciseBlockKey(exercise) === block.key);
-                      const isOpen = openExerciseBlock === block.key;
-                      const presentationGroups = block.key === "activation"
-                        ? getAthleteActivationGroups(blockExercises)
-                        : [{ key: block.key, label: "", exercises: blockExercises }];
-                      const completionExercises = blockExercises.filter(({ exercise }) => getSessionExerciseExecutionMode(exercise) === "completion_only");
-                      const trackedExercises = blockExercises.filter(({ exercise }) => getSessionExerciseExecutionMode(exercise) === "set_tracking");
-                      const completedExercises = completionExercises.filter(({ exercise }) => exercise.completion?.completed).length;
-                      const plannedSets = trackedExercises.reduce((total, { exercise }) => total + getFinalizePlannedSetCount(exercise), 0);
-                      const completedSets = trackedExercises.reduce((total, { exercise }) =>
-                        total + getFinalizeRecordedSetCount(exercise) + (exercise.omittedSetNumbers ?? []).filter((setNumber) => setNumber <= getFinalizePlannedSetCount(exercise)).length, 0
-                      );
-                      const blockFinished = blockExercises.every(({ exercise, index }) =>
-                        getSessionExerciseExecutionMode(exercise) === "completion_only"
-                          ? exercise.completion?.completed === true
-                          : finishedExerciseKeys.has(getAthleteExerciseUiKey(exercise, index))
-                      );
-                      const progressLabel = [
-                        completionExercises.length ? `${completedExercises}/${completionExercises.length} ejercicios` : "",
-                        plannedSets ? `${completedSets}/${plannedSets} series` : ""
-                      ].filter(Boolean).join(" · ") || "Pendiente";
-                      const nextBlock = existingBlocks[blockIndex + 1];
-                      if (blockExercises.length === 0) return null;
-
-                      return (
-                        <section className="rounded-md border border-line bg-panel/35 p-3 sm:p-4" key={block.key}>
-                          <button
-                            aria-expanded={isOpen}
-                            className="flex min-h-11 w-full items-center gap-3 rounded-md px-1 text-left text-sm font-semibold uppercase tracking-wide text-ink transition hover:text-moss"
-                            onClick={() => {
-                              if (isOpen) {
-                                setOpenExerciseBlock(null);
-                                setOpenExerciseKey(null);
-                                return;
-                              }
-                              openExerciseBlockWithFirstExercise(block.key);
-                            }}
-                            type="button"
-                          >
-                            <span className="min-w-0 flex-1">
-                              <span className="block">{block.label}</span>
-                              <span className="mt-0.5 block text-[11px] font-semibold normal-case tracking-normal text-ink/50">{progressLabel}</span>
-                            </span>
-                            <span className={`text-lg leading-none transition ${isOpen ? "rotate-180" : ""}`}>⌄</span>
-                          </button>
-                          {isOpen ? (
-                            <div className="mt-3 grid gap-4">
-                              {presentationGroups.map((group) => (
-                                <div className="grid gap-3" key={group.key}>
-                                  {group.label ? <h4 className="text-xs font-bold uppercase tracking-[0.12em] text-ink/45">{group.label}</h4> : null}
-                                  {group.exercises.map(({ exercise, index }) => {
-                                    const exerciseKey = getAthleteExerciseUiKey(exercise, index);
-                                    const explicitGroup = exercise.exerciseGroupId ? session.exerciseGroups?.find((candidate) => candidate.id === exercise.exerciseGroupId) : undefined;
-                                    const explicitGroupLabel = explicitGroup ? getGroupLabel(session.exerciseGroups, explicitGroup.id, explicitGroup.sessionBlock, performedExercises) : "";
-                                    const explicitGroupPosition = explicitGroup ? getExerciseGroupPosition(performedExercises, exercise) : null;
-                                    const explicitGroupMembers = explicitGroup ? performedExercises.filter((candidate) => candidate.exerciseGroupId === explicitGroup.id) : [];
-                                    const plannedRestOverride = explicitGroup
-                                      ? (explicitGroupPosition === explicitGroupMembers.length ? explicitGroup.restBetweenRounds : explicitGroup.restBetweenExercises)
-                                      : undefined;
-                                    const groupMethodLabel = explicitGroup && explicitGroupPosition === 1
-                                      ? getExerciseGroupMethodLabel(explicitGroup.method, explicitGroupMembers.length)
-                                      : undefined;
-                                    return (
-                                    <AthleteExerciseCard
-                                      exercise={exercise}
-                                      index={index}
-                                      isFinished={finishedExerciseKeys.has(exerciseKey)}
-                                      isOpen={openExerciseKey === exerciseKey}
-                                      key={exerciseKey}
-                                      groupMethodLabel={groupMethodLabel}
-                                      navigationLabel={explicitGroup && explicitGroupPosition ? `${explicitGroupLabel}${explicitGroupPosition}` : undefined}
-                                      plannedRestOverride={plannedRestOverride}
-                                      onFinish={() => finishExercise(index)}
-                                      onOpen={() => setOpenExerciseKey((current) => current === exerciseKey ? null : exerciseKey)}
-                                      onUpdateExecution={persistExerciseExecution}
-                                      onToggleCompletion={persistExerciseCompletion}
-                                      onUpdate={updateExercise}
-                                    />
-                                    );
-                                  })}
-                                </div>
-                              ))}
-                              {nextBlock && blockFinished ? (
-                                <button
-                                  className="min-h-11 w-full rounded-md bg-ink px-4 text-sm font-semibold text-white transition hover:bg-ink/90 sm:ml-auto sm:w-auto"
-                                  onClick={() => openExerciseBlockWithFirstExercise(nextBlock.key)}
-                                  type="button"
-                                >
-                                  Continuar a {nextBlock.label.toLowerCase()}
-                                </button>
-                              ) : null}
-                            </div>
-                          ) : null}
-                        </section>
-                      );
-                    })}
-                  </div>
-                </section>
-                {performedExercises.some((exercise) => exercise.completion?.completed || exercise.exerciseEffort || exercise.omittedSetNumbers?.length || (exercise.setDetails ?? []).some((detail) => [detail.load, detail.reps, detail.rir, detail.rpe, detail.percent1RM, detail.velocity].some(hasAthleteDisplayValue))) ? (
+                  {renderExerciseRegister(true) ?? <CardioPhaseSummary parts={session.cardioPlan?.warmup} />}
+                  <MixedSessionBlocks order={session.mixedBlockOrder} strength={renderExerciseRegister()} cardio={cardioRegister} />
+                  <CardioPhaseSummary phase="cooldown" parts={session.cardioPlan?.cooldown} />
+                </>
+              ) : (
+                <>
+                  {renderExerciseRegister()}
+                  {cardioRegister}
+                </>
+              )}
+                {shouldShowStrengthRegister && performedExercises.some((exercise) => exercise.completion?.completed || exercise.exerciseEffort || exercise.omittedSetNumbers?.length || (exercise.setDetails ?? []).some((detail) => [detail.load, detail.reps, detail.rir, detail.rpe, detail.percent1RM, detail.velocity].some(hasAthleteDisplayValue))) ? (
                   <details className="group rounded-md border border-line bg-white p-4 shadow-soft sm:p-5">
                     <summary className="cursor-pointer list-none text-sm font-bold text-ink marker:hidden">
                       <span className="flex items-center justify-between gap-3">
@@ -1465,149 +1687,6 @@ export function AthleteTodayView<TClient extends AthleteClient>({
                     </div>
                   </details>
                 ) : null}
-                </>
-              ) : null}
-
-              {isResistanceSession ? (
-                <section className="rounded-md border border-line bg-white p-4 shadow-soft sm:p-5">
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                      <h3 className="text-lg font-semibold text-ink">Registro de resistencia</h3>
-                      <p className="mt-1 text-sm text-ink/60">Registra solo datos agregados de la sesión de resistencia.</p>
-                    </div>
-                    <span className="w-fit rounded-md bg-panel/60 px-3 py-1 text-xs font-semibold text-ink/65">
-                      {resistanceZoneGuide.zone?.shortLabel ?? session.cardioPlan?.targetZone?.toUpperCase() ?? "Sin zona objetivo"}
-                    </span>
-                  </div>
-                  {resistanceZoneGuide.zone ? (
-                    <div className="mt-4 rounded-md border border-line bg-panel/35 p-3 text-sm text-ink/65">
-                      <p className="font-semibold text-ink">Zona objetivo planificada</p>
-                      <p className="mt-1">{resistanceZoneGuide.profile.name} · {resistanceZoneGuide.zone.label}</p>
-                      <p className="mt-1">{resistanceZoneGuide.zone.description}</p>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {resistanceZoneGuide.metrics.length > 0 ? resistanceZoneGuide.metrics.map((metric) => (
-                          <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/60" key={metric}>
-                            {metric}
-                          </span>
-                        )) : (
-                          <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/55">
-                            Sin porcentajes añadidos todavía.
-                          </span>
-                        )}
-                        <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/60">
-                          {resistanceZoneGuide.profile.mainReferenceMetric}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-xs font-medium text-ink/50">
-                        Guía metodológica. Individualiza con test, deporte, nivel y contexto.
-                      </p>
-                    </div>
-                  ) : null}
-                  {session.cardioPlan ? (
-                    <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                    <ClientInfoCard label="Modalidad" value={session.cardioPlan.sport ? cardioSportLabels[session.cardioPlan.sport] : "Sin especificar"} />
-                    <ClientInfoCard label="Duración objetivo" value={session.cardioPlan.targetDurationMinutes ? `${session.cardioPlan.targetDurationMinutes} min` : "Sin especificar"} />
-                    <ClientInfoCard label="Distancia objetivo" value={session.cardioPlan.targetDistanceMeters ? `${session.cardioPlan.targetDistanceMeters} m` : "Sin especificar"} />
-                    <ClientInfoCard
-                      label="RPE objetivo"
-                      value={session.cardioPlan.targetRpeMin && session.cardioPlan.targetRpeMax ? `${session.cardioPlan.targetRpeMin}-${session.cardioPlan.targetRpeMax}/10` : "Sin especificar"}
-                    />
-                    </div>
-                  ) : null}
-                  {resistanceMethod ? (
-                    <div className="mt-3 rounded-md border border-line bg-panel/35 p-3 text-sm text-ink/65">
-                      <p className="font-semibold text-ink">Método planificado: {getAthleteResistanceMethodLabel(resistanceMethod)}</p>
-                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                        <ClientInfoCard label="Intensidad" value={resistanceMethod.intensity || "Sin especificar"} />
-                        <ClientInfoCard label="Repeticiones / duración" value={[resistanceMethod.repetitions, resistanceMethod.repetitionDuration].filter(Boolean).join(" · ") || "Sin especificar"} />
-                        <ClientInfoCard label="Recuperación" value={resistanceMethod.recoveryBetweenRepetitions || "Sin especificar"} />
-                        <ClientInfoCard label="Series" value={resistanceMethod.series || "Sin especificar"} />
-                      </div>
-                    </div>
-                  ) : null}
-                  {session.cardioPlan?.notes ? (
-                    <p className="mt-3 rounded-md border border-line bg-panel/35 px-3 py-2 text-sm text-ink/65">{session.cardioPlan.notes}</p>
-                  ) : null}
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <label className="space-y-2 text-sm font-medium text-ink/75">
-                      Distancia real opcional
-                      <input
-                        className="h-11 w-full rounded-md border border-line bg-panel/35 px-3 text-ink outline-none focus:border-moss"
-                        inputMode="decimal"
-                        onChange={(event) => setCardioResultDraft((current) => ({ ...current, distanceKm: event.target.value }))}
-                        placeholder="Km"
-                        type="text"
-                        value={cardioResultDraft.distanceKm}
-                      />
-                    </label>
-                    <label className="space-y-2 text-sm font-medium text-ink/75">
-                      Repeticiones o intervalos realizados
-                      <input
-                        className="h-11 w-full rounded-md border border-line bg-panel/35 px-3 text-ink outline-none focus:border-moss"
-                        onChange={(event) => setCardioResultDraft((current) => ({ ...current, intervalsCompleted: event.target.value }))}
-                        placeholder="Ej: 6 repeticiones de 4 min"
-                        type="text"
-                        value={cardioResultDraft.intervalsCompleted}
-                      />
-                    </label>
-                    <label className="space-y-2 text-sm font-medium text-ink/75">
-                      Intensidad realizada
-                      <input
-                        className="h-11 w-full rounded-md border border-line bg-panel/35 px-3 text-ink outline-none focus:border-moss"
-                        onChange={(event) => setCardioResultDraft((current) => ({ ...current, intensityCompleted: event.target.value }))}
-                        placeholder="Ej: Z3 estable, 4:30/km, 240 W"
-                        type="text"
-                        value={cardioResultDraft.intensityCompleted}
-                      />
-                    </label>
-                    <label className="space-y-2 text-sm font-medium text-ink/75">
-                      Recuperación realizada
-                      <input
-                        className="h-11 w-full rounded-md border border-line bg-panel/35 px-3 text-ink outline-none focus:border-moss"
-                        onChange={(event) => setCardioResultDraft((current) => ({ ...current, recoveryCompleted: event.target.value }))}
-                        placeholder="Ej: 2 min suave entre repeticiones"
-                        type="text"
-                        value={cardioResultDraft.recoveryCompleted}
-                      />
-                    </label>
-                    <label className="space-y-2 text-sm font-medium text-ink/75 sm:col-span-2">
-                      Observaciones sobre método
-                      <textarea
-                        className="min-h-20 w-full rounded-md border border-line bg-panel/35 px-3 py-3 text-ink outline-none focus:border-moss"
-                        onChange={(event) => setCardioResultDraft((current) => ({ ...current, notes: event.target.value }))}
-                        placeholder="Sensación, ajustes de ritmo, cumplimiento del método..."
-                        value={cardioResultDraft.notes}
-                      />
-                    </label>
-                  </div>
-                <div className="mt-4 rounded-md border border-line bg-panel/35 p-3">
-                    <p className="text-sm font-semibold text-ink">Tiempo en zonas</p>
-                    <p className="mt-1 text-xs text-ink/50">Introduce minutos por zona solo si los tienes. Se guardan internamente en segundos.</p>
-                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-                      {cardioZoneFields.map((zone) => (
-                        <label className="space-y-1 text-xs font-semibold text-ink/60" key={zone.key}>
-                          {zone.label}
-                          <input
-                            className="h-10 w-full rounded-md border border-line bg-white px-2 text-sm text-ink outline-none focus:border-moss"
-                            inputMode="decimal"
-                            onChange={(event) =>
-                              setCardioResultDraft((current) => ({
-                                ...current,
-                                timeInZonesMinutes: {
-                                  ...current.timeInZonesMinutes,
-                                  [zone.key]: event.target.value
-                                }
-                              }))
-                            }
-                            type="text"
-                            value={cardioResultDraft.timeInZonesMinutes[zone.key]}
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                </section>
-              ) : null}
 
               <section className="rounded-md border border-line bg-white p-4 shadow-soft sm:p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1823,6 +1902,21 @@ function AthleteSessionPreviewModal({
           </button>
         </div>
 
+        {isMixedSessionType(session.type) ? <MixedSessionPlan
+          exercises={session.plannedExercises ?? []}
+          groups={session.exerciseGroups}
+          cardioPlan={session.cardioPlan}
+          cardioMethod={resistanceMethod ? getAthleteResistanceMethodLabel(resistanceMethod) : undefined}
+          observation={session.athleteObservation}
+          order={session.mixedBlockOrder}
+          zone={resistanceZoneGuide.zone?.label ?? session.targetResistanceZoneId}
+        /> : <>
+        {session.type === "Cardio" && hasSeparateCardioPhases(session.cardioPlan) ? (
+          <>
+            <CardioPhaseSummary className="mt-3" parts={session.cardioPlan?.warmup} />
+            <h4 className="mt-3 text-sm font-semibold text-ink">Bloque principal</h4>
+          </>
+        ) : null}
         {resistanceMethod ? (
           <div className="mt-4 rounded-md border border-line bg-panel/35 p-3 text-sm text-ink/65">
             <p className="font-semibold text-ink">Método: {getAthleteResistanceMethodLabel(resistanceMethod)}</p>
@@ -1856,8 +1950,11 @@ function AthleteSessionPreviewModal({
         ) : null}
 
         <div className="mt-5">
+          <AthleteSessionObservations observation={session.athleteObservation} cardioNotes={session.cardioPlan?.notes} />
           <AthleteSessionPlan exerciseGroups={session.exerciseGroups} exercises={session.plannedExercises ?? []} />
         </div>
+        {session.type === "Cardio" ? <CardioPhaseSummary className="mt-3" phase="cooldown" parts={session.cardioPlan?.cooldown} /> : null}
+        </>}
       </section>
     </div>
   );
@@ -2064,8 +2161,9 @@ function getUpdatedExerciseFromSetDetails(exercise: AthleteExercise, setDetails:
   return updates;
 }
 
-function AthleteExerciseCard({ exercise, index, groupMethodLabel, isFinished, isOpen, navigationLabel, plannedRestOverride, onFinish, onOpen, onToggleCompletion, onUpdate, onUpdateExecution }: {
+function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLabel, isFinished, isOpen, navigationLabel, plannedRestOverride, onFinish, onOpen, onToggleCompletion, onUpdate, onUpdateExecution }: {
   exercise: AthleteExercise;
+  prescribedOptions: AthleteExercise;
   index: number;
   groupMethodLabel?: string;
   isFinished: boolean;
@@ -2297,18 +2395,12 @@ function AthleteExerciseCard({ exercise, index, groupMethodLabel, isFinished, is
         <span className={`text-lg text-ink/35 transition ${isOpen ? "rotate-180" : ""}`}>⌄</span>
       </button>
 
+      {prescribedOptions.athleteObservation?.trim() ? <div className="px-3 pb-2 text-ink/70"><AthleteObservation observation={prescribedOptions.athleteObservation} /></div> : null}
+
       {isOpen ? <div className="border-t border-line px-3 pb-3 pt-3">
         {materialVariant ? <p className="text-sm font-medium text-ink/65">{materialVariant}</p> : null}
         {prescription.length > 0 ? <p className="mt-1 text-sm font-medium text-ink/65">Plan · {prescription.join(" · ")}</p> : null}
-        {(exercise.videoUrl || exercise.videoNote) ? (
-          <details className="mt-3 rounded-md border border-line bg-panel/25 p-3 text-sm text-ink/65">
-            <summary className="cursor-pointer font-semibold text-ink">▶ Ver técnica</summary>
-            <div className="mt-3 flex flex-col gap-2 border-t border-line pt-3 sm:flex-row sm:items-start sm:justify-between">
-              {exercise.videoNote ? <p><span className="font-semibold text-ink">Clave técnica:</span> {exercise.videoNote}</p> : null}
-              {exercise.videoUrl ? <a className="inline-flex min-h-10 items-center justify-center rounded-md border border-line bg-white px-3 py-2 text-sm font-semibold text-ink" href={exercise.videoUrl} rel="noreferrer" target="_blank">Abrir vídeo técnico</a> : null}
-            </div>
-          </details>
-        ) : null}
+        <AthleteExerciseOptions exercise={prescribedOptions} />
 
         {completionOnly ? (
           <button

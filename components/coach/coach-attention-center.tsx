@@ -1,5 +1,6 @@
 "use client";
 
+import { functionalAssessmentRegionLabels, getFunctionalAssessmentRegion } from "@/lib/functional-assessment-history";
 import { fromSessionCompatibility, type DecisionExplanation } from "@/lib/decision-explanation";
 import {
   getNextSessionCompatibility,
@@ -8,6 +9,9 @@ import {
 } from "@/lib/session-compatibility";
 
 import { useMemo, useState } from "react";
+import { ClipboardCheck } from "lucide-react";
+import { ScheduledAssessmentBadge, ScheduledAssessmentDate } from "./scheduled-assessment-fields";
+import { getScheduledAssessmentAlerts, getScheduledAssessmentItemKey, scheduledAssessmentTypes, type ScheduledAssessmentItem } from "@/lib/scheduled-assessments";
 import type { TargetTrainingSession } from "@/components/coach/types";
 import { getExerciseById } from "@/lib/exercises";
 import type { IntakeQuestionnaire } from "@/lib/intake-questionnaire";
@@ -375,6 +379,8 @@ function getAttentionAssessmentGroupKey(assessment: NonNullable<CoachClient["ass
 }
 
 function getAttentionAssessmentLabel(client: CoachClient, assessmentKey: string) {
+  const region = getFunctionalAssessmentRegion(assessmentKey);
+  if (region) return functionalAssessmentRegionLabels[region];
   const assessment = (client.assessments ?? []).find((item) => getAttentionAssessmentGroupKey(item) === assessmentKey);
   if (!assessment) return "Valoración principal";
   const unit = assessment.unit?.trim();
@@ -876,12 +882,18 @@ function buildCoachAttentionItems(clients: CoachClient[], period: AttentionPerio
 
 export function CoachAttentionCenter({
   clients,
+  scheduledAssessments,
+  assessmentToday,
+  onOpenScheduledAssessment,
   onOpenClientAssessments,
   onOpenClientDetails,
   onOpenClientProgress,
   onOpenTrainingSession
 }: {
   clients: CoachClient[];
+  scheduledAssessments: readonly ScheduledAssessmentItem[];
+  assessmentToday: string;
+  onOpenScheduledAssessment: (clientId: string, assessmentId: string) => void;
   onOpenAnkleAssessment: (clientId: string) => void;
   onOpenKneeAssessment: (clientId: string) => void;
   onOpenClientAssessments: (clientId: string, assessmentGroupKeys: string[]) => void;
@@ -891,6 +903,8 @@ export function CoachAttentionCenter({
 }) {
   const [activeFilter, setActiveFilter] = useState<AttentionFilter>("all");
   const [period, setPeriod] = useState<AttentionPeriod>(14);
+  const assessmentAlerts = getScheduledAssessmentAlerts(scheduledAssessments, assessmentToday);
+  const scheduledAlerts = activeFilter === "all" || activeFilter === "alerts" ? assessmentAlerts : [];
   const items = useMemo(() => buildCoachAttentionItems(clients, period), [clients, period]);
   const visibleItems = items.filter((item) => activeFilter === "all" || getAttentionSectionFilter(item.section) === activeFilter);
   const visibleSections = attentionSectionOrder
@@ -900,8 +914,8 @@ export function CoachAttentionCenter({
     }))
     .filter((group) => group.items.length > 0);
   const counters: Record<AttentionFilter, number> = {
-    alerts: items.filter((item) => getAttentionSectionFilter(item.section) === "alerts").length,
-    all: items.length,
+    alerts: assessmentAlerts.length + items.filter((item) => getAttentionSectionFilter(item.section) === "alerts").length,
+    all: assessmentAlerts.length + items.length,
     management: items.filter((item) => getAttentionSectionFilter(item.section) === "management").length,
     sessions: items.filter((item) => getAttentionSectionFilter(item.section) === "sessions").length,
     technique: items.filter((item) => getAttentionSectionFilter(item.section) === "technique").length,
@@ -1020,7 +1034,27 @@ export function CoachAttentionCenter({
         </div>
       </section>
 
-      {visibleSections.length === 0 ? (
+      {scheduledAlerts.length ? (
+        <section className="rounded-md border border-line bg-white p-3" aria-label="Próximas valoraciones">
+          <h3 className="text-sm font-semibold text-ink">Próximas valoraciones</h3>
+          <ul className="mt-1 divide-y divide-line">
+            {scheduledAlerts.map((item) => (
+              <li key={getScheduledAssessmentItemKey(item)}>
+                <button className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-1 py-2 text-left text-xs text-ink/75 hover:bg-panel/45"
+                  onClick={() => onOpenScheduledAssessment(item.clientId, item.assessment.id)} type="button">
+                  <ClipboardCheck size={15} aria-hidden="true" className="shrink-0 text-steel" />
+                  <strong className="min-w-0 break-words text-ink">{item.clientName}</strong>
+                  <span>{scheduledAssessmentTypes[item.assessment.type]}</span>
+                  <ScheduledAssessmentDate date={item.assessment.date} />
+                  <ScheduledAssessmentBadge status={item.status} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {visibleSections.length === 0 && !scheduledAlerts.length ? (
         <section className="rounded-md border border-line bg-white p-6 text-center shadow-soft">
           <h3 className="text-lg font-semibold text-ink">Todo al día.</h3>
           <p className="mt-2 text-sm text-ink/55">No hay pendientes relevantes con los filtros actuales.</p>

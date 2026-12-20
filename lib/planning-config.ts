@@ -309,3 +309,131 @@ export function getPlanningMethodLabel(method: PlanningMethod) {
 export function getPlanningMethodDescription(method: PlanningMethod) {
   return planningConfig.methodOptions.find((option) => option.value === method)?.description ?? "";
 }
+
+type BlockGoalFields = {
+  primaryGoalId?: PlanningGoalId;
+  primaryGoalOther?: string;
+  primaryObjective?: string;
+};
+
+type SessionGoalFields = {
+  sessionName: string;
+  sessionType?: string;
+  sessionTypeId?: PlanningSessionTypeId;
+  sessionTypeOther?: string;
+  sessionGoal?: string;
+  sessionGoalId?: PlanningSessionGoalId;
+  sessionGoalOther?: string;
+};
+
+function customGoalText(custom?: string, legacy?: string) {
+  const value = (custom ?? legacy)?.trim();
+  return value && value.toLocaleLowerCase("es") !== "otro" ? value : undefined;
+}
+
+export function getDefinedBlockGoal(block: BlockGoalFields) {
+  const known = getPlanningGoal(block.primaryGoalId ?? block.primaryObjective);
+  if (known?.id === "other") return customGoalText(block.primaryGoalOther, block.primaryObjective);
+  return known?.label ?? (block.primaryObjective?.trim() || undefined);
+}
+
+export function getSessionTypeId(session: Pick<SessionGoalFields, "sessionType" | "sessionTypeId">) {
+  const known = getPlanningSessionType(session.sessionTypeId ?? session.sessionType)?.id;
+  if (known) return known;
+  const legacy = session.sessionType?.trim().toLocaleLowerCase("es");
+  if (legacy === "mixta") return "hybrid";
+  if (legacy && ["cardio", "resistencia", "carrera", "ciclismo", "natación", "natacion"].includes(legacy)) return "endurance";
+  return undefined;
+}
+
+export function getSessionGoalChoice(session: SessionGoalFields, block?: BlockGoalFields) {
+  const typeId = getSessionTypeId(session);
+  const known = getPlanningSessionGoal(typeId, session.sessionGoalId ?? session.sessionGoal);
+  if (session.sessionGoalId === "other" || known?.id === "other") {
+    const label = customGoalText(session.sessionGoalOther, session.sessionGoal);
+    return label ? { id: "other" as const, label, inherited: false } : undefined;
+  }
+  if (known) return { id: known.id, label: known.label, inherited: false };
+  const legacyGoal = customGoalText(undefined, session.sessionGoal);
+  if (!session.sessionGoalId && legacyGoal) return { id: undefined, label: legacyGoal, inherited: false };
+  if (session.sessionGoalId || !block || !typeId) return undefined;
+  const blockGoal = getPlanningGoal(block.primaryGoalId ?? block.primaryObjective)?.id;
+  if (!blockGoal || blockGoal === "other") return undefined;
+  const mappedGoal = blockGoal === "motor_control_technique" && typeId === "technique_motor_control"
+    ? "motor_control"
+    : blockGoal === "mobility_rom" && typeId === "mobility_recovery" ? "mobility" : blockGoal;
+  const inherited = getPlanningSessionGoal(typeId, mappedGoal);
+  return inherited ? { id: inherited.id, label: inherited.label, inherited: true } : undefined;
+}
+
+export function getMissingSessionFields(session: SessionGoalFields, block: BlockGoalFields) {
+  const typeId = getSessionTypeId(session);
+  const type = typeId === "other"
+    ? customGoalText(session.sessionTypeOther, session.sessionType)
+    : typeId || session.sessionType?.trim();
+  return [
+    ...(!session.sessionName?.trim() ? ["nombre"] : []),
+    ...(!type ? ["tipo"] : []),
+    ...(!getSessionGoalChoice(session, block) ? ["objetivo"] : [])
+  ];
+}
+
+const defaultPhaseByStrengthGoal: Partial<Record<PlanningGoalId, PlanningPhaseId>> = {
+  hypertrophy: "accumulation",
+  functional_hypertrophy: "accumulation",
+  max_strength: "intensification",
+  strength_velocity: "intensification",
+  power: "realization"
+};
+
+export function getContextualStrengthPreset(goalId?: PlanningSessionGoalId, phaseId?: PlanningPhaseId) {
+  if (phaseId === "deload") return undefined;
+  const goal = getPlanningGoal(goalId)?.id;
+  if (!goal) return undefined;
+  const defaultPhase = defaultPhaseByStrengthGoal[goal] ?? "accumulation";
+  return getPrescriptionPreset(phaseId ?? defaultPhase, goal) ?? getPrescriptionPreset(defaultPhase, goal);
+}
+
+export function getSessionPrescriptionKind(type: "Fuerza" | "Mixta" | "Cardio", plannedType?: PlanningSessionTypeId) {
+  if (type === "Cardio") return "endurance";
+  if (plannedType && plannedType !== "strength" && plannedType !== "power_speed" && plannedType !== "hybrid") {
+    return undefined;
+  }
+  return "strength";
+}
+
+export function getEnduranceSessionGuidance(goalId?: PlanningSessionGoalId) {
+  switch (goalId) {
+    case "aerobic_base":
+    case "aerobic_capacity":
+      return "Prioriza un esfuerzo aeróbico sostenible. Ajusta la duración a la modalidad y al nivel del deportista.";
+    case "threshold":
+    case "aerobic_power_vam":
+      return "Ajusta los tramos de trabajo y la recuperación a la modalidad y a la referencia de intensidad del deportista.";
+    case "anaerobic_capacity":
+    case "anaerobic_power":
+    case "repeated_sprint_ability":
+      return "Define la duración de cada esfuerzo y la recuperación con el método de resistencia elegido.";
+    default:
+      return "Elige la modalidad y el método. Usa zona, ritmo, potencia o RPE según las referencias disponibles.";
+  }
+}
+
+export function getCoachDraftSessionType(type?: string, plannedType?: PlanningSessionTypeId) {
+  if (plannedType === "endurance") return "Cardio";
+  if (plannedType === "hybrid") return "Mixta";
+  if (plannedType && plannedType !== "other") return "Fuerza";
+  if (type === "Cardio" || type === "Mixta" || type === "Fuerza") return type;
+  const legacyType = getSessionTypeId({ sessionType: type });
+  if (legacyType === "endurance") return "Cardio";
+  return legacyType === "hybrid" ? "Mixta" : "Fuerza";
+}
+
+export function getContextualStrengthRole(
+  block: "activation" | "main" | "complementary" | undefined,
+  historicalRole?: PlanningPrescriptionRoleId
+): PlanningPrescriptionRoleId | undefined {
+  if (block === "main") return historicalRole ?? "principal";
+  if (block === "complementary") return historicalRole ?? "accessory";
+  return undefined;
+}

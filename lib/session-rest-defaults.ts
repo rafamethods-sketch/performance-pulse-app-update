@@ -34,3 +34,30 @@ export function getExerciseGroupRestDefaults(memberRests: readonly (string | nul
     restBetweenRounds: hasConfiguredRest(finalExerciseRest) ? finalExerciseRest : undefined
   };
 }
+
+export function getContextualExerciseRest(rest: string, source: SessionRestSource | undefined, recommendation: string) {
+  if (!recommendation || source === "custom" || source === "legacy" || rest === "00:00") return {};
+  return { rest: resolveSessionRest({ existingRest: rest, defaultRest: recommendation }), restSource: "default" as const };
+}
+
+export function refreshAutomaticGroupRests<T extends {
+  restBetweenExercises?: string;
+  restBetweenExercisesSource?: "default" | "custom";
+  restBetweenRounds?: string;
+  restBetweenRoundsSource?: "default" | "custom";
+}>(group: T, memberRests: readonly (string | null | undefined)[]) {
+  const defaults = getExerciseGroupRestDefaults(memberRests);
+  const usesDefault = (value: string | undefined, source: "default" | "custom" | undefined) =>
+    source === "default" || (source === undefined && !hasConfiguredRest(value));
+  return {
+    ...group,
+    ...(usesDefault(group.restBetweenExercises, group.restBetweenExercisesSource) ? {
+      restBetweenExercises: defaults.restBetweenExercises,
+      restBetweenExercisesSource: defaults.restBetweenExercises === undefined ? undefined : "default" as const
+    } : {}),
+    ...(usesDefault(group.restBetweenRounds, group.restBetweenRoundsSource) ? {
+      restBetweenRounds: defaults.restBetweenRounds,
+      restBetweenRoundsSource: defaults.restBetweenRounds === undefined ? undefined : "default" as const
+    } : {})
+  };
+}

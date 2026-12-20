@@ -6,7 +6,6 @@ export type ContextualPrescriptionDraft = {
   intensityMethod?: string;
   load?: string;
   percent1RM?: string;
-  prescriptionRole?: string;
   prescriptionSource?: "default" | "custom" | "legacy";
   reps?: string;
   rest?: string;
@@ -20,9 +19,7 @@ export type ContextualPrescriptionDraft = {
 export type ContextualPrescriptionRules = {
   requireIntensity: boolean;
   requireRest: boolean;
-  requireRole: boolean;
   showAdvancedByDefault: boolean;
-  showRole: boolean;
 };
 
 export function getContextualPrescriptionRules(context?: SessionPrescriptionContext): ContextualPrescriptionRules {
@@ -30,9 +27,7 @@ export function getContextualPrescriptionRules(context?: SessionPrescriptionCont
     return {
       requireIntensity: false,
       requireRest: false,
-      requireRole: false,
-      showAdvancedByDefault: false,
-      showRole: false
+      showAdvancedByDefault: false
     };
   }
 
@@ -40,18 +35,14 @@ export function getContextualPrescriptionRules(context?: SessionPrescriptionCont
     return {
       requireIntensity: false,
       requireRest: false,
-      requireRole: true,
-      showAdvancedByDefault: true,
-      showRole: true
+      showAdvancedByDefault: true
     };
   }
 
   return {
     requireIntensity: false,
     requireRest: false,
-    requireRole: false,
-    showAdvancedByDefault: true,
-    showRole: true
+    showAdvancedByDefault: true
   };
 }
 
@@ -139,7 +130,6 @@ export function getContextualPrescriptionMissingFields(exercise: ContextualPresc
   if (!hasValue(exercise.exerciseId) && !hasValue(exercise.exerciseSearch)) missing.push("exercise");
   if (!hasValue(exercise.sets)) missing.push("sets");
   if (!hasValue(exercise.reps)) missing.push("reps");
-  if (rules.requireRole && !hasValue(exercise.prescriptionRole)) missing.push("role");
   if (rules.requireRest && !hasValue(exercise.rest)) missing.push("rest");
   if (exercise.sessionBlock !== "activation" && hasValue(exercise.intensityMethod) && !hasIntensityValue(exercise)) {
     missing.push("intensity");

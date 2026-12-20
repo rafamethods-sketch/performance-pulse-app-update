@@ -1,9 +1,12 @@
-﻿"use client";
+"use client";
 
 import {
   BarChart3,
+  BookOpen,
   CalendarDays,
+  CircleCheck,
   ClipboardCheck,
+  Clock3,
   Dumbbell,
   LogOut,
   Moon,
@@ -18,7 +21,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useEffect } from "react";
 import { MobileNav } from "@/components/mobile-nav";
 import { Sidebar } from "@/components/sidebar";
@@ -30,6 +33,14 @@ import { AthleteProfileView } from "@/components/athlete/athlete-profile-view";
 import { AthleteTodayView } from "@/components/athlete/athlete-today-view";
 import { AthleteWeeklyLoadView } from "@/components/athlete/athlete-weekly-load-view";
 import { CalendarView } from "@/components/coach/coach-calendar-view";
+import { ScheduledAssessmentBadge, ScheduledAssessmentDate, ScheduledAssessmentFields, ScheduledAssessmentSummary, getScheduledAssessmentScope } from "@/components/coach/scheduled-assessment-fields";
+import {
+  getCompletedScheduledAssessmentIds, getLocalAssessmentDate, getScheduledAssessmentItems, getScheduledAssessmentStatus,
+  isScheduledAssessmentDate, linkScheduledAssessmentResult, removeDeletedScheduledAssessmentLinks, saveScheduledAssessmentDraft,
+  scheduledAssessmentTypes, type ScheduledAssessment, type ScheduledAssessmentResultLink
+} from "@/lib/scheduled-assessments";
+import { PlanningProgressionChips, PlanningProgressionFields } from "@/components/coach/planning-progression-fields";
+import { getPlanningProgressionIds, type PlanningProgressionId } from "@/lib/planning-progression";
 import { CoachAttentionCenter } from "@/components/coach/coach-attention-center";
 import { CoachAnkleAssessment } from "@/components/coach/coach-ankle-assessment";
 import { CoachHipAssessment } from "@/components/coach/coach-hip-assessment";
@@ -43,9 +54,38 @@ import { CoachTodayView } from "@/components/coach/coach-today-view";
 import { ResistanceMethodsView } from "@/components/coach/resistance-methods-view";
 import { RepetitionSpectrum } from "@/components/shared/repetition-spectrum";
 import { AthleteSessionPlan } from "@/components/shared/athlete-session-plan";
+import { AthleteObservation, AthleteSessionObservations } from "@/components/shared/athlete-exercise-options";
 import { ExerciseTempoEditor } from "@/components/shared/exercise-tempo-editor";
 import { getSessionPlanVsActualProgress, SessionPlanVsActual, type SessionComparisonBlock } from "@/components/shared/session-plan-vs-actual";
+import { CardioPrescriptionEditor } from "@/components/coach/cardio-prescription-editor";
+import { CardioActivityEditor } from "@/components/coach/cardio-warmup-editor";
+import { MixedSessionBlocks } from "@/components/shared/mixed-session-blocks";
+import { MixedSessionPlan } from "@/components/shared/mixed-session-plan";
+import { CardioPhaseSummary } from "@/components/shared/cardio-warmup-summary";
+import {
+  buildCardioPlanFromDraft, buildSessionCardioPrescription, canLoadSessionTemplate, changeMethodZone, getCardioEditorSteps, getSessionEditorPanel, getCardioMethodKind, getCardioPrescriptionLines,
+  getCardioActivityError, hasSeparateCardioPhases, getMethodTemplate, getMethodWorkZones, getTemplateUpdates, isCardioIntensityValid, restoreCardioDraft, suggestResistanceMethod, isLegacyActivation, isMixedSessionType, type CardioDraft, type MixedBlockOrder
+} from "@/lib/cardio-prescription";
 import type { CoachDecisionLogEntry, TargetTrainingSession } from "@/components/coach/types";
+import {
+  buildPlanningRoadmap,
+  findLinkedPlanningSession,
+  getPlanningGuideDate,
+  getWeeklyGuideText,
+  getWeeklyGuideDays,
+  planningWizardSteps,
+  updateWeeklyGuideSession,
+  getPlanningOccurrenceStatus,
+  getPlanningDisplayWeek,
+  getPlanningWeekOffset,
+  getWeeklyGuideRows,
+  planningWeekdayLabels,
+  preparePlanningGuideSave,
+  preserveLegacyPlanningOrigins,
+  resolvePlanningWeek,
+  type PlanningSessionGuide,
+  type PlanningSessionOrigin
+} from "@/lib/planning-session-guide";
 import { ankleStatusLabels, getAnkleDomainStatuses, type AnkleAssessment, type AnkleDomainStatus } from "@/lib/ankle-assessment";
 import { getKneeDomainStatuses, kneeStatusLabels, type KneeAssessment, type KneeDomainStatus } from "@/lib/knee-assessment";
 import { getHipDomainStatuses, hipStatusLabels, type HipAssessment, type HipDomainStatus, type HipSharedPerformance } from "@/lib/hip-assessment";
@@ -77,12 +117,21 @@ import {
 } from "@/lib/assessment-catalog";
 import { formatAssessmentAge } from "@/lib/assessment-age";
 import { formatAssessmentReassessmentPeriod, getAssessmentReassessmentState } from "@/lib/assessment-reassessment";
+import {
+  functionalAssessmentRegionLabels,
+  getFunctionalAssessmentGroupKey,
+  getFunctionalAssessmentHistory,
+  getFunctionalAssessmentRegion,
+  type FunctionalAssessmentHistoryItem,
+  type FunctionalAssessmentRecord,
+  type FunctionalAssessmentRegion
+} from "@/lib/functional-assessment-history";
 import { getNextSessionCompatibility, getSessionCompatibilityStyle } from "@/lib/session-compatibility";
 import { groupSessionsByBlockAndWeek } from "@/lib/session-grouping";
 import { formatRepetitionTotal, getPlannedRepetitionTotal, parseClusterRepsInput, type ClusterConfig, type SetMethod } from "@/lib/training-prescription";
 import { formatExerciseTempo, isCompleteExerciseTempo, normalizeExerciseTempo, type ExerciseTempo } from "@/lib/exercise-tempo";
 import { formatPrescriptionRest, getContextualPrescriptionRules, isContextualPrescriptionComplete, isPrescriptionIntensityInputAllowed } from "@/lib/session-prescription";
-import { getExerciseGroupRestDefaults, resolveSessionRest, type SessionRestSource } from "@/lib/session-rest-defaults";
+import { getContextualExerciseRest, getExerciseGroupRestDefaults, refreshAutomaticGroupRests, type SessionRestSource } from "@/lib/session-rest-defaults";
 import {
   balanceAdditionalTaskLabels,
   balanceConfigurationRequiresSupervision,
@@ -121,7 +170,14 @@ import {
   getPlanningMethodDescription,
   getPlanningMethodLabel,
   getPlanningPhase,
-  getPrescriptionPreset,
+  getContextualStrengthPreset,
+  getContextualStrengthRole,
+  getDefinedBlockGoal,
+  getMissingSessionFields,
+  getSessionGoalChoice,
+  getSessionPrescriptionKind,
+  getSessionTypeId,
+  getCoachDraftSessionType,
   getPlanningSessionGoal,
   getPlanningSessionType,
   planningConfig,
@@ -133,6 +189,7 @@ import {
   type PlanningEffortScale,
   type PlanningMethod,
   type PlanningPhaseId,
+  type PlanningPrescriptionPreset,
   type PlanningSessionGoalId,
   type PlanningSessionTypeId,
   type WeeklyDistribution
@@ -218,7 +275,6 @@ import {
 } from "@/lib/resistance-methods";
 import {
   getSportZoneProfile,
-  getSportZoneProfiles,
   type ResistanceSport,
   type ResistanceZone
 } from "@/lib/resistance-zones";
@@ -285,6 +341,19 @@ export default function ClientsPage() {
   const [ankleAssessmentClientId, setAnkleAssessmentClientId] = useState("");
   const [kneeAssessmentClientId, setKneeAssessmentClientId] = useState("");
   const [assessmentFocusRequest, setAssessmentFocusRequest] = useState<AssessmentFocusRequest | null>(null);
+  const [scheduledPlanningFocus, setScheduledPlanningFocus] = useState<{ clientId: string; assessmentId: string } | null>(null);
+  const [assessmentToday, setAssessmentToday] = useState(getLocalAssessmentDate);
+  const scheduledAssessmentItems = useMemo(() => getScheduledAssessmentItems(clients), [clients]);
+
+  useEffect(() => {
+    const refresh = () => setAssessmentToday(getLocalAssessmentDate());
+    const timer = window.setInterval(refresh, 60_000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [coachDataHydrated, setCoachDataHydrated] = useState(false);
   const [resources, setResources] = useState<ResourceLink[]>([]);
@@ -450,6 +519,8 @@ export default function ClientsPage() {
   const athleteNeedsIntake = role === "athlete" && isIntakeRequiredAndIncomplete(athleteClient?.intakeQuestionnaire);
 
   function handleSheetChange(sheet: SheetId) {
+    setAssessmentFocusRequest(null);
+    setScheduledPlanningFocus(null);
     setActiveSheet(sheet);
     setScopedClientId("");
     if (sheet === "management") {
@@ -488,12 +559,22 @@ export default function ClientsPage() {
     setActiveSheet("management");
   }
 
-  function openClientSheet(clientId: string, sheet: SheetId, assessmentGroupKeys: string[] = []) {
-    setAssessmentFocusRequest(sheet === "assessments" && assessmentGroupKeys.length > 0
-      ? { clientId, groupKeys: [...new Set(assessmentGroupKeys)], nonce: Date.now() }
+  function openClientSheet(clientId: string, sheet: SheetId, assessmentGroupKeys: string[] = [], scheduledAssessmentId?: string) {
+    setScheduledPlanningFocus(null);
+    setAssessmentFocusRequest(sheet === "assessments" && (assessmentGroupKeys.length > 0 || scheduledAssessmentId)
+      ? { clientId, groupKeys: [...new Set(assessmentGroupKeys)], scheduledAssessmentId, nonce: Date.now() }
       : null);
     setScopedClientId(clientId);
     setActiveSheet(sheet);
+  }
+
+  function openScheduledAssessment(clientId: string, assessmentId: string) {
+    openClientSheet(clientId, "assessments", [], assessmentId);
+  }
+
+  function editScheduledAssessment(clientId: string, assessmentId: string) {
+    openClientSheet(clientId, "planning");
+    setScheduledPlanningFocus({ clientId, assessmentId });
   }
 
   function openTrainingSession(clientId: string, target?: TargetTrainingSession) {
@@ -986,6 +1067,9 @@ export default function ClientsPage() {
             role === "coach" ? (
               <CoachAttentionCenter
                 clients={clients}
+                scheduledAssessments={scheduledAssessmentItems}
+                assessmentToday={assessmentToday}
+                onOpenScheduledAssessment={openScheduledAssessment}
                 onOpenAnkleAssessment={openAnkleAssessment}
                 onOpenKneeAssessment={openKneeAssessment}
                 onOpenClientAssessments={(clientId, groupKeys) => openClientSheet(clientId, "assessments", groupKeys)}
@@ -1041,6 +1125,10 @@ export default function ClientsPage() {
                 client={null}
                 clients={clients}
                 draftClient={scopedClient}
+                scheduledAssessments={scheduledAssessmentItems}
+                assessmentToday={assessmentToday}
+                onOpenScheduledAssessment={openScheduledAssessment}
+                onEditScheduledAssessment={editScheduledAssessment}
                 onCreateCalendarEvent={createCalendarEvent}
                 onCreateRecurringSessions={createRecurringCalendarSessions}
                 onDeleteCalendarEvent={deleteCalendarEvent}
@@ -1064,6 +1152,8 @@ export default function ClientsPage() {
             role === "coach" ? (
               <PlanningView
                 client={scopedClient}
+                assessmentToday={assessmentToday}
+                scheduledAssessmentFocus={scheduledPlanningFocus?.clientId === scopedClient?.id ? scheduledPlanningFocus?.assessmentId : undefined}
                 onDeleteSession={deleteCalendarSession}
                 onDuplicateSession={duplicateCalendarSession}
                 onOpenAssessments={(clientId) => openClientSheet(clientId, "assessments")}
@@ -1372,6 +1462,7 @@ type ConnectedSessionExercise = SessionExerciseInput & {
   exerciseGroupId?: string | null;
   id?: string | null;
   intensityMethod?: StrengthIntensityMethod | null;
+  athleteObservation?: string | null;
   observation?: string | null;
   percent1RM?: number | string | null;
   plannedRest?: number | string | null;
@@ -1401,9 +1492,12 @@ type ConnectedSessionExercise = SessionExerciseInput & {
   videoUrl?: string | null;
   prescriptionBlockId?: string | null;
   prescriptionRole?: PlanningPrescriptionRole | null;
+  prescriptionMode?: "standard" | "custom";
   prescriptionSource?: "default" | "custom" | "legacy" | null;
 };
 type ClientSessionRecord = Partial<BaseCoachClient["sessionRecords"][number]> & {
+  mixedBlockOrder?: MixedBlockOrder;
+  athleteObservation?: string | null;
   actualDurationMinutes?: number | string | null;
   athleteQuickFeedback?: "up" | "down" | null;
   athleteQuickFeedbackNote?: string | null;
@@ -1422,11 +1516,7 @@ type ClientSessionRecord = Partial<BaseCoachClient["sessionRecords"][number]> & 
   linkedCardioActivityId?: string;
   performedExercises?: ConnectedSessionExercise[];
   plannedExercises?: ConnectedSessionExercise[];
-  planningOrigin?: {
-    blockId: string;
-    templateDayIndex: number;
-    weekNumber: number;
-  };
+  planningOrigin?: PlanningSessionOrigin;
   resistanceMethodId?: string;
   resistanceSport?: ResistanceSport;
   reviewedAt?: string;
@@ -1491,16 +1581,16 @@ type CoachClient = Omit<BaseCoachClient, "assessments" | "sessionRecords"> & {
   accessEndDate?: string;
   accessStartDate?: string;
   assessmentPreferences?: AssessmentPreferences;
-  assessments: Array<BaseCoachClient["assessments"][number] & {
+  assessments: Array<BaseCoachClient["assessments"][number] & ScheduledAssessmentResultLink & {
     id?: string;
     isDemo?: boolean;
     metrics?: AssessmentMetricValue[];
     loadVelocityProfile?: LoadVelocityProfile;
     protocolId?: string;
   }>;
-  ankleAssessments?: AnkleAssessment[];
-  hipAssessments?: HipAssessment[];
-  kneeAssessments?: KneeAssessment[];
+  ankleAssessments?: Array<AnkleAssessment & ScheduledAssessmentResultLink>;
+  hipAssessments?: Array<HipAssessment & ScheduledAssessmentResultLink>;
+  kneeAssessments?: Array<KneeAssessment & ScheduledAssessmentResultLink>;
   availableEquipment?: string;
   business?: ClientBusinessData;
   calendarEvents?: CoachCalendarEvent[];
@@ -1516,6 +1606,7 @@ type CoachClient = Omit<BaseCoachClient, "assessments" | "sessionRecords"> & {
     entries: PerformanceTestEntry[];
   };
   planning: BaseCoachClient["planning"] & {
+    scheduledAssessments?: ScheduledAssessment[];
     blocks?: EditablePlanningBlock[];
     eventDate?: string;
     eventName?: string;
@@ -1542,6 +1633,7 @@ type AssessmentPreferences = {
 
 type AssessmentFocusRequest = {
   clientId: string;
+  scheduledAssessmentId?: string;
   groupKeys: string[];
   nonce: number;
 };
@@ -5908,12 +6000,12 @@ function ClientProgressView({
     const latestEntry = group.entries[group.entries.length - 1];
     const previousEntry = group.entries[group.entries.length - 2] ?? null;
     const numericEntries = group.entries.filter((entry) => entry.parsedValue !== null);
-    const bestEntry = numericEntries.length > 0
+    const bestEntry = group.direction !== "neutral" && numericEntries.length > 0
       ? numericEntries.reduce((best, entry) => {
           if (group.direction === "lower_is_better") return (entry.parsedValue ?? Infinity) < (best.parsedValue ?? Infinity) ? entry : best;
           return (entry.parsedValue ?? -Infinity) > (best.parsedValue ?? -Infinity) ? entry : best;
         }, numericEntries[0])
-      : latestEntry;
+      : null;
     const reassessmentDate = reassessmentDates[group.key];
     const reassessmentEndDate = reassessmentEndDates[group.key];
     const reassessmentState = getAssessmentReassessmentState(reassessmentDate, reassessmentEndDate);
@@ -5932,7 +6024,7 @@ function ClientProgressView({
         </div>
         <div className="mt-3 grid gap-2 text-sm text-ink/65 sm:grid-cols-2">
           <p>Último: <span className="font-semibold text-ink">{latestEntry.result}</span></p>
-          <p>Mejor: <span className="font-semibold text-ink">{bestEntry.result}</span></p>
+          <p>Mejor: <span className="font-semibold text-ink">{bestEntry?.result ?? "—"}</span></p>
           <p>Cambio: <span className="font-semibold text-ink">{changeLabel}</span></p>
           <p>Fecha: <span className="font-semibold text-ink">{formatDisplayDate(latestEntry.date)}</span></p>
         </div>
@@ -6815,6 +6907,9 @@ type PlanningPrescriptionDefault = {
 };
 type PlanningWeeklyTemplateDay = {
   dayIndex: number;
+  id?: string;
+  emphasis?: string;
+  guidance?: string;
   notes: string;
   sessionGoal?: string;
   sessionGoalId?: PlanningSessionGoalId;
@@ -6832,10 +6927,6 @@ type PlanningExerciseSlot = {
   role: PlanningPrescriptionRole;
 };
 
-type PlanningSessionCreationTarget = {
-  day: PlanningWeeklyTemplateDay;
-  weekNumber: number;
-};
 type EditablePlanningBlock = {
   durationWeeks: number;
   phaseId?: PlanningPhaseId;
@@ -6850,11 +6941,17 @@ type EditablePlanningBlock = {
   secondaryObjective: string;
   secondaryGoalIds?: PlanningGoalId[];
   secondaryGoalOther?: string;
+  progressionStrategyIds?: PlanningProgressionId[];
   weeklyDistribution: WeeklyDistribution;
   prescriptionDefaults?: Partial<Record<PlanningPrescriptionRole, PlanningPrescriptionDefault>>;
   weeklyTemplate?: PlanningWeeklyTemplateDay[];
 };
 type PlanningRoadmapBlock = EditablePlanningBlock & { endWeek: number; startWeek: number };
+type PlanningGuideDay = PlanningWeeklyTemplateDay & { id: string };
+
+function createPlanningLocalId() {
+  return crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join("-");
+}
 
 const planningEventTypes: PlanningEventType[] = [
   "Competicion",
@@ -6903,7 +7000,9 @@ function getPrescriptionRange(minimum: string, maximum: string) {
 }
 
 function getPrescriptionDefaultSummary(defaults: PlanningPrescriptionDefault) {
-  const volume = [defaults.sets, getPrescriptionRange(defaults.repsMin, defaults.repsMax)].filter(Boolean).join("×");
+  const sets = defaults.sets || getPrescriptionRange(defaults.seriesReferenceMin ?? "", defaults.seriesReferenceMax ?? "");
+  const reps = getPrescriptionRange(defaults.repsMin, defaults.repsMax);
+  const volume = sets && reps ? `${sets} × ${reps}` : sets ? `${sets} series` : reps ? `${reps} reps` : "";
   const effortScale = defaults.effortScale ?? "rir";
   const effort = effortScale === "rpe"
     ? getPrescriptionRange(defaults.rpeMin ?? "", defaults.rpeMax ?? "")
@@ -6912,28 +7011,28 @@ function getPrescriptionDefaultSummary(defaults: PlanningPrescriptionDefault) {
   return [volume, effort ? `${effortScale.toUpperCase()} ${effort}` : "", rest ? `${rest} s` : ""].filter(Boolean).join(" · ") || "Sin definir";
 }
 
-function isPrescriptionDefaultEmpty(defaults: PlanningPrescriptionDefault) {
-  return !defaults.sets && !defaults.repsMin && !defaults.repsMax && !defaults.rirMin && !defaults.rirMax
-    && !defaults.rpeMin && !defaults.rpeMax && !defaults.restMinSeconds && !defaults.restMaxSeconds;
+function hasPrescriptionValues(defaults?: PlanningPrescriptionDefault) {
+  return Boolean(defaults && [
+    defaults.sets, defaults.seriesReferenceMin, defaults.seriesReferenceMax, defaults.repsMin, defaults.repsMax,
+    defaults.rirMin, defaults.rirMax, defaults.rpeMin, defaults.rpeMax, defaults.restMinSeconds, defaults.restMaxSeconds
+  ].some(Boolean));
 }
 
-function getPrescriptionFromPreset(role: PlanningPrescriptionRole, block: EditablePlanningBlock): PlanningPrescriptionDefault | null {
-  const preset = getPrescriptionPreset(block.phaseId, getBlockPrimaryGoalId(block));
-  if (!preset) return null;
-  const rolePreset = preset.roles[role];
+function getPrescriptionFromPreset(role: PlanningPrescriptionRole, preset: PlanningPrescriptionPreset): PlanningPrescriptionDefault {
+  const values = preset.roles[role];
   return {
     ...createEmptyPrescriptionDefault(),
-    effortScale: rolePreset.effortScale ?? "rir",
-    repsMin: rolePreset.repsMin,
-    repsMax: rolePreset.repsMax,
-    restMinSeconds: rolePreset.restMinSeconds,
-    restMaxSeconds: rolePreset.restMaxSeconds,
-    rirMin: rolePreset.effortScale === "rir" ? rolePreset.effortMin ?? "" : "",
-    rirMax: rolePreset.effortScale === "rir" ? rolePreset.effortMax ?? "" : "",
-    rpeMin: rolePreset.effortScale === "rpe" ? rolePreset.effortMin ?? "" : "",
-    rpeMax: rolePreset.effortScale === "rpe" ? rolePreset.effortMax ?? "" : "",
-    seriesReferenceMin: rolePreset.seriesReferenceMin,
-    seriesReferenceMax: rolePreset.seriesReferenceMax
+    effortScale: values.effortScale ?? "rir",
+    repsMin: values.repsMin,
+    repsMax: values.repsMax,
+    restMinSeconds: values.restMinSeconds,
+    restMaxSeconds: values.restMaxSeconds,
+    rirMin: values.effortScale === "rir" ? values.effortMin ?? "" : "",
+    rirMax: values.effortScale === "rir" ? values.effortMax ?? "" : "",
+    rpeMin: values.effortScale === "rpe" ? values.effortMin ?? "" : "",
+    rpeMax: values.effortScale === "rpe" ? values.effortMax ?? "" : "",
+    seriesReferenceMin: values.seriesReferenceMin,
+    seriesReferenceMax: values.seriesReferenceMax
   };
 }
 
@@ -6976,10 +7075,8 @@ function getPlanningDaySessionTypeLabel(day?: PlanningWeeklyTemplateDay) {
   return getPlanningSessionType(typeId)?.label || day?.sessionType || "Sin tipo";
 }
 
-function getPlanningDaySessionGoalLabel(day?: PlanningWeeklyTemplateDay) {
-  const typeId = getPlanningDaySessionTypeId(day);
-  if (day?.sessionGoalId === "other") return day.sessionGoalOther?.trim() || day.sessionGoal || "Otro";
-  return getPlanningSessionGoal(typeId, day?.sessionGoalId ?? day?.sessionGoal)?.label || day?.sessionGoal || "Sin objetivo";
+function getPlanningDaySessionGoalLabel(day?: PlanningWeeklyTemplateDay, block?: EditablePlanningBlock) {
+  return day ? getSessionGoalChoice(day, block)?.label ?? "Sin objetivo" : "Sin objetivo";
 }
 
 function createPlanningBlockDraft(index: number): EditablePlanningBlock {
@@ -6992,11 +7089,6 @@ function createPlanningBlockDraft(index: number): EditablePlanningBlock {
     primaryObjective: "",
     secondaryObjective: "",
     weeklyDistribution: "Lineal",
-    prescriptionDefaults: {
-      accessory: createEmptyPrescriptionDefault(),
-      principal: createEmptyPrescriptionDefault(),
-      secondary: createEmptyPrescriptionDefault()
-    },
     weeklyTemplate: []
   };
 }
@@ -7005,15 +7097,6 @@ function parsePlanningDate(value: string) {
   if (!value) return null;
   const date = new Date(`${value}T00:00:00`);
   return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function getPlanningWeeks(peakDate: string, eventType: PlanningEventType) {
-  if (eventType === "Sin evento definido") return 12;
-  const start = new Date();
-  const peak = parsePlanningDate(peakDate);
-  if (!start || !peak || peak <= start) return 0;
-  const dayMs = 1000 * 60 * 60 * 24;
-  return Math.max(1, Math.ceil((peak.getTime() - start.getTime()) / dayMs / 7));
 }
 
 function getPlanningBlockStatus(block: PlanningRoadmapBlock, currentBlock?: string | null) {
@@ -7034,19 +7117,18 @@ function getPlanningBlockStatusClass(status: string) {
   }
 }
 
-function getPlanningBlockSessions(client: CoachClient, blockName: string) {
-  const normalizedBlockName = blockName.trim().toLowerCase();
+function getPlanningBlockSessions(client: CoachClient, block: PlanningRoadmapBlock) {
+  const normalizedBlockName = block.name.trim().toLowerCase();
   return (client.sessionRecords ?? []).filter((session) => {
+    if (session.planningOrigin) return session.planningOrigin.blockId === block.id;
     const blockValue = `${session.block ?? ""}`.trim().toLowerCase();
     return blockValue && blockValue === normalizedBlockName;
   });
 }
 
 function getPlanningBlockProgress(client: CoachClient, block: PlanningRoadmapBlock) {
-  const blockSessions = getPlanningBlockSessions(client, block.name);
-  const completedSessions = blockSessions.filter((session) =>
-    hasRealSessionData(session) || session.status === "Completada" || session.completed
-  ).length;
+  const blockSessions = getPlanningBlockSessions(client, block);
+  const completedSessions = blockSessions.filter((session) => getPlanningOccurrenceStatus(session) === "Realizada").length;
 
   return {
     completedSessions,
@@ -7055,43 +7137,6 @@ function getPlanningBlockProgress(client: CoachClient, block: PlanningRoadmapBlo
   };
 }
 
-function downloadPlanningCalendarCsv({
-  blocks,
-  eventName,
-  peakDate,
-  eventType
-}: {
-  blocks: EditablePlanningBlock[];
-  eventName: string;
-  peakDate: string;
-  eventType: PlanningEventType;
-}) {
-  if (blocks.length === 0 || typeof window === "undefined") return;
-
-  const header = ["Bloque", "Duración", "Objetivo principal", "Objetivo secundario", "Distribución semanal", "Notas"];
-  const rows = blocks.map((block, index) => [
-    index + 1,
-    `${block.durationWeeks} semanas`,
-    block.primaryObjective,
-    block.secondaryObjective,
-    block.weeklyDistribution,
-    block.notes
-  ]);
-  const csv = [
-    [`Evento`, eventName || eventType, `Fecha objetivo`, peakDate || "Sin fecha"].join(","),
-    header.join(","),
-    ...rows.map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","))
-  ].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `planificacion-${(eventName || eventType).toLowerCase().replaceAll(" ", "-")}.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-const planningWeekdayLabels = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 type PlanningSessionKind = "strength" | "resistance" | "concurrent" | "activeRecovery" | "test" | "other";
 
 type PlanningCalendarSession = {
@@ -7120,16 +7165,6 @@ function addPlanningDays(date: Date, days: number) {
   return nextDate;
 }
 
-function getPlanningTemplateSessionDate(startDate: string | undefined, weekNumber: number, dayIndex: number) {
-  const parsedStartDate = parsePlanningDate(startDate ?? "");
-  if (!parsedStartDate) return "";
-  return getPlanningDateKey(addPlanningDays(parsedStartDate, (weekNumber - 1) * 7 + dayIndex));
-}
-
-function getPlanningExerciseSection(role: PlanningPrescriptionRole): StrengthSessionBlock {
-  return role === "accessory" ? "auxiliary" : "main";
-}
-
 function getPlanningWeekStart(date: Date) {
   const weekStart = new Date(date);
   const day = (weekStart.getDay() + 6) % 7;
@@ -7152,8 +7187,7 @@ function parsePlanningSessionDate(value?: string | null) {
 }
 
 function getPlanningWeekIndex(date: Date, firstWeekStart: Date) {
-  const dayMs = 1000 * 60 * 60 * 24;
-  return Math.max(0, Math.floor((getPlanningWeekStart(date).getTime() - firstWeekStart.getTime()) / dayMs / 7));
+  return getPlanningWeekOffset(getPlanningDateKey(date), getPlanningDateKey(firstWeekStart)) ?? 0;
 }
 
 function getPlanningSessionKind(session: ReviewSessionRecord): PlanningSessionKind {
@@ -7200,6 +7234,8 @@ function getPlanningSessionMetricLabel(session: ReviewSessionRecord) {
 
 function PlanningView({
   client,
+  assessmentToday,
+  scheduledAssessmentFocus,
   onDeleteSession,
   onDuplicateSession,
   onOpenAssessments,
@@ -7207,6 +7243,8 @@ function PlanningView({
   onUpdateClient
 }: {
   client?: CoachClient | null;
+  assessmentToday: string;
+  scheduledAssessmentFocus?: string;
   onDeleteSession?: (clientId: string, sessionIndex: number) => { ok: boolean; message: string };
   onDuplicateSession?: (clientId: string, sessionIndex: number, newDate: string, newTime?: string) => void;
   onOpenAssessments?: (clientId: string) => void;
@@ -7220,6 +7258,8 @@ function PlanningView({
   const [planningEventName, setPlanningEventName] = useState(client?.planning.eventName ?? "");
   const [planningMethod, setPlanningMethod] = useState<PlanningMethod>(client?.planning.method || "blocks");
   const [planningBlocks, setPlanningBlocks] = useState<EditablePlanningBlock[]>(client?.planning.blocks ?? []);
+  const [scheduledAssessmentDraft, setScheduledAssessmentDraft] = useState<ScheduledAssessment[]>(client?.planning.scheduledAssessments ?? []);
+  const completedScheduledAssessmentIds = client ? getCompletedScheduledAssessmentIds(client) : new Set<string>();
   const [newPlanningBlock, setNewPlanningBlock] = useState<EditablePlanningBlock>(() => createPlanningBlockDraft(client?.planning.blocks?.length ?? 0));
   const [selectedPlanningBlockId, setSelectedPlanningBlockId] = useState<string | null>(null);
   const [showPlanningGlobalReview, setShowPlanningGlobalReview] = useState(false);
@@ -7231,7 +7271,6 @@ function PlanningView({
   const [planningPrimaryObjective, setPlanningPrimaryObjective] = useState(client?.planning.primaryObjective ?? "");
   const [planningSecondaryObjective, setPlanningSecondaryObjective] = useState(client?.planning.secondaryObjective ?? "");
   const [planningWeeklyFrequency, setPlanningWeeklyFrequency] = useState(client?.planning.weeklyFrequency ?? 3);
-  const [planningExerciseSlots, setPlanningExerciseSlots] = useState<PlanningExerciseSlot[]>(client?.planning.exerciseSlots ?? []);
   const [pendingPlanningDurationChange, setPendingPlanningDurationChange] = useState<{
     blockId: string;
     direction: -1 | 1;
@@ -7240,26 +7279,12 @@ function PlanningView({
     sessions: Array<{ dayOffset: number; sessionIndex: number; time?: string | null }>;
     sourceWeekNumber: number;
   } | null>(null);
-  const planningWeeks = getPlanningWeeks(planningPeakDate, planningEventType);
   const totalWeeks = planningBlocks.reduce((total, block) => total + block.durationWeeks, 0);
-  const roadmapBlocks = planningBlocks.reduce<PlanningRoadmapBlock[]>((items, block) => {
-    const startWeek = items.length > 0 ? items[items.length - 1].endWeek + 1 : 1;
-    const endWeek = startWeek + block.durationWeeks - 1;
-    return [...items, { ...block, endWeek, startWeek }];
-  }, []);
+  const roadmapBlocks = buildPlanningRoadmap(planningBlocks);
   const currentPlanningBlockId = client?.planning.blocks?.find((block) => block.name === client.planning.currentBlock)?.id;
   const currentRoadmapBlockIndex = roadmapBlocks.findIndex((block) => block.id === currentPlanningBlockId || block.name === client?.planning.currentBlock);
   const selectedPlanningBlock =
     selectedPlanningBlockId ? roadmapBlocks.find((block) => block.id === selectedPlanningBlockId) ?? null : null;
-  const selectedPlan = {
-    blocks: planningBlocks,
-    clientName: client?.name ?? "",
-    planningMethod,
-    planningEventName,
-    planningPeakDate,
-    planningEventType,
-    planningWeeks
-  };
   const datedPlanningSessions = (client?.sessionRecords ?? [])
     .map((session, sessionIndex) => ({
       date: parsePlanningSessionDate(session.date),
@@ -7267,9 +7292,12 @@ function PlanningView({
       sessionIndex
     }))
     .filter((item): item is { date: Date; session: ReviewSessionRecord; sessionIndex: number } => Boolean(item.date));
-  const firstSessionWeekStart = datedPlanningSessions.length > 0
-    ? getPlanningWeekStart(new Date(Math.min(...datedPlanningSessions.map((item) => item.date.getTime()))))
-    : getPlanningWeekStart(new Date());
+  const explicitPlanningStart = parsePlanningDate(planningStartDate);
+  const firstSessionWeekStart = getPlanningWeekStart(explicitPlanningStart ?? (
+    datedPlanningSessions.length > 0
+      ? new Date(Math.min(...datedPlanningSessions.map((item) => item.date.getTime())))
+      : new Date()
+  ));
   const latestSessionWeekIndex = datedPlanningSessions.reduce(
     (latest, item) => Math.max(latest, getPlanningWeekIndex(item.date, firstSessionWeekStart)),
     0
@@ -7310,6 +7338,7 @@ function PlanningView({
 
   useEffect(() => {
     setPlanningBlocks(client?.planning.blocks ?? []);
+    setScheduledAssessmentDraft(client?.planning.scheduledAssessments ?? []);
     setPlanningEventName(client?.planning.eventName ?? "");
     setPlanningPeakDate(client?.planning.eventDate ?? "");
     setPlanningEventType(client?.planning.eventDate || client?.planning.eventName ? "Competicion" : "Sin evento definido");
@@ -7319,7 +7348,6 @@ function PlanningView({
     setPlanningPrimaryObjective(client?.planning.primaryObjective ?? "");
     setPlanningSecondaryObjective(client?.planning.secondaryObjective ?? "");
     setPlanningWeeklyFrequency(client?.planning.weeklyFrequency ?? 3);
-    setPlanningExerciseSlots(client?.planning.exerciseSlots ?? []);
     setPlanningWizardStep(0);
     setNewPlanningBlock(createPlanningBlockDraft(client?.planning.blocks?.length ?? 0));
     setSelectedPlanningBlockId(null);
@@ -7328,7 +7356,13 @@ function PlanningView({
     setShowAdvancedPlanning(false);
     setPendingPlanningDurationChange(null);
     setCopiedPlanningWeek(null);
-  }, [client?.id, client?.planning.blocks, client?.planning.eventDate, client?.planning.eventName, client?.planning.exerciseSlots, client?.planning.method, client?.planning.planName, client?.planning.primaryObjective, client?.planning.secondaryObjective, client?.planning.startDate, client?.planning.weeklyFrequency]);
+  }, [client?.id, client?.planning.blocks, client?.planning.scheduledAssessments, client?.planning.eventDate, client?.planning.eventName, client?.planning.method, client?.planning.planName, client?.planning.primaryObjective, client?.planning.secondaryObjective, client?.planning.startDate, client?.planning.weeklyFrequency]);
+
+  useEffect(() => {
+    if (!scheduledAssessmentFocus) return;
+    setPlanningWizardStep(1);
+    setShowAdvancedPlanning(true);
+  }, [client?.id, scheduledAssessmentFocus]);
 
   function openPlanningWizard() {
     setPlanningWizardStep(0);
@@ -7339,129 +7373,85 @@ function PlanningView({
     setPlanningBlocks((blocks) => blocks.map((block) => block.id === blockId ? { ...block, ...updates } : block));
   }
 
-  function updateBlockWeeklyDay(blockId: string, dayIndex: number, updates: Partial<PlanningWeeklyTemplateDay>) {
-    setPlanningBlocks((blocks) => blocks.map((block) => {
-      if (block.id !== blockId) return block;
-      const currentDays = block.weeklyTemplate ?? [];
-      const currentDay = currentDays.find((day) => day.dayIndex === dayIndex);
-      const nextDays = currentDay
-        ? currentDays.map((day) => day.dayIndex === dayIndex ? { ...day, ...updates } : day)
-        : [...currentDays, { dayIndex, notes: "", sessionGoal: "", sessionName: "", sessionType: "", ...updates }];
-      return { ...block, weeklyTemplate: nextDays.filter((day) => day.sessionName.trim() || day.sessionType.trim() || day.sessionGoal?.trim() || day.notes.trim()) };
-    }));
-  }
-
-  function updateBlockPrescriptionDefault(blockId: string, role: PlanningPrescriptionRole, updates: Partial<PlanningPrescriptionDefault>) {
+  function updateBlockWeeklySession(blockId: string, sessionId: string, updates: Partial<PlanningWeeklyTemplateDay>) {
     setPlanningBlocks((blocks) => blocks.map((block) => block.id === blockId ? {
       ...block,
-      prescriptionDefaults: {
-        ...block.prescriptionDefaults,
-        [role]: { ...getBlockPrescriptionDefault(block, role), ...updates }
-      }
+      weeklyTemplate: updateWeeklyGuideSession(block.weeklyTemplate, sessionId, updates)
     } : block));
   }
 
-  function copyBlockConfiguration(sourceIndex: number, targetIndex: number, mode: "week" | "prescription") {
+  function addBlockWeeklySession(blockId: string, dayIndex: number) {
+    const id = createPlanningLocalId();
+    setPlanningBlocks((blocks) => blocks.map((block) => block.id === blockId ? {
+      ...block,
+      weeklyTemplate: [
+        ...getWeeklyGuideRows(block.weeklyTemplate),
+        { id, dayIndex, sessionName: "", sessionType: "", notes: "" }
+      ]
+    } : block));
+  }
+
+  function removeBlockWeeklySession(blockId: string, sessionId: string) {
+    setPlanningBlocks((blocks) => blocks.map((block) => block.id === blockId ? {
+      ...block,
+      weeklyTemplate: getWeeklyGuideRows(block.weeklyTemplate).filter((day) => day.id !== sessionId)
+    } : block));
+  }
+
+  function copyBlockWeek(sourceIndex: number, targetIndex: number) {
     const source = planningBlocks[sourceIndex];
     const target = planningBlocks[targetIndex];
     if (!source || !target) return;
-    updatePlanningBlockDraft(target.id, mode === "week"
-      ? { weeklyTemplate: (source.weeklyTemplate ?? []).map((day) => ({ ...day })) }
-      : { prescriptionDefaults: Object.fromEntries(Object.entries(source.prescriptionDefaults ?? {}).map(([role, defaults]) => [role, { ...defaults }])) }
-    );
-  }
-
-  function addPlanningExerciseSlot(dayIndex: number, role: PlanningPrescriptionRole) {
-    const nextOrder = planningExerciseSlots
-      .filter((slot) => slot.dayIndex === dayIndex && slot.role === role)
-      .reduce((highestOrder, slot) => Math.max(highestOrder, slot.order + 1), 0);
-    setPlanningExerciseSlots((slots) => [...slots, {
-      dayIndex,
-      exerciseByBlock: {},
-      id: `exercise-slot-${Date.now()}-${dayIndex}-${role}`,
-      order: nextOrder,
-      role
-    }]);
-  }
-
-  function updatePlanningExerciseSlot(slotId: string, blockId: string, exerciseId: string | null) {
-    setPlanningExerciseSlots((slots) => slots.map((slot) => slot.id === slotId ? {
-      ...slot,
-      exerciseByBlock: { ...slot.exerciseByBlock, [blockId]: exerciseId }
-    } : slot));
-  }
-
-  function copyPlanningExerciseForward(slotId: string, sourceBlockIndex: number) {
-    setPlanningExerciseSlots((slots) => slots.map((slot) => {
-      if (slot.id !== slotId) return slot;
-      const sourceBlock = planningBlocks[sourceBlockIndex];
-      const exerciseId = sourceBlock ? slot.exerciseByBlock[sourceBlock.id] ?? null : null;
-      const exerciseByBlock = { ...slot.exerciseByBlock };
-      planningBlocks.slice(sourceBlockIndex + 1).forEach((block) => { exerciseByBlock[block.id] = exerciseId; });
-      return { ...slot, exerciseByBlock };
-    }));
-  }
-
-  function copyPlanningExercisesFromBlock(sourceBlockIndex: number, targetBlockIndex: number) {
-    const sourceBlock = planningBlocks[sourceBlockIndex];
-    const targetBlock = planningBlocks[targetBlockIndex];
-    if (!sourceBlock || !targetBlock) return;
-    setPlanningExerciseSlots((slots) => slots.map((slot) => ({
-      ...slot,
-      exerciseByBlock: {
-        ...slot.exerciseByBlock,
-        [targetBlock.id]: slot.exerciseByBlock[sourceBlock.id] ?? null
-      }
-    })));
-  }
-
-  function deletePlanningExerciseSlot(slotId: string) {
-    const slot = planningExerciseSlots.find((candidate) => candidate.id === slotId);
-    if (!slot) return;
-    const hasConfiguredExercises = Object.values(slot.exerciseByBlock).some(Boolean);
-    if (hasConfiguredExercises && !window.confirm("¿Eliminar este slot de la planificación? Las sesiones reales existentes no se modificarán.")) return;
-    setPlanningExerciseSlots((slots) => slots.filter((candidate) => candidate.id !== slotId));
+    const targetDays = getWeeklyGuideRows(target.weeklyTemplate);
+    const sourceDays = getWeeklyGuideRows(source.weeklyTemplate);
+    const copiedDays = planningWeekdayLabels.flatMap((_, dayIndex) => {
+      const currentDays = targetDays.filter((day) => day.dayIndex === dayIndex);
+      return sourceDays.filter((day) => day.dayIndex === dayIndex).map((day, ordinal) => ({
+        ...day,
+        id: currentDays[ordinal]?.id ?? createPlanningLocalId()
+      }));
+    });
+    updatePlanningBlockDraft(target.id, { weeklyTemplate: copiedDays });
   }
 
   function savePlanningWizard() {
     if (!client) return;
-    const activeExerciseDayIndexes = new Set(planningBlocks.flatMap((block) =>
-      (block.weeklyTemplate ?? []).filter((day) => day.sessionName.trim()).map((day) => day.dayIndex)
-    ));
-    const previousBlocks = client.planning.blocks ?? [];
-    const changedDefaults = planningBlocks.filter((block) => {
-      const previous = previousBlocks.find((candidate) => candidate.id === block.id);
-      return previous && JSON.stringify(previous.prescriptionDefaults ?? {}) !== JSON.stringify(block.prescriptionDefaults ?? {});
-    });
-    const inheritedExercises = (client.sessionRecords ?? []).flatMap((session) => session.planningOrigin ? [] : session.plannedExercises ?? []).filter((exercise) =>
-      exercise.prescriptionSource === "default" && changedDefaults.some((block) => block.id === exercise.prescriptionBlockId)
-    );
-    const shouldUpdateInherited = inheritedExercises.length > 0
-      ? window.confirm(`La prescripción del mesociclo ha cambiado. Hay ${inheritedExercises.length} ejercicios creados con el default anterior.\n\nAceptar: actualizar solo los heredados.\nCancelar: conservar como están.`)
-      : false;
-    const nextSessions = shouldUpdateInherited ? (client.sessionRecords ?? []).map((session) => session.planningOrigin ? session : ({
-      ...session,
-      plannedExercises: (session.plannedExercises ?? []).map((exercise) => {
-        if (exercise.prescriptionSource !== "default" || !exercise.prescriptionRole || !exercise.prescriptionBlockId) return exercise;
-        const block = planningBlocks.find((candidate) => candidate.id === exercise.prescriptionBlockId);
-        const defaults = getBlockPrescriptionDefault(block, exercise.prescriptionRole);
-        return {
-          ...exercise,
-          plannedReps: getPrescriptionRange(defaults.repsMin, defaults.repsMax),
-          plannedRest: getPrescriptionRange(defaults.restMinSeconds, defaults.restMaxSeconds),
-          restSource: "default" as const,
-          plannedRir: (defaults.effortScale ?? "rir") === "rir" ? getPrescriptionRange(defaults.rirMin, defaults.rirMax) : undefined,
-          plannedRpe: defaults.effortScale === "rpe" ? getPrescriptionRange(defaults.rpeMin ?? "", defaults.rpeMax ?? "") : undefined,
-          plannedSets: defaults.sets
-        };
-      })
-    })) : client.sessionRecords;
+    if (planningBlocks.length === 0 || planningBlocks.some((block) => !getDefinedBlockGoal(block)) ||
+        scheduledAssessmentDraft.some((assessment) => !isScheduledAssessmentDate(assessment.date))) {
+      setPlanningWizardStep(1);
+      return;
+    }
+    if (planningBlocks.some((block) =>
+      getWeeklyGuideRows(block.weeklyTemplate).some((day) => getMissingSessionFields(day, block).length > 0)
+    )) {
+      setPlanningWizardStep(2);
+      return;
+    }
 
+    const blocks = planningBlocks.map((block) => {
+      if (!block.weeklyTemplate) return block;
+      return {
+        ...block,
+        weeklyTemplate: block.weeklyTemplate.map((day) => {
+          const goal = getSessionGoalChoice(day, block);
+          return goal?.inherited ? { ...day, sessionGoal: goal.label, sessionGoalId: goal.id } : day;
+        })
+      };
+    });
+    const scheduledAssessments = saveScheduledAssessmentDraft(scheduledAssessmentDraft, new Set(blocks.map(({ id }) => id)));
+    const retainedIds = new Set(scheduledAssessments.map(({ id }) => id));
+    const deletedIds = new Set((client.planning.scheduledAssessments ?? []).map(({ id }) => id).filter((id) => !retainedIds.has(id)));
     onUpdateClient({
       ...client,
-      planning: {
+      ...(deletedIds.size ? {
+        assessments: removeDeletedScheduledAssessmentLinks(client.assessments, deletedIds),
+        ankleAssessments: client.ankleAssessments && removeDeletedScheduledAssessmentLinks(client.ankleAssessments, deletedIds),
+        kneeAssessments: client.kneeAssessments && removeDeletedScheduledAssessmentLinks(client.kneeAssessments, deletedIds),
+        hipAssessments: client.hipAssessments && removeDeletedScheduledAssessmentLinks(client.hipAssessments, deletedIds)
+      } : {}),
+      ...preparePlanningGuideSave({
         ...client.planning,
-        blocks: planningBlocks,
+        scheduledAssessments,
         eventDate: planningPeakDate,
         eventName: planningEventName,
         method: planningMethod,
@@ -7469,10 +7459,8 @@ function PlanningView({
         primaryObjective: planningPrimaryObjective.trim(),
         secondaryObjective: planningSecondaryObjective.trim(),
         startDate: planningStartDate,
-        weeklyFrequency: planningWeeklyFrequency,
-        exerciseSlots: planningExerciseSlots.filter((slot) => activeExerciseDayIndexes.has(slot.dayIndex))
-      },
-      sessionRecords: nextSessions
+        weeklyFrequency: planningWeeklyFrequency
+      }, blocks, client.sessionRecords)
     });
     setPlanningActionMessage("Planificación guardada.");
     setShowAdvancedPlanning(false);
@@ -7489,7 +7477,11 @@ function PlanningView({
     const nextBlocks = planningBlocks.map((block) => block.id === blockId ? { ...block, ...updates } : block);
     setPlanningBlocks(nextBlocks);
     if (!showAdvancedPlanning && client) {
-      onUpdateClient({ ...client, planning: { ...client.planning, blocks: nextBlocks } });
+      onUpdateClient({
+        ...client,
+        planning: { ...client.planning, blocks: nextBlocks },
+        sessionRecords: preserveLegacyPlanningOrigins(client.sessionRecords, client.planning.blocks ?? [], nextBlocks)
+      });
     }
   }
 
@@ -7509,7 +7501,14 @@ function PlanningView({
     if (direction === -1) {
       if (block.durationWeeks <= 1) return;
       const lastWeek = planningDistribution.find((week) => week.weekNumber === block.endWeek);
-      if ((lastWeek?.sessions.length ?? 0) > 0) {
+      const linkedSessionInLastWeek = client?.sessionRecords.some(({ planningOrigin }) =>
+        planningOrigin?.blockId === block.id && (
+          planningOrigin.weekInBlock === undefined
+            ? planningOrigin.weekNumber === block.endWeek
+            : planningOrigin.weekInBlock === block.durationWeeks
+        )
+      );
+      if ((lastWeek?.sessions.length ?? 0) > 0 || linkedSessionInLastWeek) {
         setPlanningActionMessage("No puedes quitar esta semana porque contiene sesiones.");
         return;
       }
@@ -7540,7 +7539,8 @@ function PlanningView({
     if (!client || !onOpenTrainingDraft) return;
     onOpenTrainingDraft({
       clientId: client.id,
-      draftSessionSummary: `Semana ${weekNumber}`,
+      choosePlanningGuide: true,
+      draftPlanningWeek: weekNumber,
       sessionDate: getPlanningDateKey(date)
     });
   }
@@ -7590,83 +7590,29 @@ function PlanningView({
     setPlanningActionMessage(result.message);
   }
 
-  function createSessionFromPlanning(block: PlanningRoadmapBlock, target: PlanningSessionCreationTarget) {
-    if (!client) return;
-    const duplicateSession = (client.sessionRecords ?? []).some((session) =>
-      session.planningOrigin?.blockId === block.id &&
-      session.planningOrigin.weekNumber === target.weekNumber &&
-      session.planningOrigin.templateDayIndex === target.day.dayIndex
-    );
-    if (duplicateSession) {
-      setPlanningActionMessage("Esta sesión ya existe para la semana y el día seleccionados.");
-      return;
-    }
-
-    const plannedExercises = planningExerciseSlots.flatMap<ConnectedSessionExercise>((slot) => {
-      if (slot.dayIndex !== target.day.dayIndex) return [];
-      const exerciseId = slot.exerciseByBlock[block.id];
-      const exercise = exerciseId ? getExerciseById(exerciseId) : null;
-      if (!exerciseId || !exercise) return [];
-      const defaults = getBlockPrescriptionDefault(block, slot.role);
-      const section = getPlanningExerciseSection(slot.role);
-
-      return [{
-        block: section,
-        exerciseId,
-        exerciseName: exercise.name,
-        executionMode: getDefaultSessionExerciseExecutionMode(exerciseId),
-        id: `planned-exercise-${Date.now()}-${slot.id}`,
-        intensityMethod: undefined,
-        planningSlotId: slot.id,
-        prescriptionBlockId: block.id,
-        prescriptionRole: slot.role,
-        prescriptionSource: "default",
-        sessionBlock: slot.role === "principal" ? "main" : "complementary",
-        setMethod: "straight",
-        plannedReps: getPrescriptionRange(defaults.repsMin, defaults.repsMax) || undefined,
-        plannedRest: getPrescriptionRange(defaults.restMinSeconds, defaults.restMaxSeconds) || undefined,
-        restSource: "default" as const,
-        plannedRir: (defaults.effortScale ?? "rir") === "rir" ? getPrescriptionRange(defaults.rirMin, defaults.rirMax) || undefined : undefined,
-        plannedRpe: defaults.effortScale === "rpe" ? getPrescriptionRange(defaults.rpeMin ?? "", defaults.rpeMax ?? "") || undefined : undefined,
-        plannedSets: defaults.sets || undefined,
-        section
-      }];
+  function openPlanningGuideDraft(block: PlanningRoadmapBlock, weekNumber: number, day?: PlanningGuideDay) {
+    if (!client || !onOpenTrainingDraft) return;
+    const origin = day ? createPlanningOrigin(block, weekNumber, day) : undefined;
+    onOpenTrainingDraft({
+      clientId: client.id,
+      draftPlanningOrigin: origin,
+      draftPlanningWeek: weekNumber,
+      draftSessionSummary: origin?.guide?.sessionName,
+      draftSessionType: day ? getCoachDraftSessionType(day.sessionType, day.sessionTypeId) : undefined,
+      sessionDate: getPlanningGuideDate(planningStartDate, weekNumber, day?.dayIndex ?? 0) ||
+        (weekNumber === 1 ? planningStartDate : undefined)
     });
-    const sessionNumber = (client.sessionRecords ?? []).filter((session) => Number(session.week) === target.weekNumber).length + 1;
-    const sessionId = `session-${Date.now()}`;
-    const plannedRecord: ClientSessionRecord = {
-      block: block.name,
-      completed: false,
-      date: getPlanningTemplateSessionDate(planningStartDate || client.planning.startDate, target.weekNumber, target.day.dayIndex),
-      notes: target.day.notes || undefined,
-      id: sessionId,
-      performedExercises: [],
-      plannedExercises,
-      planningOrigin: {
-        blockId: block.id,
-        templateDayIndex: target.day.dayIndex,
-        weekNumber: target.weekNumber
-      },
-      sessionGoalId: target.day.sessionGoalId,
-      sessionNumber,
-      sessionTypeId: target.day.sessionTypeId,
-      status: "Planificada",
-      summary: target.day.sessionName.trim() || getPlanningDaySessionGoalLabel(target.day),
-      type: getPlanningDaySessionTypeLabel(target.day),
-      week: target.weekNumber,
-      weekLabel: `Semana ${target.weekNumber}`
-    };
-
-    onUpdateClient({
-      ...client,
-      sessionRecords: [plannedRecord, ...(client.sessionRecords ?? [])]
-    });
-    setPlanningActionMessage("Sesión creada correctamente.");
   }
 
   function openCreatedPlanningSession(session: ClientSessionRecord) {
     if (!client || !onOpenTrainingDraft) return;
-    onOpenTrainingDraft({ clientId: client.id, sessionDate: session.date, sessionId: session.id });
+    onOpenTrainingDraft({
+      clientId: client.id,
+      sessionDate: session.date,
+      sessionId: session.id,
+      sessionIndex: client.sessionRecords.indexOf(session),
+      viewSessionOnly: !session.id || getPlanningOccurrenceStatus(session) === "Realizada"
+    });
   }
 
   if (!client) {
@@ -7730,12 +7676,12 @@ function PlanningView({
             {planningFavoriteGroups.map((group) => {
               const latestEntry = group.entries[group.entries.length - 1];
               const numericEntries = group.entries.filter((entry) => entry.parsedValue !== null);
-              const bestEntry = numericEntries.length > 0
+              const bestEntry = group.direction !== "neutral" && numericEntries.length > 0
                 ? numericEntries.reduce((best, entry) => {
                     if (group.direction === "lower_is_better") return (entry.parsedValue ?? Infinity) < (best.parsedValue ?? Infinity) ? entry : best;
                     return (entry.parsedValue ?? -Infinity) > (best.parsedValue ?? -Infinity) ? entry : best;
                   }, numericEntries[0])
-                : latestEntry;
+                : null;
               const reassessmentDate = planningReassessmentDates[group.key];
               const reassessmentEndDate = planningReassessmentEndDates[group.key];
               const reassessmentState = getAssessmentReassessmentState(reassessmentDate, reassessmentEndDate);
@@ -7751,7 +7697,7 @@ function PlanningView({
                   </div>
                   <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink/60">
                     <p>Último: <span className="font-semibold text-ink">{latestEntry.result}</span></p>
-                    <p>Mejor: <span className="font-semibold text-ink">{bestEntry.result}</span></p>
+                    <p>Mejor: <span className="font-semibold text-ink">{bestEntry?.result ?? "—"}</span></p>
                     {reassessmentDate ? <p className="text-ink/50">Reevaluación: {formatAssessmentReassessmentPeriod(reassessmentDate, reassessmentEndDate, formatDisplayDate)}</p> : null}
                   </div>
                 </article>
@@ -7880,13 +7826,17 @@ function PlanningView({
           onBack={() => setSelectedPlanningBlockId(null)}
           onCopyWeek={copyPlanningWeek}
           onDeleteSession={deletePlanningSession}
+          onEditObjectives={() => {
+            setSelectedPlanningBlockId(null);
+            setPlanningWizardStep(1);
+            setShowAdvancedPlanning(true);
+          }}
           onDuplicateSession={duplicatePlanningSession}
           onPasteWeek={pastePlanningWeek}
           onChangeDuration={changePlanningBlockDuration}
-          onCreateSession={createSessionFromPlanning}
+          onCreateSession={openPlanningGuideDraft}
           onOpenCreatedSession={openCreatedPlanningSession}
           onUpdateBlock={updateBlock}
-          exerciseSlots={planningExerciseSlots}
           planningActionMessage={planningActionMessage}
           planningDistribution={planningDistribution}
         />
@@ -7894,20 +7844,22 @@ function PlanningView({
 
       {showAdvancedPlanning ? (
         <PlanningWizard
+          assessmentToday={assessmentToday}
+          scheduledAssessments={scheduledAssessmentDraft}
+          setScheduledAssessments={setScheduledAssessmentDraft}
+          completedScheduledAssessmentIds={completedScheduledAssessmentIds}
+          scheduledAssessmentFocus={scheduledAssessmentFocus}
           blocks={roadmapBlocks}
+          currentWeek={currentPlanningWeekNumber}
+          sessions={client.sessionRecords ?? []}
           clientName={client.name}
           eventName={planningEventName}
           eventType={planningEventType}
           newBlock={newPlanningBlock}
-          exerciseSlots={planningExerciseSlots}
-          onAddExerciseSlot={addPlanningExerciseSlot}
           onAddBlock={addMesocycle}
           onChangeBlockDuration={changePlanningBlockDuration}
           onClose={() => setShowAdvancedPlanning(false)}
-          onCopyBlockConfiguration={copyBlockConfiguration}
-          onCopyExerciseForward={copyPlanningExerciseForward}
-          onCopyExercisesFromBlock={copyPlanningExercisesFromBlock}
-          onDeleteExerciseSlot={deletePlanningExerciseSlot}
+          onCopyBlockWeek={copyBlockWeek}
           onFinish={savePlanningWizard}
           onSetEventName={setPlanningEventName}
           onSetEventType={setPlanningEventType}
@@ -7921,9 +7873,9 @@ function PlanningView({
           onSetStep={setPlanningWizardStep}
           onSetWeeklyFrequency={setPlanningWeeklyFrequency}
           onUpdateBlock={updatePlanningBlockDraft}
-          onUpdateDay={updateBlockWeeklyDay}
-          onUpdatePrescription={updateBlockPrescriptionDefault}
-          onUpdateExerciseSlot={updatePlanningExerciseSlot}
+          onAddWeeklySession={addBlockWeeklySession}
+          onRemoveWeeklySession={removeBlockWeeklySession}
+          onUpdateWeeklySession={updateBlockWeeklySession}
           peakDate={planningPeakDate}
           planName={planningPlanName}
           planningMethod={planningMethod}
@@ -7938,136 +7890,13 @@ function PlanningView({
       {showPlanningGlobalReview ? (
         <PlanningGlobalReview
           blocks={roadmapBlocks}
-          exerciseSlots={planningExerciseSlots}
+          currentWeek={currentPlanningWeekNumber}
+          sessions={client.sessionRecords ?? []}
+          exerciseSlots={client.planning.exerciseSlots ?? []}
           onClose={() => setShowPlanningGlobalReview(false)}
           planName={planningPlanName}
           weeklyFrequency={planningWeeklyFrequency}
         />
-      ) : null}
-
-      {false && showAdvancedPlanning ? (
-        <div className="assessment-modal-overlay" onClick={() => setShowAdvancedPlanning(false)} role="presentation">
-          <section
-            aria-modal="true"
-            className="assessment-modal-panel max-h-[88vh] max-w-6xl overflow-y-auto"
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-          >
-            <header className="assessment-modal-header sticky top-0 z-10 flex items-start justify-between gap-4 px-5 py-4">
-              <div>
-                <h2 className="text-lg font-semibold text-ink">Crear mesociclo</h2>
-                <p className="mt-1 text-sm text-ink/55">Define una referencia y crea los bloques uno a uno.</p>
-              </div>
-              <button
-                aria-label="Cerrar configuración avanzada"
-                className="grid size-9 shrink-0 place-items-center rounded-md border border-line bg-panel text-ink/70 transition hover:bg-mint"
-                onClick={() => setShowAdvancedPlanning(false)}
-                type="button"
-              >
-                <X size={16} />
-              </button>
-            </header>
-            <div className="assessment-modal-body grid gap-4 px-5 py-5">
-              <section className="rounded-md border border-line bg-panel/35 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-moss">Modelo de planificación</p>
-                    <h3 className="mt-1 font-semibold text-ink">Por bloques</h3>
-                  </div>
-                  <span className="rounded-md border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-ink/60">{planningBlocks.length} mesociclos</span>
-                </div>
-              </section>
-
-              <section className="rounded-md border border-line bg-panel/35 p-4">
-                <h3 className="font-semibold text-ink">¿Hay una fecha objetivo o evento deportivo a tener en cuenta?</h3>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button
-                    className={`rounded-md border px-4 py-2 text-sm font-semibold transition ${planningEventType !== "Sin evento definido" ? "border-moss bg-mint text-moss" : "border-line bg-white text-ink/65"}`}
-                    onClick={() => setPlanningEventType("Competicion")}
-                    type="button"
-                  >
-                    Sí
-                  </button>
-                  <button
-                    className={`rounded-md border px-4 py-2 text-sm font-semibold transition ${planningEventType === "Sin evento definido" ? "border-moss bg-mint text-moss" : "border-line bg-white text-ink/65"}`}
-                    onClick={() => setPlanningEventType("Sin evento definido")}
-                    type="button"
-                  >
-                    No / todavía no
-                  </button>
-                </div>
-                {planningEventType !== "Sin evento definido" ? (
-                  <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                    <label className="space-y-2 text-sm font-medium text-ink/75">
-                      Tipo de evento
-                      <select className="h-11 w-full rounded-md border border-line bg-white px-3 text-ink outline-none focus:border-moss" onChange={(event) => setPlanningEventType(event.target.value as PlanningEventType)} value={planningEventType}>
-                        {planningEventTypes.filter((eventType) => eventType !== "Sin evento definido").map((eventType) => <option key={eventType}>{eventType}</option>)}
-                      </select>
-                    </label>
-                    <label className="space-y-2 text-sm font-medium text-ink/75">
-                      Nombre del evento
-                      <input className="h-11 w-full rounded-md border border-line bg-white px-3 text-ink outline-none focus:border-moss" onChange={(event) => setPlanningEventName(event.target.value)} placeholder="Ej. Campeonato regional" value={planningEventName} />
-                    </label>
-                    <label className="space-y-2 text-sm font-medium text-ink/75">
-                      Fecha objetivo
-                      <input className="h-11 w-full rounded-md border border-line bg-white px-3 text-ink outline-none focus:border-moss" onChange={(event) => setPlanningPeakDate(event.target.value)} type="date" value={planningPeakDate} />
-                    </label>
-                    <p className="text-xs font-semibold text-ink/50 sm:col-span-3">Semanas disponibles: {planningWeeks > 0 ? planningWeeks : "Selecciona una fecha válida"}</p>
-                  </div>
-                ) : (
-                  <p className="mt-3 text-sm text-ink/55">Puedes crear mesociclos sin definir todavía una fecha objetivo.</p>
-                )}
-              </section>
-
-              <section className="rounded-md border border-line bg-panel/35 p-4">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-moss">Nuevo mesociclo</p>
-                  <h3 className="mt-1 font-semibold text-ink">Crea un bloque cada vez</h3>
-                </div>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <label className="space-y-2 text-sm font-medium text-ink/75">
-                    Nombre
-                    <input className="h-11 w-full rounded-md border border-line bg-white px-3 text-ink outline-none focus:border-moss" onChange={(event) => setNewPlanningBlock((block) => ({ ...block, name: event.target.value }))} value={newPlanningBlock.name} />
-                  </label>
-                  <label className="space-y-2 text-sm font-medium text-ink/75">
-                    Duración
-                    <select className="h-11 w-full rounded-md border border-line bg-white px-3 text-ink outline-none focus:border-moss" onChange={(event) => setNewPlanningBlock((block) => ({ ...block, durationWeeks: Number(event.target.value) }))} value={newPlanningBlock.durationWeeks}>
-                      {Array.from({ length: 12 }, (_, index) => index + 1).map((weeks) => <option key={weeks} value={weeks}>{weeks} {weeks === 1 ? "semana" : "semanas"}</option>)}
-                    </select>
-                  </label>
-                  <label className="space-y-2 text-sm font-medium text-ink/75">
-                    Distribución semanal
-                    <select className="h-11 w-full rounded-md border border-line bg-white px-3 text-ink outline-none focus:border-moss" onChange={(event) => setNewPlanningBlock((block) => ({ ...block, weeklyDistribution: event.target.value as WeeklyDistribution }))} value={newPlanningBlock.weeklyDistribution}>
-                      {planningWeeklyDistributionOptions.map((distribution) => <option key={distribution}>{distribution}</option>)}
-                    </select>
-                  </label>
-                  <PlanningBlockTaxonomyFields block={newPlanningBlock} onUpdate={(updates) => setNewPlanningBlock((block) => ({ ...block, ...updates }))} />
-                  <label className="space-y-2 text-sm font-medium text-ink/75 sm:col-span-2">
-                    Notas opcionales
-                    <textarea className="min-h-20 w-full rounded-md border border-line bg-white px-3 py-2 text-ink outline-none focus:border-moss" onChange={(event) => setNewPlanningBlock((block) => ({ ...block, notes: event.target.value }))} placeholder="Notas del mesociclo" value={newPlanningBlock.notes} />
-                  </label>
-                </div>
-                <button className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-md bg-ink px-4 text-sm font-semibold text-white" onClick={addMesocycle} type="button">
-                  <Plus size={18} />
-                  Crear mesociclo
-                </button>
-                {planningActionMessage ? <p className="mt-3 text-sm font-semibold text-moss">{planningActionMessage}</p> : null}
-              </section>
-
-              <details className="group rounded-md border border-line bg-panel/20">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ink">
-                  Resumen y exportación
-                  <span className="text-ink/45 group-open:hidden">+</span>
-                  <span className="hidden text-ink/45 group-open:inline">−</span>
-                </summary>
-                <div className="border-t border-line p-4">
-                  <PlanningSummary selectedPlan={selectedPlan} />
-                  <PlanningCalendarPreview blocks={planningBlocks} eventName={planningEventName} eventType={planningEventType} peakDate={planningPeakDate} />
-                </div>
-              </details>
-            </div>
-          </section>
-        </div>
       ) : null}
 
       {pendingPlanningDurationChange ? (
@@ -8117,8 +7946,6 @@ function PlanningView({
   );
 }
 
-const planningWizardSteps = ["Contexto", "Mesociclos", "Semana", "Prescripción", "Ejercicios", "Revisión"];
-
 function PlanningBlockTaxonomyFields({
   block,
   onUpdate
@@ -8151,8 +7978,8 @@ function PlanningBlockTaxonomyFields({
       {phaseId === "other" ? <label className="space-y-1 text-xs font-semibold text-ink/60">Otra fase<input className="h-10 w-full rounded-md border border-line bg-white px-2 text-sm text-ink" maxLength={80} onChange={(event) => onUpdate({ phaseOther: event.target.value })} value={block.phaseOther ?? ""} /></label> : null}
       {phaseId ? <p className="text-xs leading-relaxed text-ink/45 sm:col-span-2">{getPlanningPhase(phaseId)?.description}</p> : null}
       <label className="space-y-1 text-xs font-semibold text-ink/60">
-        Objetivo principal
-        <select className="h-10 w-full rounded-md border border-line bg-white px-2 text-sm text-ink" onChange={(event) => {
+        Objetivo principal (obligatorio)
+        <select aria-invalid={!getDefinedBlockGoal(block)} required className="h-10 w-full rounded-md border border-line bg-white px-2 text-sm text-ink" onChange={(event) => {
           const nextId = event.target.value as PlanningGoalId;
           if (!nextId || event.target.value === "__legacy__") return;
           const nextSecondaryIds = secondaryGoalIds.filter((goalId) => goalId !== nextId);
@@ -8160,8 +7987,12 @@ function PlanningBlockTaxonomyFields({
             primaryGoalId: nextId,
             primaryGoalOther: nextId === "other" ? block.primaryGoalOther : undefined,
             primaryObjective: nextId === "other" ? block.primaryGoalOther?.trim() || "Otro" : getPlanningGoal(nextId)?.label ?? "",
-            secondaryGoalIds: nextSecondaryIds,
-            secondaryObjective: nextSecondaryIds.map((goalId) => getPlanningGoal(goalId)?.label ?? goalId).join(" · ")
+            ...(hasLegacySecondary ? {} : {
+              secondaryGoalIds: nextSecondaryIds,
+              secondaryObjective: nextSecondaryIds.map((goalId) => goalId === "other"
+                ? block.secondaryGoalOther?.trim() || "Otro"
+                : getPlanningGoal(goalId)?.label ?? goalId).join(" · ")
+            })
           });
         }} value={hasLegacyPrimary ? "__legacy__" : primaryGoalId}>
           <option value="">Selecciona un objetivo</option>
@@ -8180,122 +8011,97 @@ function PlanningBlockTaxonomyFields({
 }
 
 function PlanningSessionTaxonomyFields({
-  day,
-  onUpdate
+  day, block, onUpdate
 }: {
-  day?: PlanningWeeklyTemplateDay;
+  day: PlanningWeeklyTemplateDay;
+  block: EditablePlanningBlock;
   onUpdate: (updates: Partial<PlanningWeeklyTemplateDay>) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [activeTypeId, setActiveTypeId] = useState<PlanningSessionTypeId | null>(null);
-  const typeId = getPlanningDaySessionTypeId(day);
-  const goalId = day?.sessionGoalId ?? getPlanningSessionGoal(typeId, day?.sessionGoal)?.id;
-  const hasLegacyType = Boolean(day?.sessionType && !getPlanningSessionType(day.sessionType) && !day.sessionTypeId);
-  const hasLegacyGoal = Boolean(day?.sessionGoal && !getPlanningSessionGoal(typeId, day.sessionGoal) && !day.sessionGoalId);
-
-  useEffect(() => {
-    if (!open) return;
-    const closeWithEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        setActiveTypeId(null);
-      }
-    };
-    window.addEventListener("keydown", closeWithEscape);
-    return () => window.removeEventListener("keydown", closeWithEscape);
-  }, [open]);
-
-  const selectGoal = (nextTypeId: PlanningSessionTypeId, nextGoalId: PlanningSessionGoalId) => {
-    const nextType = getPlanningSessionType(nextTypeId);
-    const nextGoal = getPlanningSessionGoal(nextTypeId, nextGoalId);
-    onUpdate({
-      sessionGoal: nextGoalId === "other" ? day?.sessionGoalOther ?? "Otro" : nextGoal?.label ?? "",
-      sessionGoalId: nextGoalId,
-      sessionGoalOther: nextGoalId === "other" ? day?.sessionGoalOther : undefined,
-      sessionType: nextTypeId === "other" ? day?.sessionTypeOther ?? "Otro" : nextType?.label ?? "",
-      sessionTypeId: nextTypeId,
-      sessionTypeOther: nextTypeId === "other" ? day?.sessionTypeOther : undefined
-    });
-    setOpen(false);
-    setActiveTypeId(null);
-  };
+  const typeId = getSessionTypeId(day);
+  const goal = getSessionGoalChoice(day, block);
+  const customGoal = day.sessionGoalId === "other" || goal?.id === "other";
+  const typeOptions = typeId ? planningSessionGoalsByType[typeId] : [];
+  const legacyType = !typeId && Boolean(day.sessionType?.trim());
+  const legacyGoal = Boolean(goal && !goal.id);
 
   return (
-    <div className="relative mt-2">
-      <button aria-expanded={open} aria-haspopup="menu" className="w-full rounded-md border border-line bg-panel/30 px-3 py-2 text-left" onClick={() => { setOpen((current) => !current); setActiveTypeId(typeId ?? null); }} type="button">
-        <span className="block text-xs font-semibold text-ink">{hasLegacyGoal ? day?.sessionGoal : getPlanningDaySessionGoalLabel(day)}</span>
-        <span className="mt-0.5 block text-[11px] text-ink/45">{hasLegacyType ? day?.sessionType : getPlanningDaySessionTypeLabel(day)}</span>
-      </button>
-      {open ? (
-        <div className="absolute left-0 top-full z-30 mt-1 grid max-h-72 w-full min-w-64 overflow-hidden rounded-md border border-line bg-white shadow-xl sm:w-[34rem] sm:grid-cols-2" role="menu">
-          <div className={`${activeTypeId ? "hidden sm:block" : "block"} overflow-y-auto border-line p-2 sm:border-r`}>
-            <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-ink/40">Seleccionar tipo</p>
-            {planningSessionTypeOptions.map((type) => (
-              <button className={`flex w-full items-center justify-between rounded px-2 py-2 text-left text-sm font-semibold ${activeTypeId === type.id ? "bg-mint text-moss" : "text-ink hover:bg-panel"}`} key={type.id} onClick={() => setActiveTypeId(type.id)} onMouseEnter={() => setActiveTypeId(type.id)} role="menuitem" type="button"><span>{type.label}</span><span aria-hidden>›</span></button>
-            ))}
-          </div>
-          <div className={`${activeTypeId ? "block" : "hidden sm:block"} overflow-y-auto p-2`}>
-            {activeTypeId ? (
-              <>
-                <button className="mb-1 w-full rounded px-2 py-2 text-left text-xs font-semibold text-steel sm:hidden" onClick={() => setActiveTypeId(null)} type="button">← Tipos de sesión</button>
-                <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-ink/40">{getPlanningSessionType(activeTypeId)?.label}</p>
-                {planningSessionGoalsByType[activeTypeId].map((goal) => <button className="w-full rounded px-2 py-2 text-left text-sm text-ink hover:bg-panel focus:bg-panel" key={goal.id} onClick={() => selectGoal(activeTypeId, goal.id)} role="menuitem" type="button">{goal.label}</button>)}
-              </>
-            ) : <p className="p-3 text-sm text-ink/45">Selecciona un tipo para ver sus objetivos.</p>}
-          </div>
-        </div>
-      ) : null}
-      {typeId === "other" ? <input aria-label="Otro tipo de sesión" className="mt-2 h-9 w-full rounded border border-line bg-panel/30 px-2 text-xs text-ink" maxLength={80} onChange={(event) => onUpdate({ sessionType: event.target.value, sessionTypeOther: event.target.value })} placeholder="Describe el tipo" value={day?.sessionTypeOther ?? ""} /> : null}
-      {goalId === "other" ? <input aria-label="Otro objetivo de sesión" className="mt-2 h-9 w-full rounded border border-line bg-panel/30 px-2 text-xs text-ink" maxLength={100} onChange={(event) => onUpdate({ sessionGoal: event.target.value, sessionGoalOther: event.target.value })} placeholder="Describe el objetivo" value={day?.sessionGoalOther ?? ""} /> : null}
+    <div className="mt-1 grid gap-1">
+      <label className="text-xs font-semibold text-ink/70">
+        Tipo de entrenamiento
+        <select
+          className="mt-0.5 h-8 w-full rounded border border-line bg-panel/30 px-2 text-xs text-ink"
+          required
+          value={typeId ?? (legacyType ? "__legacy__" : "")}
+          onChange={(event) => {
+            const nextType = getPlanningSessionType(event.target.value);
+            if (!nextType) return;
+            const compatibleGoal = nextType.id !== typeId && goal?.id
+              ? getPlanningSessionGoal(nextType.id, goal.id)
+              : undefined;
+            onUpdate({
+              sessionType: nextType.id === "other" ? "" : nextType.label,
+              sessionTypeId: nextType.id,
+              sessionTypeOther: undefined,
+              sessionGoal: compatibleGoal && !goal?.inherited ? day.sessionGoal : undefined,
+              sessionGoalId: compatibleGoal && !goal?.inherited ? compatibleGoal.id : undefined,
+              sessionGoalOther: compatibleGoal?.id === "other" ? day.sessionGoalOther : undefined
+            });
+          }}
+        >
+          <option value="" disabled>Selecciona un tipo</option>
+          {legacyType ? <option value="__legacy__">{day.sessionType}</option> : null}
+          {planningSessionTypeOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+        </select>
+      </label>
+      {typeId === "other" ? <input aria-label="Otro tipo de sesión" className="h-9 w-full rounded border border-line bg-panel/30 px-2 text-xs text-ink" maxLength={80} onChange={(event) => onUpdate({ sessionType: event.target.value, sessionTypeOther: event.target.value })} placeholder="Describe el tipo" required value={day.sessionTypeOther ?? day.sessionType} /> : null}
+      <label className="text-xs font-semibold text-ink/70">
+        Objetivo principal
+        <select
+          className="mt-0.5 h-8 w-full rounded border border-line bg-panel/30 px-2 text-xs text-ink"
+          disabled={!typeId && !legacyGoal}
+          required
+          value={customGoal ? "other" : goal?.id ?? (legacyGoal ? "__legacy__" : "")}
+          onChange={(event) => {
+            const nextGoal = event.target.value === "other"
+              ? { id: "other" as const, label: "Otro" }
+              : getPlanningSessionGoal(typeId, event.target.value);
+            if (!nextGoal) return;
+            onUpdate({
+              sessionGoal: nextGoal.id === "other" ? "" : nextGoal.label,
+              sessionGoalId: nextGoal.id,
+              sessionGoalOther: undefined
+            });
+          }}
+        >
+          <option disabled value="">Selecciona un objetivo</option>
+          {legacyGoal ? <option value="__legacy__">{goal?.label}</option> : null}
+          {typeOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+          {typeId && !typeOptions.some((option) => option.id === "other") ? <option value="other">Otro objetivo</option> : null}
+        </select>
+      </label>
+      {goal?.inherited ? <p className="text-xs text-ink/55">Heredado del mesociclo</p> : null}
+      {customGoal ? <input aria-label="Otro objetivo de sesión" className="h-9 w-full rounded border border-line bg-panel/30 px-2 text-xs text-ink" maxLength={100} onChange={(event) => onUpdate({ sessionGoal: event.target.value, sessionGoalOther: event.target.value })} placeholder="Describe el objetivo" required value={day.sessionGoalOther ?? goal?.label ?? ""} /> : null}
     </div>
   );
 }
 
-function PlanningPrescriptionRow({
-  defaults,
-  label,
-  onUpdate
-}: {
-  defaults: PlanningPrescriptionDefault;
-  label: string;
-  onUpdate: (updates: Partial<PlanningPrescriptionDefault>) => void;
-}) {
-  const effortScale = defaults.effortScale ?? "rir";
-  const effortMin = effortScale === "rpe" ? defaults.rpeMin ?? "" : defaults.rirMin;
-  const effortMax = effortScale === "rpe" ? defaults.rpeMax ?? "" : defaults.rirMax;
-  const reference = getPrescriptionRange(defaults.seriesReferenceMin ?? "", defaults.seriesReferenceMax ?? "");
-  const compactInput = "h-9 min-w-0 rounded border border-line bg-panel/30 px-2 text-center text-sm text-ink";
-  return (
-    <article className="rounded-md border border-line bg-white p-3">
-      <div className="grid gap-3 xl:grid-cols-[110px_minmax(105px,0.75fr)_minmax(145px,1fr)_minmax(190px,1.2fr)_minmax(150px,1fr)] xl:items-end">
-        <p className="text-xs font-semibold uppercase tracking-wide text-moss xl:self-center">{label}</p>
-        <label className="text-xs font-semibold text-ink/55">Series
-          <input className={`${compactInput} mt-1 w-full`} inputMode="numeric" onChange={(event) => onUpdate({ sets: event.target.value })} value={defaults.sets} />
-          {reference ? <span className="mt-1 block text-[10px] font-normal text-ink/40">Rango habitual {reference}</span> : null}
-        </label>
-        <fieldset><legend className="text-xs font-semibold text-ink/55">Reps</legend><div className="mt-1 grid grid-cols-[1fr_auto_1fr] items-center gap-1"><input aria-label={`${label}: repeticiones mínimas`} className={compactInput} onChange={(event) => onUpdate({ repsMin: event.target.value })} value={defaults.repsMin} /><span className="text-ink/35">–</span><input aria-label={`${label}: repeticiones máximas`} className={compactInput} onChange={(event) => onUpdate({ repsMax: event.target.value })} value={defaults.repsMax} /></div></fieldset>
-        <fieldset><legend className="text-xs font-semibold text-ink/55">Esfuerzo</legend><div className="mt-1 grid grid-cols-[72px_1fr_auto_1fr] items-center gap-1"><select aria-label={`${label}: escala de esfuerzo`} className={`${compactInput} px-1`} onChange={(event) => onUpdate({ effortScale: event.target.value as PlanningEffortScale })} value={effortScale}><option value="rir">RIR</option><option value="rpe">RPE</option></select><input aria-label={`${label}: esfuerzo mínimo`} className={compactInput} onChange={(event) => onUpdate(effortScale === "rpe" ? { rpeMin: event.target.value } : { rirMin: event.target.value })} value={effortMin} /><span className="text-ink/35">–</span><input aria-label={`${label}: esfuerzo máximo`} className={compactInput} onChange={(event) => onUpdate(effortScale === "rpe" ? { rpeMax: event.target.value } : { rirMax: event.target.value })} value={effortMax} /></div></fieldset>
-        <fieldset><legend className="text-xs font-semibold text-ink/55">Descanso</legend><div className="mt-1 grid grid-cols-[1fr_auto_1fr_auto] items-center gap-1"><input aria-label={`${label}: descanso mínimo`} className={compactInput} onChange={(event) => onUpdate({ restMinSeconds: event.target.value })} value={defaults.restMinSeconds} /><span className="text-ink/35">–</span><input aria-label={`${label}: descanso máximo`} className={compactInput} onChange={(event) => onUpdate({ restMaxSeconds: event.target.value })} value={defaults.restMaxSeconds} /><span className="text-xs text-ink/45">s</span></div></fieldset>
-      </div>
-    </article>
-  );
-}
-
 function PlanningWizard({
+  assessmentToday,
+  scheduledAssessments,
+  setScheduledAssessments,
+  completedScheduledAssessmentIds,
+  scheduledAssessmentFocus,
   blocks,
+  currentWeek,
+  sessions,
   clientName,
   eventName,
   eventType,
-  exerciseSlots,
   newBlock,
-  onAddExerciseSlot,
   onAddBlock,
   onChangeBlockDuration,
   onClose,
-  onCopyBlockConfiguration,
-  onCopyExerciseForward,
-  onCopyExercisesFromBlock,
-  onDeleteExerciseSlot,
+  onCopyBlockWeek,
   onFinish,
   onSetEventName,
   onSetEventType,
@@ -8309,9 +8115,9 @@ function PlanningWizard({
   onSetStep,
   onSetWeeklyFrequency,
   onUpdateBlock,
-  onUpdateDay,
-  onUpdateExerciseSlot,
-  onUpdatePrescription,
+  onAddWeeklySession,
+  onRemoveWeeklySession,
+  onUpdateWeeklySession,
   peakDate,
   planName,
   planningMethod,
@@ -8321,20 +8127,22 @@ function PlanningWizard({
   step,
   weeklyFrequency
 }: {
+  assessmentToday: string;
+  scheduledAssessments: ScheduledAssessment[];
+  setScheduledAssessments: Dispatch<SetStateAction<ScheduledAssessment[]>>;
+  completedScheduledAssessmentIds: ReadonlySet<string>;
+  scheduledAssessmentFocus?: string;
   blocks: PlanningRoadmapBlock[];
+  currentWeek: number | null;
+  sessions: readonly ClientSessionRecord[];
   clientName: string;
   eventName: string;
   eventType: PlanningEventType;
-  exerciseSlots: PlanningExerciseSlot[];
   newBlock: EditablePlanningBlock;
-  onAddExerciseSlot: (dayIndex: number, role: PlanningPrescriptionRole) => void;
   onAddBlock: () => void;
   onChangeBlockDuration: (blockId: string, direction: -1 | 1) => void;
   onClose: () => void;
-  onCopyBlockConfiguration: (sourceIndex: number, targetIndex: number, mode: "week" | "prescription") => void;
-  onCopyExerciseForward: (slotId: string, sourceBlockIndex: number) => void;
-  onCopyExercisesFromBlock: (sourceBlockIndex: number, targetBlockIndex: number) => void;
-  onDeleteExerciseSlot: (slotId: string) => void;
+  onCopyBlockWeek: (sourceIndex: number, targetIndex: number) => void;
   onFinish: () => void;
   onSetEventName: (value: string) => void;
   onSetEventType: (value: PlanningEventType) => void;
@@ -8348,9 +8156,9 @@ function PlanningWizard({
   onSetStep: (value: number) => void;
   onSetWeeklyFrequency: (value: number) => void;
   onUpdateBlock: (blockId: string, updates: Partial<EditablePlanningBlock>) => void;
-  onUpdateDay: (blockId: string, dayIndex: number, updates: Partial<PlanningWeeklyTemplateDay>) => void;
-  onUpdateExerciseSlot: (slotId: string, blockId: string, exerciseId: string | null) => void;
-  onUpdatePrescription: (blockId: string, role: PlanningPrescriptionRole, updates: Partial<PlanningPrescriptionDefault>) => void;
+  onAddWeeklySession: (blockId: string, dayIndex: number) => void;
+  onRemoveWeeklySession: (blockId: string, sessionId: string) => void;
+  onUpdateWeeklySession: (blockId: string, sessionId: string, updates: Partial<PlanningWeeklyTemplateDay>) => void;
   peakDate: string;
   planName: string;
   planningMethod: PlanningMethod;
@@ -8361,20 +8169,13 @@ function PlanningWizard({
   weeklyFrequency: number;
 }) {
   const totalWeeks = blocks.reduce((total, block) => total + block.durationWeeks, 0);
-  const canContinue = step !== 1 || blocks.length > 0;
-
-  useEffect(() => {
-    if (step !== 3) return;
-    blocks.forEach((block) => {
-      const preset = getPrescriptionPreset(block.phaseId, getBlockPrimaryGoalId(block));
-      if (!preset) return;
-      const rolesAreEmpty = planningPrescriptionRoles.every((role) => isPrescriptionDefaultEmpty(getBlockPrescriptionDefault(block, role.id)));
-      if (!rolesAreEmpty) return;
-      onUpdateBlock(block.id, {
-        prescriptionDefaults: Object.fromEntries(planningPrescriptionRoles.map((role) => [role.id, getPrescriptionFromPreset(role.id, block)])) as Partial<Record<PlanningPrescriptionRole, PlanningPrescriptionDefault>>
-      });
-    });
-  }, [blocks, onUpdateBlock, step]);
+  const [selectedDays, setSelectedDays] = useState<Record<string, number>>({});
+  const incompleteBlocks = blocks.filter((block) => !getDefinedBlockGoal(block));
+  const incompleteSessions = blocks.reduce((count, block) => count + getWeeklyGuideRows(block.weeklyTemplate)
+    .filter((day) => getMissingSessionFields(day, block).length > 0).length, 0);
+  const blockStepValid = blocks.length > 0 && incompleteBlocks.length === 0;
+  const scheduledDatesValid = scheduledAssessments.every((item) => isScheduledAssessmentDate(item.date));
+  const canContinue = step === 1 ? blockStepValid && scheduledDatesValid : step === 2 ? incompleteSessions === 0 : true;
 
   return (
     <div className="assessment-modal-overlay" onClick={onClose} role="presentation">
@@ -8387,10 +8188,10 @@ function PlanningWizard({
             </div>
             <button aria-label="Cerrar asistente" className="grid size-9 place-items-center rounded-md border border-line bg-panel text-ink/65" onClick={onClose} type="button"><X size={16} /></button>
           </div>
-          <ol className="mt-4 grid grid-cols-6 gap-1" aria-label="Progreso de configuración">
+          <ol className="mt-4 grid grid-cols-4 gap-1" aria-label="Progreso de configuración">
             {planningWizardSteps.map((label, index) => (
               <li className={`min-w-0 rounded-md border px-2 py-2 text-center text-[10px] font-semibold sm:text-xs ${index === step ? "border-moss bg-mint text-moss" : index < step ? "border-steel/25 bg-sky text-steel" : "border-line bg-panel/40 text-ink/40"}`} key={label}>
-                <span className="hidden sm:inline">{label}</span><span className="sm:hidden">{index + 1}</span>
+                <span aria-current={index === step ? "step" : undefined}>{label}</span>
               </li>
             ))}
           </ol>
@@ -8439,12 +8240,21 @@ function PlanningWizard({
                     <div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold uppercase text-moss">Mesociclo {index + 1}</p><span className="text-xs font-semibold text-ink/45">Semanas {block.startWeek}-{block.endWeek}</span></div>
                     <label className="mt-2 block space-y-1 text-xs font-semibold text-ink/60">Nombre<input className="h-10 w-full rounded-md border border-line bg-white px-3 font-semibold text-ink" onChange={(event) => onUpdateBlock(block.id, { name: event.target.value })} value={block.name} /></label>
                     <div className="mt-2 grid gap-2 sm:grid-cols-2"><PlanningBlockTaxonomyFields block={block} onUpdate={(updates) => onUpdateBlock(block.id, updates)} /></div>
+                    <div className="mt-2">
+                      <PlanningProgressionFields goal={getBlockPrimaryGoalId(block)} ids={block.progressionStrategyIds}
+                        onChange={(progressionStrategyIds) => onUpdateBlock(block.id, { progressionStrategyIds })} />
+                    </div>
                     <details className="mt-2 rounded-md border border-line bg-white/60 px-3 py-2"><summary className="cursor-pointer text-xs font-semibold text-ink/55">Notas opcionales</summary><textarea className="mt-2 min-h-16 w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink" onChange={(event) => onUpdateBlock(block.id, { notes: event.target.value })} value={block.notes} /></details>
                     <div className="mt-3 flex items-center justify-between gap-2"><span className="text-sm font-semibold text-ink">{block.durationWeeks} semanas</span><div className="flex gap-2"><button className="rounded-md border border-line bg-white px-3 py-1.5 text-xs font-semibold disabled:opacity-40" disabled={block.durationWeeks <= 1} onClick={() => onChangeBlockDuration(block.id, -1)} type="button">− Semana</button><button className="rounded-md border border-moss/25 bg-mint px-3 py-1.5 text-xs font-semibold text-moss" onClick={() => onChangeBlockDuration(block.id, 1)} type="button">+ Semana</button></div></div>
                   </article>
                 ))}
               </div>
               <section className="rounded-md border border-dashed border-line p-3"><p className="text-sm font-semibold text-ink">Añadir mesociclo</p><div className="mt-2 grid gap-2 sm:grid-cols-[1fr_140px_auto]"><input className="h-10 rounded-md border border-line bg-white px-3 text-sm text-ink" onChange={(event) => onSetNewBlock((block) => ({ ...block, name: event.target.value }))} value={newBlock.name} /><select className="h-10 rounded-md border border-line bg-white px-2 text-sm text-ink" onChange={(event) => onSetNewBlock((block) => ({ ...block, durationWeeks: Number(event.target.value) }))} value={newBlock.durationWeeks}>{Array.from({ length: 12 }, (_, index) => index + 1).map((weeks) => <option key={weeks} value={weeks}>{weeks} sem.</option>)}</select><button className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white" onClick={onAddBlock} type="button">Añadir</button></div></section>
+              <ScheduledAssessmentFields
+                items={scheduledAssessments} setItems={setScheduledAssessments} blocks={blocks}
+                completedIds={completedScheduledAssessmentIds} today={assessmentToday}
+                createId={createPlanningLocalId} focusId={scheduledAssessmentFocus}
+              />
             </div>
           ) : null}
 
@@ -8452,173 +8262,106 @@ function PlanningWizard({
             <div className="grid gap-4">
               <div><h3 className="text-xl font-semibold text-ink">¿Cómo se organiza una semana tipo?</h3><p className="mt-1 text-sm text-ink/55">Los días vacíos son descanso. La frecuencia es una referencia y no bloquea decisiones.</p></div>
               {blocks.map((block, blockIndex) => {
-                const configuredCount = (block.weeklyTemplate ?? []).filter((day) => Boolean(day.sessionName.trim() || day.sessionType.trim() || day.sessionGoal?.trim())).length;
+                const weeklyRows = getWeeklyGuideRows(block.weeklyTemplate);
+                const configuredCount = weeklyRows.length;
+                const dayIndex = selectedDays[block.id] ?? 0;
+                const days = getWeeklyGuideDays(weeklyRows);
+                const day = days[dayIndex];
+                const weekNumber = getPlanningDisplayWeek(block, currentWeek);
                 const exceedsFrequency = configuredCount > weeklyFrequency;
                 return <section className="rounded-md border border-line bg-panel/25 p-3" key={block.id}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div><h4 className="font-semibold text-ink">{block.name}</h4><p className="mt-1 text-xs text-ink/50">Frecuencia prevista: {weeklyFrequency} sesiones/semana</p><p className={`mt-0.5 text-xs font-semibold ${configuredCount === weeklyFrequency ? "text-moss" : exceedsFrequency ? "text-clay" : "text-steel"}`}>Configuradas: {configuredCount} de {weeklyFrequency}</p>{exceedsFrequency ? <p className="mt-1 text-xs text-clay">Has configurado {configuredCount} sesiones, pero la frecuencia prevista es {weeklyFrequency}.</p> : null}</div>
-                    {blockIndex > 0 ? <button className="text-xs font-semibold text-moss" onClick={() => onCopyBlockConfiguration(blockIndex - 1, blockIndex, "week")} type="button">Copiar semana anterior</button> : null}
+                    {blockIndex > 0 ? <button className="text-xs font-semibold text-moss" onClick={() => onCopyBlockWeek(blockIndex - 1, blockIndex)} type="button">Copiar semana anterior</button> : null}
                   </div>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{planningWeekdayLabels.map((day, dayIndex) => {
-                    const value = block.weeklyTemplate?.find((item) => item.dayIndex === dayIndex);
-                    const hasSession = Boolean(value && (value.sessionName.trim() || value.sessionType.trim() || value.sessionGoal?.trim() || value.notes.trim()));
-                    return <article className="rounded-md border border-line bg-white p-3" key={day}>
-                      <div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold uppercase tracking-wide text-ink/50">{day}</p>{hasSession ? <button className="text-xs font-semibold text-ink/45 hover:text-clay" onClick={() => onUpdateDay(block.id, dayIndex, { notes: "", sessionGoal: "", sessionGoalId: undefined, sessionGoalOther: undefined, sessionName: "", sessionType: "", sessionTypeId: undefined, sessionTypeOther: undefined })} type="button">Quitar</button> : null}</div>
-                      {hasSession ? <><input aria-label={`${day}: nombre de sesión`} className="mt-2 h-9 w-full rounded border border-line bg-panel/30 px-2 text-sm font-semibold text-ink" onChange={(event) => onUpdateDay(block.id, dayIndex, { sessionName: event.target.value })} placeholder="Nombre de sesión" value={value?.sessionName ?? ""} /><PlanningSessionTaxonomyFields day={value} onUpdate={(updates) => onUpdateDay(block.id, dayIndex, updates)} /><input aria-label={`${day}: notas opcionales`} className="mt-2 h-9 w-full rounded border border-line bg-panel/30 px-2 text-xs text-ink" onChange={(event) => onUpdateDay(block.id, dayIndex, { notes: event.target.value })} placeholder="Notas opcionales" value={value?.notes ?? ""} /></> : <div className="mt-3"><p className="text-sm text-ink/45">Descanso / Sin sesión</p><button className="mt-3 rounded-md border border-line bg-panel/35 px-3 py-2 text-xs font-semibold text-steel" onClick={() => onUpdateDay(block.id, dayIndex, { sessionName: "Nueva sesión" })} type="button">+ Añadir sesión</button></div>}
-                    </article>;
-                  })}</div>
+                  <div className="mt-3 grid grid-cols-7 gap-1" role="group" aria-label={`Días de ${block.name}`}>
+                    {days.map(({ label, initial, sessions }, index) => {
+                      const count = sessions.length;
+                      return (
+                        <button aria-label={`${label}, ${count} ${count === 1 ? "sesión" : "sesiones"}`} aria-pressed={dayIndex === index}
+                          className={`min-w-0 rounded-md border py-1 text-sm font-semibold ${dayIndex === index ? "border-moss bg-mint text-moss" : "border-line bg-white text-ink/70"}`}
+                          key={label} onClick={() => setSelectedDays((current) => ({ ...current, [block.id]: index }))} type="button">
+                          {initial}
+                          <span aria-hidden="true" className={`mx-auto mt-0.5 block size-1 rounded-full ${count ? "bg-moss" : "bg-transparent"}`} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <h5 className="text-sm font-semibold text-ink">{day.label} <span className="text-xs font-medium text-ink/55">· Semana {weekNumber}</span></h5>
+                    <button className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-steel" onClick={() => onAddWeeklySession(block.id, dayIndex)} type="button">Añadir sesión</button>
+                  </div>
+                  <div className="mt-2 grid min-w-0 items-start gap-3 xl:grid-cols-2">
+                    {day.sessions.map((row, index) => (
+                      <fieldset className="min-w-0 rounded-md border border-line p-3" key={row.id}>
+                        <legend className="px-1 text-xs font-semibold text-ink/60">
+                          <span className="mr-2">Sesión {index + 1}</span>
+                          <PlanningSessionStatus session={findLinkedPlanningSession(sessions, createPlanningOrigin(block, weekNumber, row))} />
+                        </legend>
+                        <div className="grid min-w-0 gap-2 md:grid-cols-2">
+                          <div className="min-w-0">
+                            <label className="block text-xs font-semibold text-ink/70">
+                              Nombre de sesión
+                              <input aria-label={`${day.label}, sesión ${index + 1}, nombre`} className="mt-1 h-9 w-full rounded border border-line bg-panel/30 px-2 text-sm text-ink" onChange={(event) => onUpdateWeeklySession(block.id, row.id, { sessionName: event.target.value })} required value={row.sessionName} />
+                            </label>
+                            <PlanningSessionTaxonomyFields block={block} day={row} onUpdate={(updates) => onUpdateWeeklySession(block.id, row.id, updates)} />
+                            {getMissingSessionFields(row, block).length > 0 ? <p className="mt-1 text-xs text-clay">Falta {getMissingSessionFields(row, block).join(", ")}.</p> : null}
+                          </div>
+                          <div className="flex min-w-0 flex-col gap-2">
+                            <label className="block text-xs font-semibold text-ink/70">
+                              Énfasis
+                              <textarea rows={2} className="mt-1 block w-full rounded border border-line bg-panel/30 px-2 py-1 text-xs text-ink" onChange={(event) => onUpdateWeeklySession(block.id, row.id, { ...getWeeklyGuideText(row), emphasis: event.target.value, guidance: undefined })} value={getWeeklyGuideText(row).emphasis} />
+                            </label>
+                            <label className="block text-xs font-semibold text-ink/70">
+                              Observaciones
+                              <textarea rows={2} className="mt-1 block w-full rounded border border-line bg-panel/30 px-2 py-1 text-xs text-ink" onChange={(event) => onUpdateWeeklySession(block.id, row.id, { ...getWeeklyGuideText(row), notes: event.target.value, guidance: undefined })} value={getWeeklyGuideText(row).notes} />
+                            </label>
+                            <button className="self-end text-xs font-semibold text-ink/55 hover:text-clay" onClick={() => onRemoveWeeklySession(block.id, row.id)} type="button">Quitar sesión</button>
+                          </div>
+                        </div>
+                      </fieldset>
+                    ))}
+                  </div>
                 </section>;
               })}
             </div>
           ) : null}
 
           {step === 3 ? (
-            <div className="grid gap-4"><div><h3 className="text-xl font-semibold text-ink">Prescripción por defecto</h3><p className="mt-1 text-sm text-ink/55">Una propuesta inicial editable por rol. Cada ejercicio podrá personalizarse después.</p></div>{blocks.map((block, blockIndex) => { const preset = getPrescriptionPreset(block.phaseId, getBlockPrimaryGoalId(block)); return <section className="rounded-md border border-line bg-panel/25 p-3" key={block.id}><div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-ink">{block.name}</h4><p className="mt-1 text-xs font-semibold text-steel">{preset ? `Propuesta inicial basada en fase y objetivo · ${preset.label}` : block.phaseId === "deload" ? "Sin propuesta automática · ajusta respecto al bloque anterior" : "Sin propuesta automática para este objetivo"}</p></div><div className="flex flex-wrap gap-3">{preset ? <button className="text-xs font-semibold text-moss" onClick={() => onUpdateBlock(block.id, { prescriptionDefaults: Object.fromEntries(planningPrescriptionRoles.map((role) => [role.id, getPrescriptionFromPreset(role.id, block)])) as Partial<Record<PlanningPrescriptionRole, PlanningPrescriptionDefault>> })} type="button">Restaurar propuesta</button> : null}{blockIndex > 0 ? <button className="text-xs font-semibold text-moss" onClick={() => onCopyBlockConfiguration(blockIndex - 1, blockIndex, "prescription")} type="button">Copiar anterior</button> : null}<button className="text-xs font-semibold text-steel" onClick={() => blocks.forEach((candidate, index) => index > blockIndex && onCopyBlockConfiguration(blockIndex, index, "prescription"))} type="button">Aplicar al resto</button></div></div><div className="mt-3 grid gap-2">{planningPrescriptionRoles.map((role) => <PlanningPrescriptionRow defaults={getBlockPrescriptionDefault(block, role.id)} key={role.id} label={role.label} onUpdate={(updates) => onUpdatePrescription(block.id, role.id, updates)} />)}</div></section>; })}</div>
-          ) : null}
-
-          {step === 4 ? (
-            <PlanningExerciseMatrix
-              blocks={blocks}
-              exerciseSlots={exerciseSlots}
-              onAddSlot={onAddExerciseSlot}
-              onCopyForward={onCopyExerciseForward}
-              onCopyFromBlock={onCopyExercisesFromBlock}
-              onDeleteSlot={onDeleteExerciseSlot}
-              onUpdateSlot={onUpdateExerciseSlot}
-            />
-          ) : null}
-
-          {step === 5 ? (
-            <div className="grid gap-4"><div><h3 className="text-xl font-semibold text-ink">Revisa la planificación</h3><p className="mt-1 text-sm text-ink/55">Comprueba la estructura antes de volver al timeline.</p></div><section className="highlight-summary-card rounded-md p-4"><p className="text-xs font-semibold uppercase text-blue-300">Plan</p><h4 className="mt-1 text-lg font-semibold text-white">{planName || "Plan sin nombre"}</h4><p className="mt-1 text-sm text-white/65">{getPlanningMethodLabel(planningMethod)} · {totalWeeks} semanas · {weeklyFrequency} sesiones/semana</p></section><div className="grid gap-3 md:grid-cols-2">{blocks.map((block, index) => { const activeDayIndexes = new Set(blocks.flatMap((candidate) => (candidate.weeklyTemplate ?? []).filter((day) => day.sessionName.trim()).map((day) => day.dayIndex))); const activeSlots = exerciseSlots.filter((slot) => activeDayIndexes.has(slot.dayIndex)); const exerciseCount = activeSlots.filter((slot) => slot.exerciseByBlock[block.id]).length; const changeCount = index === 0 ? 0 : activeSlots.filter((slot) => (slot.exerciseByBlock[block.id] ?? null) !== (slot.exerciseByBlock[blocks[index - 1].id] ?? null)).length; const secondaryGoals = getBlockSecondaryGoalLabels(block); return <article className="rounded-md border border-line bg-panel/30 p-3" key={block.id}><p className="text-xs font-semibold uppercase text-moss">M{index + 1} · {block.durationWeeks} semanas</p><h4 className="mt-1 font-semibold text-ink">{block.name}</h4><p className="mt-1 text-xs font-semibold text-steel">{getBlockPhaseLabel(block)}</p><p className="mt-1 text-sm text-ink/65">{getBlockPrimaryGoalLabel(block)}</p>{secondaryGoals.length > 0 ? <p className="mt-1 text-xs text-ink/50">Secundarios: {secondaryGoals.join(" · ")}</p> : null}<div className="mt-3 flex flex-wrap gap-1.5">{planningPrescriptionRoles.map((role) => <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/55" key={role.id}>{role.label}: {getPrescriptionDefaultSummary(getBlockPrescriptionDefault(block, role.id))}</span>)}</div><p className="mt-3 text-xs leading-relaxed text-ink/50">Semana tipo: {(block.weeklyTemplate ?? []).map((day) => `${planningWeekdayLabels[day.dayIndex].slice(0, 1)} · ${getPlanningDaySessionTypeLabel(day)} · ${getPlanningDaySessionGoalLabel(day)}`).join(" · ") || "Sin sesiones tipo"}</p><p className="mt-2 text-xs font-semibold text-steel">Ejercicios: {exerciseCount}{index > 0 ? ` · ${changeCount} cambios` : ""}</p></article>; })}</div></div>
+            <div className="grid gap-4">
+              <h3 className="text-xl font-semibold text-ink">Revisa la planificación</h3>
+              <section className="highlight-summary-card rounded-md p-4">
+                <h4 className="text-lg font-semibold text-white">{planName || "Plan sin nombre"}</h4>
+                <p className="mt-1 text-sm text-white/65">{getPlanningMethodLabel(planningMethod)} · {totalWeeks} semanas · {weeklyFrequency} sesiones/semana</p>
+              </section>
+              <div className="grid gap-3 md:grid-cols-2">
+                {blocks.map((block) => (
+                  <article className="min-w-0 rounded-md border border-line bg-panel/30 p-3" key={block.id}>
+                    <h4 className="font-semibold text-ink">{block.name}</h4>
+                    <p className="mt-1 text-xs text-steel">{block.durationWeeks} semanas · {getBlockPhaseLabel(block)}</p>
+                    <p className="mt-1 text-sm text-ink/75">{getBlockPrimaryGoalLabel(block)}</p>
+                    {getBlockSecondaryGoalLabels(block).length > 0 ? <p className="mt-1 text-xs text-ink/55">Secundarios · {getBlockSecondaryGoalLabels(block).join(" · ")}</p> : null}
+                    <PlanningWeekSummary block={block} currentWeek={currentWeek} sessions={sessions} />
+                  </article>
+                ))}
+              </div>
+              <ScheduledAssessmentSummary items={scheduledAssessments} blocks={blocks} completedIds={completedScheduledAssessmentIds} today={assessmentToday} />
+            </div>
           ) : null}
         </div>
 
-        <footer className="assessment-modal-footer flex items-center justify-between gap-3 px-4 py-4 sm:px-6"><button className="rounded-md border border-line bg-white px-4 py-2 text-sm font-semibold text-ink/65 disabled:opacity-40" disabled={step === 0} onClick={() => onSetStep(Math.max(0, step - 1))} type="button">Atrás</button>{step < planningWizardSteps.length - 1 ? <button className="rounded-md bg-ink px-5 py-2 text-sm font-semibold text-white disabled:opacity-40" disabled={!canContinue} onClick={() => onSetStep(step + 1)} type="button">Continuar</button> : <button className="rounded-md bg-ink px-5 py-2 text-sm font-semibold text-white" onClick={onFinish} type="button">Guardar planificación</button>}</footer>
+        <footer className="assessment-modal-footer flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <button className="rounded-md border border-line bg-white px-4 py-2 text-sm font-semibold text-ink/65 disabled:opacity-40" disabled={step === 0} onClick={() => onSetStep(step - 1)} type="button">Atrás</button>
+          {step === 1 && !blockStepValid ? <p className="flex-1 text-xs text-clay" role="status">{blocks.length === 0 ? "Añade un mesociclo." : "Define el objetivo principal de cada mesociclo."}</p> : null}
+          {step === 1 && !scheduledDatesValid ? <p className="flex-1 text-xs text-clay" role="status">Indica la fecha de cada valoración programada.</p> : null}
+          {step === 2 && incompleteSessions > 0 ? <p className="flex-1 text-xs text-clay" role="status">Completa nombre, tipo y objetivo en las sesiones marcadas.</p> : null}
+          {step < planningWizardSteps.length - 1 ? (
+            <button className="rounded-md bg-ink px-5 py-2 text-sm font-semibold text-white disabled:opacity-40" disabled={!canContinue} onClick={() => onSetStep(step + 1)} type="button">Continuar</button>
+          ) : (
+            <button className="rounded-md bg-ink px-5 py-2 text-sm font-semibold text-white disabled:opacity-40" disabled={!blockStepValid || !scheduledDatesValid || incompleteSessions > 0} onClick={onFinish} type="button">Guardar planificación</button>
+          )}
+        </footer>
       </section>
-    </div>
-  );
-}
-
-function PlanningExerciseCell({
-  blockIndex,
-  changed,
-  exerciseId,
-  onChange,
-  onCopyForward,
-  showCopyForward
-}: {
-  blockIndex: number;
-  changed: boolean;
-  exerciseId: string | null;
-  onChange: (exerciseId: string | null) => void;
-  onCopyForward: () => void;
-  showCopyForward: boolean;
-}) {
-  const selectedExercise = exerciseId ? getExerciseById(exerciseId) : null;
-  const [query, setQuery] = useState("");
-  const matches = searchExercises(query).slice(0, 8);
-
-  return (
-    <div className={`min-w-44 rounded-md border p-2 ${changed ? "border-steel/50 bg-sky/35" : "border-line bg-white"}`}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] font-semibold uppercase text-ink/40">M{blockIndex + 1}</span>
-        {changed ? <span className="text-[10px] font-semibold text-steel">Cambio</span> : null}
-      </div>
-      <input
-        className="mt-1 h-8 w-full rounded border border-line bg-panel/30 px-2 text-xs text-ink"
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder={selectedExercise?.name ?? "Buscar ejercicio"}
-        value={query}
-      />
-      <select
-        aria-label={`Ejercicio M${blockIndex + 1}`}
-        className="mt-1 h-9 w-full rounded border border-line bg-white px-2 text-xs font-semibold text-ink"
-        onChange={(event) => { onChange(event.target.value || null); setQuery(""); }}
-        value={exerciseId ?? ""}
-      >
-        <option value="">Sin ejercicio</option>
-        {selectedExercise && !matches.some((exercise) => exercise.id === selectedExercise.id) ? <option value={selectedExercise.id}>{selectedExercise.name}</option> : null}
-        {matches.map((exercise) => <option key={exercise.id} value={exercise.id}>{exercise.name}</option>)}
-      </select>
-      {showCopyForward && exerciseId ? <button className="mt-1 text-[11px] font-semibold text-moss" onClick={onCopyForward} type="button">Copiar hacia delante</button> : null}
-    </div>
-  );
-}
-
-function PlanningExerciseMatrix({
-  blocks,
-  exerciseSlots,
-  onAddSlot,
-  onCopyForward,
-  onCopyFromBlock,
-  onDeleteSlot,
-  onUpdateSlot
-}: {
-  blocks: PlanningRoadmapBlock[];
-  exerciseSlots: PlanningExerciseSlot[];
-  onAddSlot: (dayIndex: number, role: PlanningPrescriptionRole) => void;
-  onCopyForward: (slotId: string, sourceBlockIndex: number) => void;
-  onCopyFromBlock: (sourceBlockIndex: number, targetBlockIndex: number) => void;
-  onDeleteSlot: (slotId: string) => void;
-  onUpdateSlot: (slotId: string, blockId: string, exerciseId: string | null) => void;
-}) {
-  const [onlyChanges, setOnlyChanges] = useState(false);
-  const [mobileBlockId, setMobileBlockId] = useState(blocks[0]?.id ?? "");
-  const [newRoleByDay, setNewRoleByDay] = useState<Record<number, PlanningPrescriptionRole>>({});
-  const roleOrder = new Map(planningPrescriptionRoles.map((role, index) => [role.id, index]));
-  const sortSlots = (first: PlanningExerciseSlot, second: PlanningExerciseSlot) =>
-    (roleOrder.get(first.role) ?? 0) - (roleOrder.get(second.role) ?? 0) || first.order - second.order;
-  const configuredDayIndexes = planningWeekdayLabels
-    .map((_, dayIndex) => dayIndex)
-    .filter((dayIndex) => blocks.some((block) => block.weeklyTemplate?.some((day) => day.dayIndex === dayIndex && day.sessionName.trim())));
-  const activeExerciseSlots = exerciseSlots.filter((slot) => configuredDayIndexes.includes(slot.dayIndex));
-  const visibleSlots = activeExerciseSlots.filter((slot) => {
-    if (!onlyChanges) return true;
-    return blocks.some((block, index) => index > 0 && (slot.exerciseByBlock[block.id] ?? null) !== (slot.exerciseByBlock[blocks[index - 1].id] ?? null));
-  });
-  const activeMobileBlockIndex = Math.max(0, blocks.findIndex((block) => block.id === mobileBlockId));
-  const activeMobileBlock = blocks[activeMobileBlockIndex] ?? blocks[0];
-  const roleLabel = (role: PlanningPrescriptionRole) => planningPrescriptionRoles.find((item) => item.id === role)?.label ?? role;
-  const getSessionLabel = (dayIndex: number) => {
-    const day = blocks.flatMap((block) => block.weeklyTemplate ?? []).find((item) => item.dayIndex === dayIndex && item.sessionName.trim());
-    return `${planningWeekdayLabels[dayIndex]}${day ? ` · ${day.sessionName}` : ""}`;
-  };
-  const getSlotLabel = (slot: PlanningExerciseSlot) => {
-    const sameRole = exerciseSlots.filter((candidate) => candidate.dayIndex === slot.dayIndex && candidate.role === slot.role).sort((a, b) => a.order - b.order);
-    return `${roleLabel(slot.role)} ${sameRole.findIndex((candidate) => candidate.id === slot.id) + 1}`;
-  };
-
-  if (configuredDayIndexes.length === 0) {
-    return <div className="rounded-md border border-dashed border-line bg-panel/30 p-5"><h3 className="font-semibold text-ink">Ejercicios</h3><p className="mt-1 text-sm text-ink/55">Configura primero al menos una sesión en la semana tipo.</p></div>;
-  }
-
-  return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h3 className="text-xl font-semibold text-ink">Evolución de ejercicios</h3><p className="mt-1 text-sm text-ink/55">Configura M1, copia lo repetido y modifica solo las excepciones.</p></div>
-        <label className="flex items-center gap-2 rounded-md border border-line bg-white px-3 py-2 text-sm font-semibold text-ink/65"><input checked={onlyChanges} onChange={(event) => setOnlyChanges(event.target.checked)} type="checkbox" />Solo cambios</label>
-      </div>
-      {activeExerciseSlots.length > 0 && blocks.length > 1 ? <button className="w-fit rounded-md border border-moss/25 bg-mint px-3 py-2 text-sm font-semibold text-moss" onClick={() => blocks.slice(1).forEach((_, index) => onCopyFromBlock(0, index + 1))} type="button">Copiar M1 al resto</button> : null}
-
-      <div className="hidden overflow-x-auto rounded-md border border-line md:block">
-        <div style={{ minWidth: `${260 + blocks.length * 210}px` }}>
-          <div className="grid border-b border-line bg-panel/55" style={{ gridTemplateColumns: `260px repeat(${blocks.length}, minmax(190px, 1fr))` }}>
-            <div className="sticky left-0 z-10 bg-panel/95 p-3 text-xs font-semibold uppercase text-ink/45">Sesión / slot</div>
-            {blocks.map((block, index) => <div className="border-l border-line p-3" key={block.id}><p className="text-xs font-semibold text-moss">M{index + 1}</p><p className="truncate text-sm font-semibold text-ink">{block.name}</p>{index > 0 ? <button className="mt-1 text-xs font-semibold text-steel" onClick={() => onCopyFromBlock(index - 1, index)} type="button">Copiar anterior</button> : null}</div>)}
-          </div>
-          {configuredDayIndexes.map((dayIndex) => {
-            const daySlots = visibleSlots.filter((slot) => slot.dayIndex === dayIndex).sort(sortSlots);
-            return <section className="border-b border-line last:border-b-0" key={dayIndex}><div className="bg-panel/35 px-3 py-2 text-xs font-semibold uppercase text-ink/55">{getSessionLabel(dayIndex)}</div>{daySlots.map((slot) => <div className="grid border-t border-line/70" key={slot.id} style={{ gridTemplateColumns: `260px repeat(${blocks.length}, minmax(190px, 1fr))` }}><div className="sticky left-0 z-10 flex items-center justify-between gap-2 bg-white p-3"><div><p className="text-sm font-semibold text-ink">{getSlotLabel(slot)}</p><p className="text-xs text-ink/45">Rol estable del programa</p></div><button aria-label={`Eliminar ${getSlotLabel(slot)}`} className="grid size-8 place-items-center rounded border border-line text-ink/40" onClick={() => onDeleteSlot(slot.id)} type="button"><Trash2 size={14} /></button></div>{blocks.map((block, index) => { const current = slot.exerciseByBlock[block.id] ?? null; const previous = index > 0 ? slot.exerciseByBlock[blocks[index - 1].id] ?? null : null; return <div className="border-l border-line p-2" key={block.id}><PlanningExerciseCell blockIndex={index} changed={index > 0 && current !== previous} exerciseId={current} onChange={(exerciseId) => onUpdateSlot(slot.id, block.id, exerciseId)} onCopyForward={() => onCopyForward(slot.id, index)} showCopyForward={index < blocks.length - 1} /></div>; })}</div>)}{!onlyChanges ? <div className="flex items-center gap-2 border-t border-line/70 p-2"><select className="h-9 rounded border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => setNewRoleByDay((current) => ({ ...current, [dayIndex]: event.target.value as PlanningPrescriptionRole }))} value={newRoleByDay[dayIndex] ?? "principal"}>{planningPrescriptionRoles.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}</select><button className="rounded-md border border-line bg-white px-3 py-2 text-xs font-semibold text-ink" onClick={() => onAddSlot(dayIndex, newRoleByDay[dayIndex] ?? "principal")} type="button">+ Añadir ejercicio</button></div> : null}</section>;
-          })}
-        </div>
-      </div>
-
-      <div className="grid gap-3 md:hidden">
-        <div className="flex gap-2 overflow-x-auto pb-1">{blocks.map((block, index) => <button className={`shrink-0 rounded-md border px-3 py-2 text-xs font-semibold ${activeMobileBlock?.id === block.id ? "border-moss bg-mint text-moss" : "border-line bg-white text-ink/55"}`} key={block.id} onClick={() => setMobileBlockId(block.id)} type="button">M{index + 1}</button>)}</div>
-        {activeMobileBlockIndex > 0 ? <button className="w-fit text-xs font-semibold text-steel" onClick={() => onCopyFromBlock(activeMobileBlockIndex - 1, activeMobileBlockIndex)} type="button">Copiar anterior</button> : null}
-        {configuredDayIndexes.map((dayIndex) => { const daySlots = visibleSlots.filter((slot) => slot.dayIndex === dayIndex).sort(sortSlots); return <section className="rounded-md border border-line bg-panel/25 p-3" key={dayIndex}><h4 className="text-xs font-semibold uppercase text-ink/55">{getSessionLabel(dayIndex)}</h4><div className="mt-2 grid gap-2">{daySlots.map((slot) => { const current = activeMobileBlock ? slot.exerciseByBlock[activeMobileBlock.id] ?? null : null; const previous = activeMobileBlockIndex > 0 ? slot.exerciseByBlock[blocks[activeMobileBlockIndex - 1].id] ?? null : null; return <article className="rounded-md border border-line bg-white p-2" key={slot.id}><div className="mb-2 flex items-center justify-between"><p className="text-sm font-semibold text-ink">{getSlotLabel(slot)}</p><button aria-label={`Eliminar ${getSlotLabel(slot)}`} className="text-ink/40" onClick={() => onDeleteSlot(slot.id)} type="button"><Trash2 size={14} /></button></div>{activeMobileBlock ? <PlanningExerciseCell blockIndex={activeMobileBlockIndex} changed={activeMobileBlockIndex > 0 && current !== previous} exerciseId={current} onChange={(exerciseId) => onUpdateSlot(slot.id, activeMobileBlock.id, exerciseId)} onCopyForward={() => onCopyForward(slot.id, activeMobileBlockIndex)} showCopyForward={activeMobileBlockIndex < blocks.length - 1} /> : null}</article>; })}</div>{!onlyChanges ? <div className="mt-2 flex gap-2"><select className="h-9 min-w-0 flex-1 rounded border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => setNewRoleByDay((current) => ({ ...current, [dayIndex]: event.target.value as PlanningPrescriptionRole }))} value={newRoleByDay[dayIndex] ?? "principal"}>{planningPrescriptionRoles.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}</select><button className="rounded-md border border-line bg-white px-3 text-xs font-semibold text-ink" onClick={() => onAddSlot(dayIndex, newRoleByDay[dayIndex] ?? "principal")} type="button">+ Añadir ejercicio</button></div> : null}</section>; })}
-      </div>
-      {activeExerciseSlots.length === 0 ? <p className="rounded-md border border-dashed border-line p-4 text-sm text-ink/55">Sin estructura de ejercicios configurada.</p> : onlyChanges && visibleSlots.length === 0 ? <p className="rounded-md border border-dashed border-line p-4 text-sm text-ink/55">No hay cambios de ejercicios entre mesociclos.</p> : null}
     </div>
   );
 }
@@ -8631,7 +8374,7 @@ type PlanningExerciseChange = {
 };
 
 function getPlanningActiveDayIndexes(block: EditablePlanningBlock) {
-  return new Set((block.weeklyTemplate ?? []).filter((day) => day.sessionName.trim()).map((day) => day.dayIndex));
+  return new Set(getWeeklyGuideRows(block.weeklyTemplate).map((day) => day.dayIndex));
 }
 
 function getPlanningSets(value: string) {
@@ -8651,12 +8394,16 @@ function getPlanningSlotLabel(slot: PlanningExerciseSlot, slots: PlanningExercis
 
 function PlanningGlobalReview({
   blocks,
+  currentWeek,
+  sessions,
   exerciseSlots,
   onClose,
   planName,
   weeklyFrequency
 }: {
   blocks: PlanningRoadmapBlock[];
+  currentWeek: number | null;
+  sessions: readonly ClientSessionRecord[];
   exerciseSlots: PlanningExerciseSlot[];
   onClose: () => void;
   planName: string;
@@ -8685,7 +8432,7 @@ function PlanningGlobalReview({
 
   const blockReviews = blocks.map((block, blockIndex) => {
     const activeDayIndexes = getPlanningActiveDayIndexes(block);
-    const activeDays = (block.weeklyTemplate ?? []).filter((day) => day.sessionName.trim());
+    const activeDays = getWeeklyGuideRows(block.weeklyTemplate);
     const blockSlots = exerciseSlots.filter((slot) => activeDayIndexes.has(slot.dayIndex) && Boolean(slot.exerciseByBlock[block.id]));
     const roleSeries = Object.fromEntries(planningPrescriptionRoles.map((role) => [role.id, 0])) as Record<PlanningPrescriptionRole, number>;
     const invalidSeriesSlots = blockSlots.filter((slot) => {
@@ -8722,7 +8469,7 @@ function PlanningGlobalReview({
       return counts;
     }, new Map());
     const sessionGoals = activeDays.reduce<Map<string, number>>((counts, day) => {
-      const label = getPlanningDaySessionGoalLabel(day);
+      const label = getPlanningDaySessionGoalLabel(day, block);
       counts.set(label, (counts.get(label) ?? 0) + 1);
       return counts;
     }, new Map());
@@ -8821,8 +8568,9 @@ function PlanningGlobalReview({
             <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">{blockReviews.map((review, index) => <article className="rounded-md border border-line bg-white p-3" key={review.block.id}><p className="text-xs font-semibold text-moss">M{index + 1} · {review.activeDays.length} {review.activeDays.length === 1 ? "sesión" : "sesiones"}</p><div className="mt-2 grid gap-1">{review.sessionTypes.size > 0 ? [...review.sessionTypes.entries()].map(([label, count]) => <div className="flex justify-between gap-2 text-sm" key={label}><span className="text-ink/65">{label}</span><span className="font-semibold text-ink">{count}</span></div>) : <p className="text-sm text-ink/45">Sin configurar</p>}</div>{review.sessionGoals.size > 0 ? <details className="mt-3 border-t border-line pt-2"><summary className="cursor-pointer text-xs font-semibold text-steel">Objetivos de sesión</summary><div className="mt-2 grid gap-1">{[...review.sessionGoals.entries()].map(([label, count]) => <div className="flex justify-between gap-2 text-xs" key={label}><span className="text-ink/55">{label}</span><span className="font-semibold text-ink/70">{count}</span></div>)}</div></details> : null}</article>)}</div>
           </section>
 
-          <section className="rounded-md border border-line bg-white p-4">
-            <h3 className="font-semibold text-ink">Prescripción por rol</h3>
+          {blocks.some((block) => Object.values(block.prescriptionDefaults ?? {}).some(hasPrescriptionValues)) ? (
+          <details className="rounded-md border border-line bg-white p-4">
+            <summary className="cursor-pointer font-semibold text-ink">Prescripción histórica por rol</summary>
             <p className="mt-1 text-xs text-ink/50">Comparación de series, repeticiones, RIR y descanso configurados. No representa intensidad externa.</p>
             <div className="mt-3 overflow-x-auto rounded-md border border-line">
               <div style={{ minWidth: `${190 + blocks.length * 170}px` }}>
@@ -8830,28 +8578,159 @@ function PlanningGlobalReview({
                 {planningPrescriptionRoles.map((role) => <details className="border-t border-line" key={role.id} open={role.id === "principal"}><summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-ink">{role.label}</summary><div className="grid border-t border-line/70" style={{ gridTemplateColumns: `190px repeat(${blocks.length}, minmax(160px, 1fr))` }}><div className="p-3 text-xs text-ink/50">Series · Reps · RIR · Descanso</div>{blocks.map((block) => { const defaults = getBlockPrescriptionDefault(block, role.id); return <div className="border-l border-line p-3 text-xs font-semibold text-ink/65" key={block.id}>{getPrescriptionDefaultSummary(defaults)}</div>; })}</div></details>)}
               </div>
             </div>
-          </section>
+          </details>
+          ) : null}
 
-          <section className="rounded-md border border-line bg-panel/30 p-4">
-            <h3 className="font-semibold text-ink">Continuidad de ejercicios</h3>
+          {exerciseSlots.length > 0 ? (
+          <details className="rounded-md border border-line bg-panel/30 p-4">
+            <summary className="cursor-pointer font-semibold text-ink">Continuidad histórica de ejercicios</summary>
             <p className="mt-1 text-xs text-ink/50">Comparación de los slots configurados respecto al mesociclo anterior.</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{blockReviews.map((review, index) => { const changed = review.changes.filter((change) => change.type === "changed").length; const added = review.changes.filter((change) => change.type === "added").length; const removed = review.changes.filter((change) => change.type === "removed").length; return <article className="rounded-md border border-line bg-white p-3" key={review.block.id}><p className="text-xs font-semibold text-moss">M{index + 1}</p>{index === 0 ? <p className="mt-2 text-sm text-ink/50">Bloque de referencia</p> : <><p className="mt-2 text-sm font-semibold text-ink">{review.changes.length} {review.changes.length === 1 ? "cambio" : "cambios"}</p><p className="mt-1 text-xs text-ink/50">{review.maintained} se mantienen · {changed} cambian · {added} aparecen · {removed} desaparecen</p>{review.changes.length > 0 ? <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-steel">Ver cambios</summary><div className="mt-2 grid gap-2">{review.changes.map((change) => <div className="rounded bg-panel/55 p-2 text-xs" key={`${review.block.id}-${change.slot.id}`}><p className="font-semibold text-ink/60">{getPlanningSlotLabel(change.slot, exerciseSlots)}</p><p className="mt-1 text-ink/55">{change.previousExerciseId ? getExerciseById(change.previousExerciseId)?.name ?? change.previousExerciseId : "Sin ejercicio"} → {change.currentExerciseId ? getExerciseById(change.currentExerciseId)?.name ?? change.currentExerciseId : "Sin ejercicio"}</p></div>)}</div></details> : null}</>}</article>; })}</div>
-          </section>
+          </details>
+          ) : null}
 
           <section className="rounded-md border border-moss/25 bg-mint/25 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase text-moss">M{selectedBlockIndex + 1} · {getBlockPhaseLabel(selectedBlock)}</p><h3 className="mt-1 text-lg font-semibold text-ink">{selectedBlock.name}</h3></div><span className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-semibold text-ink/55">{selectedBlock.durationWeeks} semanas</span></div>
             <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <div><p className="text-xs font-semibold text-ink/45">Objetivo principal</p><p className="mt-1 text-sm font-semibold text-ink">{getBlockPrimaryGoalLabel(selectedBlock)}</p>{getBlockSecondaryGoalLabels(selectedBlock).length > 0 ? <p className="mt-1 text-xs text-ink/55">Secundarios: {getBlockSecondaryGoalLabels(selectedBlock).join(" · ")}</p> : null}</div>
-              <div><p className="text-xs font-semibold text-ink/45">Semana tipo</p><p className="mt-1 text-sm font-semibold text-ink">{selectedReview.activeDays.length} {selectedReview.activeDays.length === 1 ? "sesión" : "sesiones"}</p></div>
+              <PlanningWeekSummary block={selectedBlock} currentWeek={currentWeek} sessions={sessions} />
               <div><p className="text-xs font-semibold text-ink/45">Series planificadas</p><p className="mt-1 text-sm font-semibold text-ink">{selectedReview.weeklySeries === null ? "Datos insuficientes" : `${selectedReview.weeklySeries} por semana`}</p></div>
               <div><p className="text-xs font-semibold text-ink/45">Contactos pliométricos</p><p className="mt-1 text-sm font-semibold text-ink">{selectedReview.plyometricContacts === null ? "Datos insuficientes" : formatRepetitionTotal(selectedReview.plyometricContacts, "contactos")}</p></div>
               <div><p className="text-xs font-semibold text-ink/45">Cambios de ejercicio</p><p className="mt-1 text-sm font-semibold text-ink">{selectedBlockIndex === 0 ? "Bloque de referencia" : `${selectedReview.changes.length} respecto a M${selectedBlockIndex}`}</p></div>
             </div>
-            <div className="mt-4 grid gap-2 sm:grid-cols-3">{planningPrescriptionRoles.map((role) => <div className="rounded-md border border-line bg-white p-3" key={role.id}><p className="text-xs font-semibold text-moss">{role.label}</p><p className="mt-1 text-xs text-ink/60">{getPrescriptionDefaultSummary(getBlockPrescriptionDefault(selectedBlock, role.id))}</p>{selectedReview.weeklySeries !== null ? <p className="mt-1 text-xs font-semibold text-steel">{selectedReview.roleSeries[role.id]} series/semana</p> : null}</div>)}</div>
           </section>
         </div>
       </section>
     </div>
+  );
+}
+
+function createPlanningOrigin(block: PlanningRoadmapBlock, weekNumber: number, day: PlanningGuideDay): PlanningSessionOrigin {
+  return {
+    blockId: block.id,
+    templateDayIndex: day.dayIndex,
+    templateSessionId: day.id,
+    weekNumber,
+    weekInBlock: weekNumber - block.startWeek + 1,
+    guide: {
+      blockName: block.name,
+      progressionStrategyIds: getPlanningProgressionIds(block.progressionStrategyIds),
+      sessionName: day.sessionName.trim() || getPlanningDaySessionTypeLabel(day),
+      sessionType: getPlanningDaySessionTypeLabel(day),
+      sessionGoal: getPlanningDaySessionGoalLabel(day, block),
+      sessionGoalId: getSessionGoalChoice(day, block)?.id,
+      sessionTypeId: getSessionTypeId(day),
+      emphasis: day.emphasis?.trim(),
+      guidance: day.guidance,
+      notes: day.notes.trim()
+    }
+  };
+}
+
+function PlanningGuideFields({ guide, progressionStrategyIds }: {
+  guide?: Pick<PlanningSessionGuide, "sessionGoal" | "emphasis" | "guidance" | "notes">;
+  progressionStrategyIds?: readonly PlanningProgressionId[];
+}) {
+  const { emphasis, notes } = getWeeklyGuideText(guide ?? {});
+  return (
+    <dl className="space-y-1 break-words text-xs text-ink/70">
+      {guide ? <div><dt className="inline font-semibold">Objetivo </dt><dd className="inline">{guide.sessionGoal}</dd></div> : null}
+      {progressionStrategyIds?.length ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <dt className="font-semibold">Estrategia de progresión</dt>
+          <dd><PlanningProgressionChips ids={progressionStrategyIds} /></dd>
+        </div>
+      ) : null}
+      {emphasis ? <div><dt className="inline font-semibold">Énfasis </dt><dd className="inline whitespace-pre-line">{emphasis}</dd></div> : null}
+      {notes ? <div><dt className="inline font-semibold">Observaciones </dt><dd className="inline whitespace-pre-line">{notes}</dd></div> : null}
+    </dl>
+  );
+}
+
+function PlanningSessionStatus({ session }: { session?: ClientSessionRecord }) {
+  const status = getPlanningOccurrenceStatus(session);
+  const Icon = status === "Realizada" ? CircleCheck : status === "Planificada" ? CalendarDays : Clock3;
+  const tone = status === "Realizada" ? "text-moss" : status === "Planificada" ? "text-steel" : "text-ink/60";
+  return (
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap align-middle text-xs font-semibold ${tone}`}>
+      <Icon aria-hidden="true" size={13} />
+      {status}
+    </span>
+  );
+}
+
+function PlanningWeekSummary({ block, currentWeek, sessions }: {
+  block: PlanningRoadmapBlock;
+  currentWeek: number | null;
+  sessions: readonly ClientSessionRecord[];
+}) {
+  const days = getWeeklyGuideRows(block.weeklyTemplate);
+  const weekNumber = getPlanningDisplayWeek(block, currentWeek);
+  return (
+    <details className="mt-3 rounded-md border border-line bg-white px-3 py-2">
+      <summary className="cursor-pointer text-xs font-semibold text-ink">Semana tipo · Semana {weekNumber} · {days.length} {days.length === 1 ? "sesión" : "sesiones"}</summary>
+      {days.length > 0 ? (
+        <ul className="mt-2 divide-y divide-line">
+          {days.map((day) => (
+            <li className="grid gap-1 py-2 sm:grid-cols-[6rem_minmax(0,1fr)]" key={day.id}>
+              <p className="text-xs font-semibold text-moss">{planningWeekdayLabels[day.dayIndex]}</p>
+              <div className="min-w-0 break-words">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="text-xs font-semibold text-ink">{day.sessionName.trim() || getPlanningDaySessionTypeLabel(day)}</p>
+                  <PlanningSessionStatus session={findLinkedPlanningSession(sessions, createPlanningOrigin(block, weekNumber, day))} />
+                </div>
+                {day.sessionName.trim() ? <p className="mb-1 text-xs text-ink/60">{getPlanningDaySessionTypeLabel(day)}</p> : null}
+                <PlanningGuideFields guide={{ sessionGoal: getPlanningDaySessionGoalLabel(day, block), emphasis: day.emphasis, guidance: day.guidance, notes: day.notes }} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-2 text-xs text-ink/55">Sin sesiones previstas.</p>}
+    </details>
+  );
+}
+
+function PlanningGuideChoices({
+  block, days, onChoose, onOpenSession, sessions, weekNumber
+}: {
+  block: PlanningRoadmapBlock;
+  days: PlanningGuideDay[];
+  onChoose: (day: PlanningGuideDay) => void;
+  onOpenSession: (session: ClientSessionRecord) => void;
+  sessions: ClientSessionRecord[];
+  weekNumber: number;
+}) {
+  if (days.length === 0) return <p className="text-sm text-ink/55">No hay sesiones previstas en este mesociclo.</p>;
+
+  return (
+    <ul className="divide-y divide-line rounded-md border border-line bg-panel/25 px-3">
+      {days.map((day) => {
+        const origin = createPlanningOrigin(block, weekNumber, day);
+        const linkedSession = findLinkedPlanningSession(sessions, origin);
+        const name = day.sessionName.trim() || getPlanningDaySessionTypeLabel(day);
+        return (
+          <li className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between" key={day.id}>
+            <div className="min-w-0 break-words">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                <span className="font-semibold text-moss">{planningWeekdayLabels[day.dayIndex]}</span>
+                <PlanningSessionStatus session={linkedSession} />
+                {linkedSession?.date ? <span className="text-ink/60">{formatDisplayDate(linkedSession.date)}</span> : null}
+              </div>
+              <p className="text-sm font-semibold text-ink">{name}</p>
+              <p className="text-xs text-ink/65">{getPlanningDaySessionTypeLabel(day)} · {getPlanningDaySessionGoalLabel(day, block)}</p>
+            </div>
+            <button
+              aria-label={`${linkedSession ? "Abrir" : "Usar guía de"} ${name}, ${planningWeekdayLabels[day.dayIndex]}`}
+              className="self-start rounded-md border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink sm:shrink-0"
+              onClick={() => linkedSession ? onOpenSession(linkedSession) : onChoose(day)}
+              type="button"
+            >
+              {linkedSession ? "Abrir sesión" : "Usar guía"}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -8860,13 +8739,13 @@ function PlanningBlockDetail({
   client,
   copiedPlanningWeek,
   currentPlanningWeekNumber,
-  exerciseSlots,
   isCurrentBlock,
   onAddSession,
   onBack,
   onCopyWeek,
   onCreateSession,
   onDeleteSession,
+  onEditObjectives,
   onDuplicateSession,
   onOpenCreatedSession,
   onPasteWeek,
@@ -8879,13 +8758,13 @@ function PlanningBlockDetail({
   client: CoachClient;
   copiedPlanningWeek: boolean;
   currentPlanningWeekNumber: number | null;
-  exerciseSlots: PlanningExerciseSlot[];
   isCurrentBlock: boolean;
   onAddSession: (date: Date, weekNumber: number) => void;
   onBack: () => void;
   onCopyWeek: (week: PlanningCalendarWeek) => void;
-  onCreateSession: (block: PlanningRoadmapBlock, target: PlanningSessionCreationTarget) => void;
+  onCreateSession: (block: PlanningRoadmapBlock, weekNumber: number, day?: PlanningGuideDay) => void;
   onDeleteSession: (sessionIndex: number, session: ReviewSessionRecord) => void;
+  onEditObjectives: () => void;
   onDuplicateSession: (sessionIndex: number, date: Date, time?: string | null) => void;
   onOpenCreatedSession: (session: ClientSessionRecord) => void;
   onPasteWeek: (week: PlanningCalendarWeek) => void;
@@ -8895,26 +8774,16 @@ function PlanningBlockDetail({
   planningDistribution: PlanningCalendarWeek[];
 }) {
   const [creationWeekNumber, setCreationWeekNumber] = useState(block.startWeek);
-  const [creationTarget, setCreationTarget] = useState<PlanningSessionCreationTarget | null>(null);
   const status = isCurrentBlock ? "En curso" : getPlanningBlockStatus(block, client.planning.currentBlock);
   const progress = getPlanningBlockProgress(client, block);
   const blockWeeks = planningDistribution.filter(
     (week) => week.weekNumber >= block.startWeek && week.weekNumber <= block.endWeek
   );
-  const templateDays = [...(block.weeklyTemplate ?? [])]
-    .filter((day) => day.sessionName.trim() || day.sessionType.trim() || day.sessionGoal?.trim())
-    .sort((left, right) => left.dayIndex - right.dayIndex);
-  const previewExercises = creationTarget ? exerciseSlots.flatMap((slot) => {
-    if (slot.dayIndex !== creationTarget.day.dayIndex) return [];
-    const exerciseId = slot.exerciseByBlock[block.id];
-    const exercise = exerciseId ? getExerciseById(exerciseId) : null;
-    return exercise ? [{ defaults: getBlockPrescriptionDefault(block, slot.role), exercise, slot }] : [];
-  }) : [];
+  const templateDays = getWeeklyGuideRows(block.weeklyTemplate);
 
   useEffect(() => {
-    setCreationWeekNumber(block.startWeek);
-    setCreationTarget(null);
-  }, [block.id, block.startWeek]);
+    setCreationWeekNumber(getPlanningDisplayWeek({ startWeek: block.startWeek, endWeek: block.endWeek }, currentPlanningWeekNumber));
+  }, [block.id, block.startWeek, block.endWeek, currentPlanningWeekNumber]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -9054,7 +8923,15 @@ function PlanningBlockDetail({
                   {planningWeeklyDistributionOptions.map((distribution) => <option key={distribution}>{distribution}</option>)}
                 </select>
               </label>
-              <PlanningBlockTaxonomyFields block={block} onUpdate={(updates) => onUpdateBlock(block.id, updates)} />
+              <div>
+                <p className="text-xs font-semibold text-ink/55">Objetivo principal</p>
+                <p className="text-sm text-ink">{getBlockPrimaryGoalLabel(block)}</p>
+                <button className="mt-1 text-xs font-semibold text-moss underline" onClick={onEditObjectives} type="button">Editar objetivos y fase</button>
+              </div>
+              <div className="sm:col-span-2">
+                <PlanningProgressionFields goal={getBlockPrimaryGoalId(block)} ids={block.progressionStrategyIds}
+                  onChange={(progressionStrategyIds) => onUpdateBlock(block.id, { progressionStrategyIds })} />
+              </div>
               <label className="space-y-2 text-sm font-medium text-ink/75 sm:col-span-2">
                 Notas opcionales
                 <textarea
@@ -9067,16 +8944,12 @@ function PlanningBlockDetail({
           </details>
 
           <section className="mt-4 rounded-md border border-line bg-white p-3 sm:p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-moss">Semana tipo</p>
-                <h3 className="mt-1 font-semibold text-ink">Crear una sesión real</h3>
-                <p className="mt-1 text-sm text-ink/55">Elige la semana del mesociclo. La sesión se creará como un snapshot independiente.</p>
-              </div>
-              <label className="w-full text-xs font-semibold text-ink/60 sm:w-44">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <h3 className="font-semibold text-ink">Semana tipo</h3>
+              <label className="text-xs font-semibold text-ink/60">
                 Semana
                 <select
-                  className="mt-1 h-10 w-full rounded-md border border-line bg-panel/35 px-3 text-sm font-semibold text-ink"
+                  className="ml-2 h-9 rounded-md border border-line bg-panel/35 px-2 text-sm font-semibold text-ink"
                   onChange={(event) => setCreationWeekNumber(Number(event.target.value))}
                   value={creationWeekNumber}
                 >
@@ -9086,39 +8959,17 @@ function PlanningBlockDetail({
                 </select>
               </label>
             </div>
-            {templateDays.length > 0 ? (
-              <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-                {templateDays.map((day) => {
-                  const createdSession = (client.sessionRecords ?? []).find((session) =>
-                    session.planningOrigin?.blockId === block.id &&
-                    session.planningOrigin.weekNumber === creationWeekNumber &&
-                    session.planningOrigin.templateDayIndex === day.dayIndex
-                  );
-                  const configuredExercises = exerciseSlots.filter((slot) =>
-                    slot.dayIndex === day.dayIndex && Boolean(slot.exerciseByBlock[block.id]) && Boolean(getExerciseById(slot.exerciseByBlock[block.id] ?? ""))
-                  ).length;
-
-                  return (
-                    <article className="rounded-md border border-line bg-panel/30 p-3" key={`${block.id}-${day.dayIndex}`}>
-                      <p className="text-xs font-semibold text-moss">{planningWeekdayLabels[day.dayIndex]} · Semana {creationWeekNumber}</p>
-                      <h4 className="mt-1 font-semibold text-ink">{day.sessionName || getPlanningDaySessionTypeLabel(day)}</h4>
-                      <p className="mt-1 text-xs text-ink/55">{getPlanningDaySessionTypeLabel(day)} · {getPlanningDaySessionGoalLabel(day)}</p>
-                      <p className="mt-2 text-xs font-semibold text-ink/45">{configuredExercises} {configuredExercises === 1 ? "ejercicio" : "ejercicios"}</p>
-                      {createdSession ? (
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                          <span className="rounded-md border border-moss/25 bg-mint px-2.5 py-1.5 text-xs font-semibold text-moss">✓ Sesión creada</span>
-                          <button className="rounded-md border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-ink/70" onClick={() => onOpenCreatedSession(createdSession)} type="button">Abrir sesión</button>
-                        </div>
-                      ) : (
-                        <button className="mt-3 rounded-md bg-ink px-3 py-2 text-xs font-semibold text-white" onClick={() => setCreationTarget({ day, weekNumber: creationWeekNumber })} type="button">Crear sesión</button>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="mt-4 rounded-md border border-dashed border-line bg-panel/35 p-3 text-sm text-ink/55">No hay sesiones configuradas en la semana tipo de este mesociclo.</p>
-            )}
+            <div className="mt-3">
+              <PlanningGuideChoices
+                block={block}
+                days={templateDays}
+                onChoose={(day) => onCreateSession(block, creationWeekNumber, day)}
+                onOpenSession={onOpenCreatedSession}
+                sessions={client.sessionRecords}
+                weekNumber={creationWeekNumber}
+              />
+              <button className="mt-3 rounded-md border border-line px-3 py-2 text-xs font-semibold text-ink" onClick={() => onCreateSession(block, creationWeekNumber)} type="button">Sesión libre</button>
+            </div>
           </section>
 
       <div className="mt-4 rounded-md border border-line bg-white p-3 sm:p-4">
@@ -9220,156 +9071,9 @@ function PlanningBlockDetail({
           </div>
         </div>
       </div>
-          {creationTarget ? (
-            <div className="assessment-modal-overlay !z-[80]" onClick={() => setCreationTarget(null)} role="presentation">
-              <section
-                aria-labelledby="planning-session-preview-title"
-                aria-modal="true"
-                className="assessment-modal-panel !max-h-[86vh] !w-[calc(100%-1.5rem)] !max-w-2xl"
-                onClick={(event) => event.stopPropagation()}
-                role="dialog"
-              >
-                <header className="assessment-modal-header flex items-start justify-between gap-3 px-4 py-4 sm:px-5">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-moss">Crear sesión</p>
-                    <h3 className="mt-1 text-xl font-semibold text-ink" id="planning-session-preview-title">{block.name} · Semana {creationTarget.weekNumber}</h3>
-                    <p className="mt-1 text-sm text-ink/55">{planningWeekdayLabels[creationTarget.day.dayIndex]} · {getPlanningDaySessionTypeLabel(creationTarget.day)} · {getPlanningDaySessionGoalLabel(creationTarget.day)}</p>
-                  </div>
-                  <button aria-label="Cancelar creación" className="grid size-9 shrink-0 place-items-center rounded-md border border-line bg-panel text-lg text-ink/70" onClick={() => setCreationTarget(null)} type="button">×</button>
-                </header>
-                <div className="assessment-modal-body px-4 py-4 sm:px-5">
-                  <p className="text-sm font-semibold text-ink">{previewExercises.length} {previewExercises.length === 1 ? "ejercicio" : "ejercicios"}</p>
-                  {previewExercises.length > 0 ? (
-                    <div className="mt-3 grid gap-2">
-                      {previewExercises.map(({ defaults, exercise, slot }) => {
-                        const prescription = getPrescriptionDefaultSummary(defaults);
-                        const roleLabel = planningPrescriptionRoles.find((role) => role.id === slot.role)?.label ?? slot.role;
-                        return (
-                          <article className="rounded-md border border-line bg-panel/35 p-3" key={slot.id}>
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                              <p className="font-semibold text-ink">{exercise.name}</p>
-                              <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/55">{roleLabel}</span>
-                            </div>
-                            <p className="mt-2 text-sm text-ink/60">{prescription === "Sin definir" ? "Prescripción sin configurar" : prescription}</p>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="mt-3 rounded-md border border-dashed border-line bg-panel/35 p-3 text-sm text-ink/55">No hay ejercicios configurados para esta sesión. Se creará una sesión vacía que podrás editar después.</p>
-                  )}
-                  {creationTarget.day.notes ? <p className="mt-3 text-sm text-ink/55">Notas: {creationTarget.day.notes}</p> : null}
-                  <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                    <button className="rounded-md border border-line bg-panel px-4 py-2 text-sm font-semibold text-ink/70" onClick={() => setCreationTarget(null)} type="button">Cancelar</button>
-                    <button className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white" onClick={() => { onCreateSession(block, creationTarget); setCreationTarget(null); }} type="button">Crear sesión</button>
-                  </div>
-                </div>
-              </section>
-            </div>
-          ) : null}
         </div>
       </section>
     </div>
-  );
-}
-
-function PlanningSummary({
-  selectedPlan
-}: {
-  selectedPlan: {
-    blocks: EditablePlanningBlock[];
-    clientName: string;
-    planningMethod: PlanningMethod;
-    planningEventName: string;
-    planningEventType: PlanningEventType;
-    planningPeakDate: string;
-    planningWeeks: number;
-  };
-}) {
-  const totalWeeks = selectedPlan.blocks.reduce((total, block) => total + block.durationWeeks, 0);
-
-  return (
-    <div className="mt-5 border-t border-line pt-4">
-      <div className="flex flex-wrap gap-2 text-xs font-semibold text-ink/65">
-        <span className="rounded-md border border-line bg-panel/35 px-2.5 py-1.5">Cliente: {selectedPlan.clientName}</span>
-        <span className="rounded-md border border-line bg-panel/35 px-2.5 py-1.5">Método: {getPlanningMethodLabel(selectedPlan.planningMethod) || "Sin seleccionar"}</span>
-        <span className="rounded-md border border-line bg-panel/35 px-2.5 py-1.5">Evento: {selectedPlan.planningEventType}</span>
-        {selectedPlan.planningEventType !== "Sin evento definido" ? (
-          <span className="rounded-md border border-line bg-panel/35 px-2.5 py-1.5">Fecha: {selectedPlan.planningPeakDate || "Sin fecha"}</span>
-        ) : null}
-        <span className="rounded-md border border-line bg-panel/35 px-2.5 py-1.5">{selectedPlan.blocks.length} mesociclos</span>
-        <span className="rounded-md border border-line bg-panel/35 px-2.5 py-1.5">{totalWeeks} semanas</span>
-        {selectedPlan.planningEventName ? (
-          <span className="rounded-md border border-line bg-panel/35 px-2.5 py-1.5">{selectedPlan.planningEventName}</span>
-        ) : null}
-      </div>
-      {selectedPlan.blocks.length > 0 ? (
-        <div className="mt-3 flex flex-wrap gap-2 text-xs text-ink/55">
-          {selectedPlan.blocks.map((block, index) => (
-            <span className="rounded-md bg-panel/35 px-2.5 py-1.5" key={block.id}>
-              {index + 1}. {block.name} · {block.durationWeeks} sem.
-            </span>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function PlanningCalendarPreview({
-  blocks,
-  eventName,
-  eventType,
-  peakDate
-}: {
-  blocks: EditablePlanningBlock[];
-  eventName: string;
-  eventType: PlanningEventType;
-  peakDate: string;
-}) {
-  return (
-    <section className="mt-5 rounded-md border border-line bg-white p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h3 className="font-semibold text-ink">Calendario descargable</h3>
-        <button
-          className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-ink/35"
-          disabled={blocks.length === 0}
-          onClick={() => downloadPlanningCalendarCsv({ blocks, eventName, eventType, peakDate })}
-          type="button"
-        >
-          Descargar CSV
-        </button>
-      </div>
-
-      {blocks.length === 0 ? (
-        <div className="mt-4 rounded-md bg-panel/50 px-3 py-3 text-sm text-ink/65">
-          Anade mesociclos para crear el calendario descargable.
-        </div>
-      ) : (
-        <div className="mt-4 overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
-            <thead className="bg-panel/60 text-xs uppercase text-ink/55">
-              <tr>
-                <th className="px-3 py-2">Bloque</th>
-                <th className="px-3 py-2">Duración</th>
-                <th className="px-3 py-2">Objetivo principal</th>
-                <th className="px-3 py-2">Distribución</th>
-              </tr>
-            </thead>
-            <tbody>
-              {blocks.map((block, index) => (
-                <tr className="border-t border-line" key={block.id}>
-                  <td className="px-3 py-2 font-semibold text-ink">{index + 1}. {block.name}</td>
-                  <td className="px-3 py-2 text-ink/70">{block.durationWeeks} semanas</td>
-                  <td className="px-3 py-2 text-ink">{block.primaryObjective || "Sin definir"}</td>
-                  <td className="px-3 py-2 text-ink/70">{block.weeklyDistribution}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
   );
 }
 
@@ -11045,6 +10749,107 @@ function buildAssessmentGroups(assessments: AssessmentEntry[]) {
     entries: group.entries.sort((left, right) => getAssessmentDateValue(left.date) - getAssessmentDateValue(right.date))
   }));
 }
+
+function FunctionalAssessmentHistoryCard({
+  disabled,
+  highlighted,
+  history,
+  onNew,
+  onOpen,
+  onUpdateReassessmentSchedule,
+  reassessmentDate,
+  reassessmentEndDate,
+  region
+}: {
+  disabled: boolean;
+  highlighted: boolean;
+  history: FunctionalAssessmentHistoryItem[];
+  onNew: () => void;
+  onOpen: (assessment: FunctionalAssessmentRecord) => void;
+  onUpdateReassessmentSchedule: (startDate: string, endDate: string) => void;
+  reassessmentDate: string;
+  reassessmentEndDate: string;
+  region: FunctionalAssessmentRegion;
+}) {
+  const [startDraft, setStartDraft] = useState(reassessmentDate);
+  const [endDraft, setEndDraft] = useState(reassessmentEndDate);
+  const latest = history[0] ?? null;
+  const reassessmentState = getAssessmentReassessmentState(reassessmentDate, reassessmentEndDate);
+  const invalidRange = Boolean(endDraft) && (!startDraft || endDraft < startDraft);
+  const scheduleChanged = startDraft !== reassessmentDate || endDraft !== reassessmentEndDate;
+
+  useEffect(() => {
+    setStartDraft(reassessmentDate);
+    setEndDraft(reassessmentEndDate);
+  }, [reassessmentDate, reassessmentEndDate]);
+
+  return (
+    <article className={`assessment-context-target min-w-0 scroll-mt-24 rounded-md border border-line bg-panel/25 p-3 ${highlighted ? "assessment-context-highlight" : ""}`}
+      id={`assessment-result-${getFunctionalAssessmentGroupKey(region)}`}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="text-sm font-semibold text-ink">{functionalAssessmentRegionLabels[region]}</h4>
+            <AssessmentReassessmentBadge endDate={reassessmentEndDate} startDate={reassessmentDate} />
+          </div>
+          <p className="mt-1 text-xs font-medium text-ink/50">
+            {latest ? `${history.length} ${history.length === 1 ? "valoración" : "valoraciones"} · última ${formatAssessmentAge(latest.date)}` : "Sin valoración"}
+          </p>
+        </div>
+        <button className="rounded-md border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-moss disabled:opacity-45" disabled={disabled} onClick={onNew} type="button">+ Nueva</button>
+      </div>
+
+      {latest ? (
+        <details className="mt-3 rounded-md border border-line bg-white">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-semibold text-ink/65">
+            <span>Historial completo</span>
+            <span>{history.length} ›</span>
+          </summary>
+          <div className="grid gap-2 border-t border-line p-2">
+            {history.map((item) => (
+              <div className="rounded-md bg-panel/35 p-2.5" key={item.id}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-ink">{formatDisplayDate(item.date)}</p>
+                    <p className="mt-0.5 text-[11px] text-ink/45">ID histórico conservado</p>
+                  </div>
+                  <button className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/60" onClick={() => onOpen(item.assessment)} type="button">Ver valoración</button>
+                </div>
+                {item.changes.length > 0 ? (
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-[11px] font-semibold text-moss">{item.changes.length} cambios comparables vs. anterior</summary>
+                    <div className="mt-1.5 grid gap-1 text-[11px] text-ink/55">
+                      {item.changes.map((change) => (
+                        <p key={`${change.protocol}-${change.key}`}>
+                          {change.label} · {change.side === "right" ? "derecha" : "izquierda"}: {change.previousValue} → {change.value} {change.unit} ({change.delta > 0 ? "+" : ""}{change.delta})
+                        </p>
+                      ))}
+                    </div>
+                  </details>
+                ) : <p className="mt-2 text-[11px] text-ink/40">Sin mediciones anteriores comparables por protocolo, unidad y lado.</p>}
+              </div>
+            ))}
+          </div>
+        </details>
+      ) : <p className="mt-3 rounded-md border border-dashed border-line bg-white/60 p-2.5 text-xs text-ink/45">Crea el primer registro para iniciar el historial regional.</p>}
+
+      <details className="mt-2 rounded-md border border-line bg-white">
+        <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-ink/55">Reevaluación</summary>
+        <div className="grid gap-2 border-t border-line p-3">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="text-[11px] font-semibold text-ink/50">Inicio<input className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs" onChange={(event) => setStartDraft(event.target.value)} type="date" value={startDraft} /></label>
+            <label className="text-[11px] font-semibold text-ink/50">Final opcional<input className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-xs" min={startDraft || undefined} onChange={(event) => setEndDraft(event.target.value)} type="date" value={endDraft} /></label>
+          </div>
+          {invalidRange ? <p className="text-xs font-semibold text-coral">La fecha final no puede ser anterior a la inicial.</p> : reassessmentState.label ? <p className="text-xs text-ink/50">Estado actual: {reassessmentState.label}</p> : null}
+          <div className="flex flex-wrap justify-end gap-2">
+            {reassessmentDate ? <button className="rounded-md border border-coral/30 px-2.5 py-1.5 text-xs font-semibold text-coral" onClick={() => { setStartDraft(""); setEndDraft(""); onUpdateReassessmentSchedule("", ""); }} type="button">Eliminar</button> : null}
+            <button className="rounded-md bg-ink px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40" disabled={disabled || !startDraft || invalidRange || !scheduleChanged} onClick={() => onUpdateReassessmentSchedule(startDraft, endDraft)} type="button">Guardar</button>
+          </div>
+        </div>
+      </details>
+    </article>
+  );
+}
 function AssessmentsView({
   client,
   focusRequest,
@@ -11063,6 +10868,7 @@ function AssessmentsView({
   onUpdateClient?: (updatedClient: CoachClient) => void;
 }) {
   const [showNewAssessmentForm, setShowNewAssessmentForm] = useState(false);
+  const [recordingScheduledId, setRecordingScheduledId] = useState<string | null>(null);
   const [showAnkleAssessment, setShowAnkleAssessment] = useState(false);
   const [selectedAnkleAssessment, setSelectedAnkleAssessment] = useState<AnkleAssessment | null>(null);
   const [showKneeAssessment, setShowKneeAssessment] = useState(false);
@@ -11083,6 +10889,21 @@ function AssessmentsView({
   const assessments = useMemo<AssessmentEntry[]>(() => client?.assessments ?? [], [client?.assessments]);
   const assessmentGroups = useMemo(() => buildAssessmentGroups(assessments), [assessments]);
   const isEditingAssessment = editingAssessmentIndex !== null;
+  const plannedAssessments = client?.planning.scheduledAssessments;
+  const scheduledContext = plannedAssessments?.find(({ id }) => id === focusRequest?.scheduledAssessmentId);
+  const recordingSchedule = plannedAssessments?.find(({ id }) => id === recordingScheduledId);
+  const recordingTests = (recordingSchedule?.testIds ?? []).flatMap((id) => {
+    const test = getAssessmentCatalogTest(id);
+    return test ? [test] : [];
+  });
+  const linkedResults = scheduledContext && client ? [
+    ...assessments,
+    ...(client.ankleAssessments ?? []).map((result) => ({ ...result, name: "Tobillo" })),
+    ...(client.kneeAssessments ?? []).map((result) => ({ ...result, name: "Rodilla" })),
+    ...(client.hipAssessments ?? []).map((result) => ({ ...result, name: "Cadera" }))
+  ].filter((result) => result.scheduledAssessmentId === scheduledContext.id) : [];
+  const requiresMeasuredResult = Boolean(recordingSchedule ||
+    (editingAssessmentIndex !== null && assessments[editingAssessmentIndex]?.scheduledAssessmentId));
   const favoriteTests = client?.assessmentPreferences?.favoriteTests ?? [];
   const reassessmentDates = client?.assessmentPreferences?.reassessmentDates ?? {};
   const reassessmentEndDates = client?.assessmentPreferences?.reassessmentEndDates ?? {};
@@ -11091,6 +10912,7 @@ function AssessmentsView({
 
   useEffect(() => {
     setShowNewAssessmentForm(false);
+    setRecordingScheduledId(null);
     setAssessmentDraft(emptyAssessmentDraft);
     setAssessmentFlowCategory(null);
     setAssessmentFlowStep("category");
@@ -11148,6 +10970,7 @@ function AssessmentsView({
   };
 
   const resetAssessmentForm = () => {
+    setRecordingScheduledId(null);
     setAssessmentDraft(emptyAssessmentDraft);
     setAssessmentFlowCategory(null);
     setAssessmentFlowStep("category");
@@ -11158,10 +10981,12 @@ function AssessmentsView({
     setShowNewAssessmentForm(false);
   };
 
-  const openNewAssessmentForm = () => {
-    setAssessmentDraft(emptyAssessmentDraft);
-    setAssessmentFlowCategory(null);
-    setAssessmentFlowStep("category");
+  const openNewAssessmentForm = (schedule?: ScheduledAssessment) => {
+    setRecordingScheduledId(schedule?.id ?? null);
+    setAssessmentDraft(schedule ? { ...emptyAssessmentDraft, date: getLocalAssessmentDate() } : emptyAssessmentDraft);
+    const category = schedule?.testIds?.length ? null : schedule?.categoryId ?? null;
+    setAssessmentFlowCategory(category);
+    setAssessmentFlowStep(category ? "tests" : "category");
     setSelectedCatalogTest(null);
     setStructuredMetricValues({});
     setLoadVelocityProfile({ exercise: "", loads: [createLoadVelocityPoint()] });
@@ -11169,26 +10994,30 @@ function AssessmentsView({
     setShowNewAssessmentForm(true);
   };
 
-  function openManualAssessment(category = "Otro", name = "") {
-    setAssessmentDraft({ ...emptyAssessmentDraft, category, name });
+  function openManualAssessment(category = "Otro", name = "", test: AssessmentCatalogTest | null = null) {
+    setSelectedCatalogTest(test);
+    setAssessmentDraft({ ...emptyAssessmentDraft, category, name, date: recordingSchedule ? getLocalAssessmentDate() : emptyAssessmentDraft.date });
     setAssessmentFlowStep("manual");
   }
 
-  function selectCatalogTest(test: AssessmentCatalogTest, categoryId = assessmentFlowCategory) {
+  function selectCatalogTest(test: AssessmentCatalogTest, categoryId = assessmentFlowCategory, scheduledId = recordingScheduledId) {
     if (test.mode === "ankle") {
       resetAssessmentForm();
+      setRecordingScheduledId(scheduledId);
       setSelectedAnkleAssessment(null);
       setShowAnkleAssessment(true);
       return;
     }
     if (test.mode === "knee") {
       resetAssessmentForm();
+      setRecordingScheduledId(scheduledId);
       setSelectedKneeAssessment(null);
       setShowKneeAssessment(true);
       return;
     }
     if (test.mode === "hip") {
       resetAssessmentForm();
+      setRecordingScheduledId(scheduledId);
       setSelectedHipAssessment(null);
       setShowHipAssessment(true);
       return;
@@ -11219,10 +11048,11 @@ function AssessmentsView({
     }
 
     const category = getAssessmentCatalogCategory(categoryId);
-    openManualAssessment(category?.label ?? "Otro", test.label);
+    openManualAssessment(category?.label ?? "Otro", test.label, test);
   }
 
   function openNewMeasurement(group: AssessmentGroup) {
+    setRecordingScheduledId(null);
     const latestEntry = group.entries[group.entries.length - 1];
     const catalogTest = getAssessmentCatalogTest(latestEntry.protocolId);
     setAssessmentDraft(emptyAssessmentDraft);
@@ -11241,7 +11071,7 @@ function AssessmentsView({
 
     const category = assessmentCatalog.find((catalogCategory) => catalogCategory.subcategories.some((subcategory) => subcategory.tests.some((test) => test.id === catalogTest.id)));
     setAssessmentFlowCategory(category?.id ?? null);
-    selectCatalogTest(catalogTest, category?.id ?? null);
+    selectCatalogTest(catalogTest, category?.id ?? null, null);
   }
 
   function updateAssessmentPreferences(nextPreferences: AssessmentPreferences) {
@@ -11281,6 +11111,26 @@ function AssessmentsView({
     });
   }
 
+  function storeAssessmentResult(result: AssessmentEntry, hasResult: boolean) {
+    if (!client || !onUpdateClient || (requiresMeasuredResult && !hasResult)) return;
+    if (editingAssessmentIndex !== null) {
+      onUpdateClient({
+        ...client,
+        assessments: assessments.map((previous, index) => index === editingAssessmentIndex ? {
+          ...previous, ...result,
+          protocolId: result.protocolId ?? previous.protocolId
+        } : previous)
+      });
+    } else {
+      const linked = linkScheduledAssessmentResult(result, recordingScheduledId, plannedAssessments ?? [], hasResult);
+      onUpdateClient({
+        ...client,
+        assessments: [linked.scheduledAssessmentId ? { ...linked, id: createPlanningLocalId() } : linked, ...assessments]
+      });
+    }
+    resetAssessmentForm();
+  }
+
   const handleSaveAssessment = () => {
     if (!client || !onUpdateClient || (!assessmentDraft.name.trim() && !assessmentDraft.result.trim())) return;
 
@@ -11291,27 +11141,14 @@ function AssessmentsView({
       improvementDirection: assessmentDraft.improvementDirection,
       name: assessmentDraft.name.trim() || "Valoración sin nombre",
       notes: assessmentDraft.notes.trim(),
+      protocolId: recordingSchedule ? selectedCatalogTest?.id : undefined,
       result: resultWithUnit || "Sin resultado",
       type: assessmentDraft.category,
       unit: assessmentDraft.unit.trim()
     };
 
-    if (editingAssessmentIndex !== null) {
-      onUpdateClient({
-        ...client,
-        assessments: (client.assessments ?? []).map((assessment, index) =>
-          index === editingAssessmentIndex ? newAssessment : assessment
-        )
-      });
-      resetAssessmentForm();
-      return;
-    }
-
-    onUpdateClient({
-      ...client,
-      assessments: [newAssessment, ...(client.assessments ?? [])]
-    });
-    resetAssessmentForm();
+    const measured = assessmentDraft.result.trim();
+    storeAssessmentResult(newAssessment, Boolean(measured) && !/^sin resultado$/i.test(measured));
   };
 
   const handleSaveStructuredAssessment = () => {
@@ -11360,17 +11197,7 @@ function AssessmentsView({
       unit: summaryUnit
     };
 
-    if (editingAssessmentIndex !== null) {
-      onUpdateClient({
-        ...client,
-        assessments: (client.assessments ?? []).map((assessment, index) =>
-          index === editingAssessmentIndex ? newAssessment : assessment
-        )
-      });
-    } else {
-      onUpdateClient({ ...client, assessments: [newAssessment, ...(client.assessments ?? [])] });
-    }
-    resetAssessmentForm();
+    storeAssessmentResult(newAssessment, Boolean(metrics.length && result.trim()));
   };
 
   const updateLoadVelocityLoad = (loadId: string, value: string) => {
@@ -11433,18 +11260,12 @@ function AssessmentsView({
       type: assessmentDraft.category,
       unit: ""
     };
-    if (editingAssessmentIndex !== null) {
-      onUpdateClient({
-        ...client,
-        assessments: (client.assessments ?? []).map((assessment, index) => index === editingAssessmentIndex ? newAssessment : assessment)
-      });
-    } else {
-      onUpdateClient({ ...client, assessments: [newAssessment, ...(client.assessments ?? [])] });
-    }
-    resetAssessmentForm();
+    storeAssessmentResult(newAssessment, true);
   };
 
   const handleEditAssessment = (assessment: AssessmentEntry, index: number) => {
+    setRecordingScheduledId(null);
+    setSelectedCatalogTest(null);
     const structuredTest = getAssessmentCatalogTest(assessment.protocolId);
     if (structuredTest?.mode === "load_velocity" && assessment.loadVelocityProfile) {
       setAssessmentDraft({
@@ -11560,7 +11381,10 @@ function AssessmentsView({
   const focusedAssessmentKeys = useMemo(() => new Set(focusRequest?.groupKeys ?? []), [focusRequest]);
   const recentAssessmentKeys = useMemo(() => new Set(recentAssessmentResults.map(({ group }) => group.key)), [recentAssessmentResults]);
   const focusedHistoryKey = focusRequest?.groupKeys.find((key) => assessmentGroups.some((group) => group.key === key) && !recentAssessmentKeys.has(key)) ?? null;
-  const hasMissingFocusedAssessment = Boolean(focusRequest?.groupKeys.some((key) => !assessmentGroups.some((group) => group.key === key)));
+  const focusedFunctionalKey = focusRequest?.groupKeys.find((key) => getFunctionalAssessmentRegion(key));
+  const hasMissingFocusedAssessment = Boolean(focusRequest?.groupKeys.some((key) =>
+    !getFunctionalAssessmentRegion(key) && !assessmentGroups.some((group) => group.key === key)
+  ));
   const normalizedAssessmentHistoryQuery = normalizeAssessmentKey(assessmentHistoryQuery);
   const assessmentHistoryMatches = normalizedAssessmentHistoryQuery && !selectedHistoryKey
     ? assessmentGroups
@@ -11571,17 +11395,23 @@ function AssessmentsView({
 
   useEffect(() => {
     if (!focusRequest || focusRequest.clientId !== client?.id) return;
+    if (focusRequest.scheduledAssessmentId) {
+      const frame = window.requestAnimationFrame(() => document.getElementById("scheduled-assessment-context")?.scrollIntoView({ block: "nearest" }));
+      return () => window.cancelAnimationFrame(frame);
+    }
     if (focusedHistoryKey) {
       const focusedGroup = assessmentGroups.find((group) => group.key === focusedHistoryKey);
       setAssessmentHistoryQuery(focusedGroup?.name ?? "");
       setSelectedHistoryKey(focusedHistoryKey);
     }
     const recentFocusKey = focusRequest.groupKeys.find((key) => recentAssessmentKeys.has(key));
-    const targetId = focusedHistoryKey ? "assessment-history-section" : recentFocusKey ? `assessment-result-${recentFocusKey}` : "assessment-history-section";
+    const resultFocusKey = focusedFunctionalKey ?? recentFocusKey;
+    const targetId = !focusedFunctionalKey && focusedHistoryKey ? "assessment-history-section"
+      : resultFocusKey ? `assessment-result-${resultFocusKey}` : "assessment-history-section";
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "center" }));
     });
-  }, [assessmentGroups, client?.id, focusRequest, focusedHistoryKey, recentAssessmentKeys]);
+  }, [assessmentGroups, client?.id, focusRequest, focusedFunctionalKey, focusedHistoryKey, recentAssessmentKeys]);
 
   useEffect(() => {
     if (!focusRequest || focusRequest.clientId !== client?.id) {
@@ -11594,22 +11424,22 @@ function AssessmentsView({
   }, [client?.id, focusRequest]);
   const functionalAssessmentItems = [
     {
-      count: client?.hipAssessments?.length ?? 0,
-      label: "Cadera",
-      latestDate: client?.hipAssessments?.[0]?.date,
-      onOpen: () => { setSelectedHipAssessment(client?.hipAssessments?.[0] ?? null); setShowHipAssessment(true); }
+      history: getFunctionalAssessmentHistory("hip", client?.hipAssessments ?? []),
+      onNew: () => { setSelectedHipAssessment(null); setShowHipAssessment(true); },
+      onOpen: (assessment: FunctionalAssessmentRecord) => { setSelectedHipAssessment(assessment as HipAssessment); setShowHipAssessment(true); },
+      region: "hip" as const
     },
     {
-      count: client?.kneeAssessments?.length ?? 0,
-      label: "Rodilla",
-      latestDate: client?.kneeAssessments?.[0]?.date,
-      onOpen: () => { setSelectedKneeAssessment(client?.kneeAssessments?.[0] ?? null); setShowKneeAssessment(true); }
+      history: getFunctionalAssessmentHistory("knee", client?.kneeAssessments ?? []),
+      onNew: () => { setSelectedKneeAssessment(null); setShowKneeAssessment(true); },
+      onOpen: (assessment: FunctionalAssessmentRecord) => { setSelectedKneeAssessment(assessment as KneeAssessment); setShowKneeAssessment(true); },
+      region: "knee" as const
     },
     {
-      count: client?.ankleAssessments?.length ?? 0,
-      label: "Tobillo",
-      latestDate: client?.ankleAssessments?.[0]?.date,
-      onOpen: () => { setSelectedAnkleAssessment(client?.ankleAssessments?.[0] ?? null); setShowAnkleAssessment(true); }
+      history: getFunctionalAssessmentHistory("ankle", client?.ankleAssessments ?? []),
+      onNew: () => { setSelectedAnkleAssessment(null); setShowAnkleAssessment(true); },
+      onOpen: (assessment: FunctionalAssessmentRecord) => { setSelectedAnkleAssessment(assessment as AnkleAssessment); setShowAnkleAssessment(true); },
+      region: "ankle" as const
     }
   ];
 
@@ -11627,13 +11457,28 @@ function AssessmentsView({
           <button
             className="inline-flex h-9 items-center justify-center rounded-md border border-line bg-white px-3 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-45"
             disabled={!client}
-            onClick={openNewAssessmentForm}
+            onClick={() => openNewAssessmentForm()}
             type="button"
           >
             Nueva valoración
           </button>
         </div>
       </section>
+
+      {scheduledContext ? (
+        <section className="grid scroll-mt-24 gap-2 rounded-md border border-line bg-panel/25 p-3" aria-label="Valoración programada" id="scheduled-assessment-context">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-ink">
+            <strong>{scheduledAssessmentTypes[scheduledContext.type]}</strong>
+            <ScheduledAssessmentDate date={scheduledContext.date} />
+            <ScheduledAssessmentBadge status={getScheduledAssessmentStatus(scheduledContext.date, getLocalAssessmentDate(), linkedResults.length > 0)} />
+          </div>
+          {getScheduledAssessmentScope(scheduledContext) ? <p className="text-xs text-ink/70">{getScheduledAssessmentScope(scheduledContext)}</p> : null}
+          {scheduledContext.notes ? <p className="whitespace-pre-wrap text-xs text-ink/70">{scheduledContext.notes}</p> : null}
+          {linkedResults.length ? <p className="text-xs text-ink/70">Resultados vinculados · {linkedResults.map((result) => `${result.name} (${result.date})`).join(" · ")}</p> : null}
+          <button type="button" className="w-fit rounded-md bg-ink px-3 py-1.5 text-sm font-semibold text-white"
+            onClick={() => openNewAssessmentForm(scheduledContext)}>Registrar valoración</button>
+        </section>
+      ) : null}
 
       <section className="coach-surface min-w-0 rounded-md p-4" id="assessment-recent-results">
         <div className="flex items-center justify-between gap-3">
@@ -11676,12 +11521,20 @@ function AssessmentsView({
           <h3 className="font-semibold text-ink">Valoración funcional</h3>
           <p className="mt-1 text-sm text-ink/55">Accesos a los protocolos y su historial.</p>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-3">
+        <div className="mt-3 grid gap-2 lg:grid-cols-3">
           {functionalAssessmentItems.map((item) => (
-            <button className="min-w-0 rounded-md border border-line bg-panel/25 p-3 text-left transition hover:bg-panel/55" disabled={!client} key={item.label} onClick={item.onOpen} type="button">
-              <span className="block text-sm font-semibold text-ink">{item.label}</span>
-              <span className="mt-1 block text-xs font-medium text-ink/50">{item.latestDate ? `Última · ${formatAssessmentAge(item.latestDate)}` : "Sin valoración"}</span>
-            </button>
+            <FunctionalAssessmentHistoryCard
+              disabled={!client}
+              highlighted={isContextHighlightVisible && focusedAssessmentKeys.has(getFunctionalAssessmentGroupKey(item.region))}
+              history={item.history}
+              key={item.region}
+              onNew={item.onNew}
+              onOpen={item.onOpen}
+              onUpdateReassessmentSchedule={(startDate, endDate) => updateReassessmentSchedule(getFunctionalAssessmentGroupKey(item.region), startDate, endDate)}
+              reassessmentDate={reassessmentDates[getFunctionalAssessmentGroupKey(item.region)] ?? ""}
+              reassessmentEndDate={reassessmentEndDates[getFunctionalAssessmentGroupKey(item.region)] ?? ""}
+              region={item.region}
+            />
           ))}
         </div>
       </section>
@@ -11894,7 +11747,9 @@ function AssessmentsView({
             <header className="assessment-modal-header flex items-start justify-between gap-4 px-5 py-4">
               <div>
                 <h3 className="text-xl font-semibold text-ink" id="assessment-modal-title">{isEditingAssessment ? "Editar valoración" : "Añadir valoración"}</h3>
-                <p className="mt-1 text-sm text-ink/55">Registra una valoración objetiva sin modificar cálculos de carga.</p>
+                {recordingSchedule ? (
+                  <p className="mt-1 text-sm text-ink/65">Vinculada a la programación del <ScheduledAssessmentDate date={recordingSchedule.date} /></p>
+                ) : <p className="mt-1 text-sm text-ink/55">Registra una valoración objetiva sin modificar cálculos de carga.</p>}
               </div>
               <button aria-label="Cerrar" className="grid size-9 shrink-0 place-items-center rounded-md border border-line bg-white text-ink/60 transition hover:bg-panel hover:text-ink" onClick={resetAssessmentForm} type="button">
                 <X size={18} />
@@ -11902,7 +11757,21 @@ function AssessmentsView({
             </header>
 
             <div className="assessment-modal-body px-5 py-5">
-              {assessmentFlowStep === "category" ? (
+              {assessmentFlowStep === "category" && recordingTests.length > 0 ? (
+                <div>
+                  <h4 className="font-semibold text-ink">Pruebas programadas</h4>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {recordingTests.map((test) => (
+                      <button key={test.id} className="rounded-md border border-line bg-white px-3 py-2 text-sm font-semibold text-ink"
+                        onClick={() => {
+                          const category = assessmentCatalog.find((item) => item.subcategories.some((sub) => sub.tests.some(({ id }) => id === test.id)));
+                          selectCatalogTest(test, category?.id ?? null);
+                        }} type="button">{test.label}</button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              {assessmentFlowStep === "category" && !recordingTests.length ? (
                 <div>
                   <h4 className="font-semibold text-ink">¿Qué quieres valorar?</h4>
                   <p className="mt-1 text-sm text-ink/55">Selecciona una categoría para ver los tests disponibles.</p>
@@ -11963,7 +11832,7 @@ function AssessmentsView({
 
               {assessmentFlowStep === "manual" ? (
                 <div>
-                  {!isEditingAssessment ? <button className="mb-3 text-sm font-semibold text-moss" onClick={() => setAssessmentFlowStep(assessmentFlowCategory ? "tests" : "category")} type="button">← Volver</button> : null}
+                  {!isEditingAssessment ? <button className="mb-3 text-sm font-semibold text-moss" onClick={() => setAssessmentFlowStep(recordingTests.length || !assessmentFlowCategory ? "category" : "tests")} type="button">← Volver</button> : null}
                   <div className="mb-4 rounded-md border border-line bg-panel/35 px-3 py-2 text-sm text-ink/60">
                     <span className="font-semibold text-ink">Registro manual</span> · {assessmentDraft.category}
                   </div>
@@ -12001,7 +11870,7 @@ function AssessmentsView({
               {assessmentFlowStep === "structured" && selectedCatalogTest?.metrics ? (
                 <div>
                   {!isEditingAssessment ? (
-                    <button className="mb-3 text-sm font-semibold text-moss" onClick={() => setAssessmentFlowStep("tests")} type="button">
+                    <button className="mb-3 text-sm font-semibold text-moss" onClick={() => setAssessmentFlowStep(recordingTests.length ? "category" : "tests")} type="button">
                       ← Volver
                     </button>
                   ) : null}
@@ -12075,7 +11944,7 @@ function AssessmentsView({
 
               {assessmentFlowStep === "loadVelocity" ? (
                 <div>
-                  {!isEditingAssessment ? <button className="mb-3 text-sm font-semibold text-moss" onClick={() => setAssessmentFlowStep("tests")} type="button">← Volver</button> : null}
+                  {!isEditingAssessment ? <button className="mb-3 text-sm font-semibold text-moss" onClick={() => setAssessmentFlowStep(recordingTests.length ? "category" : "tests")} type="button">← Volver</button> : null}
                   <div className="mb-4 rounded-md border border-line bg-panel/35 px-3 py-2">
                     <p className="text-sm font-semibold text-ink">Perfil carga–velocidad</p>
                     <p className="mt-1 text-xs text-ink/50">Registra todas las repeticiones. La gráfica utiliza la mejor MPV válida de cada carga.</p>
@@ -12162,14 +12031,14 @@ function AssessmentsView({
             <footer className="assessment-modal-footer flex flex-wrap justify-end gap-2 px-5 py-4">
               <button className="rounded-md border border-line bg-white px-4 py-2 text-sm font-semibold text-ink/70" onClick={resetAssessmentForm} type="button">Cancelar</button>
               {assessmentFlowStep === "manual" ? (
-                <button className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white" onClick={handleSaveAssessment} type="button">
+                <button className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-45" disabled={requiresMeasuredResult && (!assessmentDraft.result.trim() || /^sin resultado$/i.test(assessmentDraft.result.trim()))} onClick={handleSaveAssessment} type="button">
                   {isEditingAssessment ? "Guardar cambios" : "Guardar valoración"}
                 </button>
               ) : null}
               {assessmentFlowStep === "structured" ? (
                 <button
                   className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
-                  disabled={selectedCatalogTest?.metrics?.some((metric) => {
+                  disabled={(requiresMeasuredResult && !Object.values(structuredMetricValues).some((value) => value.trim())) || selectedCatalogTest?.metrics?.some((metric) => {
                     const value = structuredMetricValues[metric.id];
                     return metric.required ? !isValidStructuredMetricValue(value) : Boolean(value?.trim()) && !isValidStructuredMetricValue(value);
                   })}
@@ -12194,8 +12063,12 @@ function AssessmentsView({
           assessment={selectedAnkleAssessment ?? undefined}
           clientName={client.name}
           history={client.ankleAssessments ?? []}
-          onClose={() => { setShowAnkleAssessment(false); setSelectedAnkleAssessment(null); }}
-          onSave={(assessment) => onUpdateClient({ ...client, ankleAssessments: [assessment, ...(client.ankleAssessments ?? [])] })}
+          onClose={() => { setShowAnkleAssessment(false); setSelectedAnkleAssessment(null); setRecordingScheduledId(null); }}
+          onSave={(assessment) => onUpdateClient({
+            ...client,
+            ankleAssessments: [linkScheduledAssessmentResult(assessment, recordingScheduledId, plannedAssessments ?? [], true), ...(client.ankleAssessments ?? [])]
+          })}
+          requireRecordedResult={Boolean(recordingSchedule)}
           readOnly={Boolean(selectedAnkleAssessment)}
         />
       ) : null}
@@ -12205,8 +12078,12 @@ function AssessmentsView({
           assessment={selectedKneeAssessment ?? undefined}
           clientName={client.name}
           history={client.kneeAssessments ?? []}
-          onClose={() => { setShowKneeAssessment(false); setSelectedKneeAssessment(null); }}
-          onSave={(assessment) => onUpdateClient({ ...client, kneeAssessments: [assessment, ...(client.kneeAssessments ?? [])] })}
+          onClose={() => { setShowKneeAssessment(false); setSelectedKneeAssessment(null); setRecordingScheduledId(null); }}
+          onSave={(assessment) => onUpdateClient({
+            ...client,
+            kneeAssessments: [linkScheduledAssessmentResult(assessment, recordingScheduledId, plannedAssessments ?? [], true), ...(client.kneeAssessments ?? [])]
+          })}
+          requireRecordedResult={Boolean(recordingSchedule)}
           readOnly={Boolean(selectedKneeAssessment)}
         />
       ) : null}
@@ -12216,8 +12093,12 @@ function AssessmentsView({
           assessment={selectedHipAssessment ?? undefined}
           clientName={client.name}
           history={client.hipAssessments ?? []}
-          onClose={() => { setShowHipAssessment(false); setSelectedHipAssessment(null); }}
-          onSave={(assessment) => onUpdateClient({ ...client, hipAssessments: [assessment, ...(client.hipAssessments ?? [])] })}
+          onClose={() => { setShowHipAssessment(false); setSelectedHipAssessment(null); setRecordingScheduledId(null); }}
+          onSave={(assessment) => onUpdateClient({
+            ...client,
+            hipAssessments: [linkScheduledAssessmentResult(assessment, recordingScheduledId, plannedAssessments ?? [], true), ...(client.hipAssessments ?? [])]
+          })}
+          requireRecordedResult={Boolean(recordingSchedule)}
           readOnly={Boolean(selectedHipAssessment)}
           sharedPerformance={sharedHipPerformance}
         />
@@ -12747,6 +12628,7 @@ type PlannedStrengthExerciseDraft = {
   id: string;
   intensityMethod?: "" | StrengthIntensityMethod;
   load: string;
+  athleteObservation?: string;
   observation: string;
   percent1RM?: string;
   prescriptionBlockId?: string;
@@ -12776,6 +12658,7 @@ type PlannedStrengthExerciseDraft = {
 type SessionTemplateExercise = PlannedStrengthExerciseDraft;
 type SessionTemplateCategory = "Fuerza" | "Potencia" | "Resistencia" | "Mixto" | "Recuperación";
 type SessionTemplate = {
+  mixedBlockOrder?: MixedBlockOrder;
   cardioPlanDraft?: CardioPlanDraft;
   category?: SessionTemplateCategory;
   createdAt: string;
@@ -12857,14 +12740,6 @@ const coachSessionQuantifiers: Record<CoachSessionType, CoachSessionQuantifier> 
   }
 };
 
-const cardioSportOptions: Array<{ label: string; value: NonNullable<CardioPlan["sport"]> }> = [
-  { label: "Carrera", value: "run" },
-  { label: "Ciclismo", value: "ride" },
-  { label: "Natación", value: "swim" },
-  { label: "Remo", value: "row" },
-  { label: "Caminar", value: "walk" },
-  { label: "Otro", value: "other" }
-];
 const cardioZoneOptions: Array<{ label: string; value: CardioZone }> = [
   { label: "Z1", value: "z1" },
   { label: "Z2", value: "z2" },
@@ -12886,37 +12761,9 @@ const resistanceZoneMetricLabels: Array<{ key: keyof NonNullable<ResistanceZone[
   { key: "hrMaxPercent", label: "HRmax" },
   { key: "hrrPercent", label: "HRR" },
   { key: "mlssPowerPercent", label: "W-MLSS" },
-  { key: "rpe", label: "RPE" }
+  { key: "rpe", label: "Borg (6–20)" }
 ];
-type CardioPlanDraft = {
-  notes: string;
-  sport: NonNullable<CardioPlan["sport"]>;
-  targetDistanceMeters: string;
-  targetDurationMinutes: string;
-  targetRpeMax: string;
-  targetRpeMin: string;
-  targetZone: "" | CardioZone;
-};
-
-function buildCardioPlanFromDraft(draft: CardioPlanDraft): CardioPlan | undefined {
-  const plan: CardioPlan = {};
-  const targetDurationMinutes = Number(draft.targetDurationMinutes);
-  const targetDistanceMeters = Number(draft.targetDistanceMeters);
-  const targetRpeMin = Number(draft.targetRpeMin);
-  const targetRpeMax = Number(draft.targetRpeMax);
-
-  if (draft.sport) plan.sport = draft.sport;
-  if (Number.isFinite(targetDurationMinutes) && targetDurationMinutes > 0) plan.targetDurationMinutes = targetDurationMinutes;
-  if (draft.targetZone) plan.targetZone = draft.targetZone;
-  if (Number.isFinite(targetRpeMin) && targetRpeMin > 0) plan.targetRpeMin = targetRpeMin;
-  if (Number.isFinite(targetRpeMax) && targetRpeMax > 0) plan.targetRpeMax = targetRpeMax;
-  if (Number.isFinite(targetDistanceMeters) && targetDistanceMeters > 0) plan.targetDistanceMeters = targetDistanceMeters;
-  if (draft.notes.trim()) plan.notes = draft.notes.trim();
-
-  return Object.keys(plan).length > 1 || plan.targetDurationMinutes || plan.targetZone || plan.targetDistanceMeters || plan.notes
-    ? plan
-    : undefined;
-}
+type CardioPlanDraft = CardioDraft;
 
 function getResistanceMethodLabel(method?: ResistanceMethod | null) {
   return method ? `${method.method} · ${method.name}` : "";
@@ -12934,7 +12781,8 @@ function getResistanceZoneMetrics(zone?: ResistanceZone | null) {
 
 function getResistanceZoneGuide(sport?: ResistanceSport, zoneId?: string | null) {
   const profile = getSportZoneProfile(sport ?? "generic");
-  const zone = profile.zones.find((item) => item.id === zoneId) ?? null;
+  const zone = profile.zones.find((item) => item.id === zoneId)
+    ?? getSportZoneProfile("generic").zones.find((item) => item.id === zoneId) ?? null;
   return { metrics: getResistanceZoneMetrics(zone), profile, zone };
 }
 
@@ -13100,25 +12948,6 @@ function isDirectVideoFileUrl(url?: string | null) {
   return Boolean(url?.trim().match(/\.(mp4|mov|webm|m4v)(\?.*)?$/i));
 }
 
-function buildResistanceMethodTemplateNotes(method: ResistanceMethod, sport?: ResistanceSport, zoneId?: string) {
-  const zoneGuide = getResistanceZoneGuide(sport, zoneId);
-  const zoneMetrics = zoneGuide.metrics.slice(0, 3).join(" · ");
-  return [
-    `Método de resistencia: ${getResistanceMethodLabel(method)}`,
-    sport ? `Deporte: ${zoneGuide.profile.name}` : "",
-    zoneGuide.zone ? `Zona objetivo: ${zoneGuide.zone.label}` : "",
-    zoneMetrics ? `Guía: ${zoneMetrics}` : "",
-    method.intensity ? `Intensidad: ${method.intensity}` : "",
-    method.sessionDuration ? `Duración / tiempo total: ${method.sessionDuration}` : "",
-    method.repetitions ? `Repeticiones: ${method.repetitions}` : "",
-    method.repetitionDuration ? `Duración repeticiones: ${method.repetitionDuration}` : "",
-    method.recoveryBetweenRepetitions ? `Recuperación entre repeticiones: ${method.recoveryBetweenRepetitions}` : "",
-    method.series ? `Series: ${method.series}` : "",
-    method.recoveryBetweenSeries ? `Recuperación entre series: ${method.recoveryBetweenSeries}` : "",
-    method.examples[0] ? `Ejemplo: ${method.examples[0]}` : ""
-  ].filter(Boolean).join("\n");
-}
-
 function createSystemTemplateExercise(
   exerciseId: string,
   block: StrengthSessionBlock,
@@ -13137,7 +12966,6 @@ function createSystemTemplateExercise(
     load: prescription.load ?? "",
     observation: prescription.observation ?? "",
     percent1RM: prescription.percent1RM ?? "",
-    prescriptionRole: block === "main" ? "principal" : block === "auxiliary" ? "accessory" : undefined,
     prescriptionSource: "custom",
     reps: prescription.reps ?? "",
     rest: prescription.rest ?? "",
@@ -13313,8 +13141,19 @@ const systemSessionTemplates: SessionTemplate[] = [
 const sessionTemplateCategories: Array<"Todas" | SessionTemplateCategory> = ["Todas", "Fuerza", "Potencia", "Resistencia", "Mixto", "Recuperación"];
 
 function getPlanningWeekNumber(currentWeek: string) {
-  const match = currentWeek.match(/\d+/);
-  return match ? Number(match[0]) : 1;
+  return Number(currentWeek.match(/\d+/)?.[0] ?? 0);
+}
+
+function getSavedSessionGuide(session: ClientSessionRecord): PlanningSessionGuide {
+  return session.planningOrigin?.guide ?? {
+    blockName: session.block || "Mesociclo",
+    sessionName: session.summary,
+    sessionType: getPlanningSessionType(session.sessionTypeId)?.label ?? session.type,
+    sessionGoal: getPlanningSessionGoal(session.sessionTypeId, session.sessionGoalId)?.label ?? "Sin objetivo",
+    sessionGoalId: session.sessionGoalId,
+    sessionTypeId: session.sessionTypeId,
+    notes: session.notes ?? undefined
+  };
 }
 
 function CoachTrainingPlanner({
@@ -13341,7 +13180,11 @@ function CoachTrainingPlanner({
   const activeSessionClient =
     client ?? clients.find((listedClient) => listedClient.id === selectedSessionClientId) ?? null;
   const activePlanningWeek = activeSessionClient ? getPlanningWeekNumber(activeSessionClient.planning.currentWeek) : 0;
-  const [selectedBlockWeek, setSelectedBlockWeek] = useState(activePlanningWeek);
+  const [selectedBlockWeek, setSelectedBlockWeek] = useState(0);
+  const [draftPlanningOrigin, setDraftPlanningOrigin] = useState<PlanningSessionOrigin>();
+  const [showPlanningGuidePicker, setShowPlanningGuidePicker] = useState(false);
+  const [draftDateWasChosen, setDraftDateWasChosen] = useState(false);
+  const sessionSaved = useRef(false);
   const [sessionDate, setSessionDate] = useState("");
   const [sessionType, setSessionType] = useState<CoachSessionType>("Fuerza");
   const [sessionStrengthMethod, setSessionStrengthMethod] = useState<StrengthIntensityMethod>("rir");
@@ -13350,22 +13193,19 @@ function CoachTrainingPlanner({
   const [selectedResistanceSport, setSelectedResistanceSport] = useState<ResistanceSport>("generic");
   const [targetResistanceZoneId, setTargetResistanceZoneId] = useState<PlannedResistanceZoneId>("");
   const [sessionSummary, setSessionSummary] = useState(plannedSession.title);
+  const [sessionObservation, setSessionObservation] = useState("");
   const [sessionTargetRpe, setSessionTargetRpe] = useState("");
-  const [cardioPlanDraft, setCardioPlanDraft] = useState<CardioPlanDraft>({
-    notes: "",
-    sport: "run",
-    targetDistanceMeters: "",
-    targetDurationMinutes: "",
-    targetRpeMax: "",
-    targetRpeMin: "",
-    targetZone: ""
-  });
+  const [cardioPlanDraft, setCardioPlanDraft] = useState<CardioPlanDraft>(() => restoreCardioDraft());
   const [sessionSendMessage, setSessionSendMessage] = useState("");
   const [showPlannerModal, setShowPlannerModal] = useState(false);
   const [sessionWizardStep, setSessionWizardStep] = useState(0);
+  const [showCardioCooldown, setShowCardioCooldown] = useState(false);
+  const [mixedBlockOrder, setMixedBlockOrder] = useState<MixedBlockOrder>("strength-first");
+  const [showMixedStrength, setShowMixedStrength] = useState(true);
+  const [showMixedCardio, setShowMixedCardio] = useState(false);
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [localEditSessionId, setLocalEditSessionId] = useState<string | null>(null);
-  const [showCardioAdvancedOptions, setShowCardioAdvancedOptions] = useState(false);
+  const [viewingSession, setViewingSession] = useState<TargetTrainingSession | null>(null);
   const [strengthExercises, setStrengthExercises] = useState<PlannedStrengthExerciseDraft[]>([]);
   const [exerciseGroups, setExerciseGroups] = useState<ExerciseGroup[]>([]);
   const [groupSelectionByBlock, setGroupSelectionByBlock] = useState<Partial<Record<SessionExerciseBlock, string[]>>>({});
@@ -13386,10 +13226,10 @@ function CoachTrainingPlanner({
   const [templateSearchTerm, setTemplateSearchTerm] = useState("");
   const completeResistanceMethods = getCompleteResistanceMethods();
   const selectedResistanceMethod = getResistanceMethodById(selectedResistanceMethodId);
-  const resistanceSportProfiles = getSportZoneProfiles();
-  const selectedResistanceZoneGuide = getResistanceZoneGuide(selectedResistanceSport, targetResistanceZoneId);
+  const [cardioNotice, setCardioNotice] = useState("");
   const normalizedTemplateSearch = templateSearchTerm.trim().toLowerCase();
   const filterTemplate = (template: SessionTemplate) => {
+    if (!canLoadSessionTemplate(sessionType, template.sessionType)) return false;
     const matchesCategory = templateCategoryFilter === "Todas" || template.category === templateCategoryFilter;
     const searchable = [template.name, template.description, template.summary, template.objective, template.category, template.sessionType]
       .filter(Boolean)
@@ -13399,21 +13239,118 @@ function CoachTrainingPlanner({
   };
   const visibleSystemTemplates = systemSessionTemplates.filter(filterTemplate);
   const visibleCustomTemplates = sessionTemplates.filter(filterTemplate);
-  const plannedSessionsInSelectedWeek =
-    activeSessionClient && selectedBlockWeek > 0
-      ? (activeSessionClient.sessionRecords ?? []).filter((session) => Number(session.week) === selectedBlockWeek).length
-      : 0;
-  const calculatedSessionNumber =
-    selectedBlockWeek > 0
-      ? (selectedBlockWeek === activePlanningWeek ? plannedSessionsInSelectedWeek : 0) + 1
-      : null;
-  const activePlanningBlocks = activeSessionClient?.planning.blocks ?? [];
-  const activePlanningRoadmap = activePlanningBlocks.reduce<Array<EditablePlanningBlock & { startWeek: number; endWeek: number }>>((items, block) => {
-    const startWeek = items.length > 0 ? items[items.length - 1].endWeek + 1 : 1;
-    return [...items, { ...block, startWeek, endWeek: startWeek + block.durationWeeks - 1 }];
+  const activePlanningRoadmap = buildPlanningRoadmap(activeSessionClient?.planning.blocks ?? []);
+  const selectedSessionPlanningBlock = activePlanningRoadmap.find((block) =>
+    draftPlanningOrigin ? block.id === draftPlanningOrigin.blockId : selectedBlockWeek >= block.startWeek && selectedBlockWeek <= block.endWeek
+  );
+  const editingSession = editingSessionId
+    ? activeSessionClient?.sessionRecords.find((session) => session.id === editingSessionId)
+    : undefined;
+  const editorGuide = draftPlanningOrigin?.guide ?? (editingSession?.planningOrigin ? getSavedSessionGuide(editingSession) : undefined);
+  const editorProgressionStrategyIds = getPlanningProgressionIds(editorGuide?.progressionStrategyIds ?? selectedSessionPlanningBlock?.progressionStrategyIds);
+  const guideType = getSessionTypeId({ sessionTypeId: editorGuide?.sessionTypeId, sessionType: editorGuide?.sessionType });
+  const guideGoal = editorGuide?.sessionGoalId ?? getPlanningSessionGoal(guideType, editorGuide?.sessionGoal)?.id;
+  const blockGoal = selectedSessionPlanningBlock ? getBlockPrimaryGoalId(selectedSessionPlanningBlock) : undefined;
+  const prescriptionKind = getSessionPrescriptionKind(sessionType, guideType);
+  const preset = prescriptionKind === "strength"
+    ? getContextualStrengthPreset(editorGuide ? guideGoal : blockGoal, selectedSessionPlanningBlock?.phaseId)
+    : undefined;
+
+  const getExerciseRecommendation = (
+    block: SessionExerciseBlock | undefined,
+    historicalRole?: PlanningPrescriptionRole,
+    historicalBlockId?: string | null
+  ) => {
+    const role = getContextualStrengthRole(block, historicalRole);
+    if (prescriptionKind !== "strength" || !role) return undefined;
+    const historicalBlock = historicalBlockId
+      ? activePlanningRoadmap.find((block) => block.id === historicalBlockId)
+      : selectedSessionPlanningBlock;
+    const canUseHistorical = Boolean(historicalBlockId) || !guideGoal || guideGoal === blockGoal;
+    const historical = canUseHistorical ? historicalBlock?.prescriptionDefaults?.[role] : undefined;
+    if (hasPrescriptionValues(historical)) return historical;
+    return preset ? getPrescriptionFromPreset(role, preset) : undefined;
+  };
+  const strengthRecommendation = getExerciseRecommendation("main");
+  const currentBlockLabel = editorGuide?.blockName ?? editingSession?.block ?? selectedSessionPlanningBlock?.name ?? "Sin mesociclo";
+  const editorContext = [
+    activeSessionClient?.name,
+    currentBlockLabel,
+    selectedBlockWeek > 0 ? `Semana ${selectedBlockWeek}` : null
+  ].filter(Boolean).join(" · ");
+
+  const getDraftWeek = useCallback((date: string, preferredWeek?: number) => {
+    const planning = activeSessionClient?.planning;
+    const week = preferredWeek ?? resolvePlanningWeek(date, planning?.startDate, activePlanningWeek);
+    const totalWeeks = planning?.blocks?.reduce((total, block) => total + block.durationWeeks, 0) ?? 0;
+    return week && week <= totalWeeks ? week : 0;
+  }, [activeSessionClient?.planning, activePlanningWeek]);
+
+  const beginSessionDraft = useCallback(({
+    date,
+    week,
+    summary = "",
+    type,
+    origin,
+    chooseGuide = false,
+    dateWasChosen = false
+  }: {
+    date: string;
+    week: number;
+    summary?: string;
+    type?: string;
+    origin?: PlanningSessionOrigin;
+    chooseGuide?: boolean;
+    dateWasChosen?: boolean;
+  }) => {
+    sessionSaved.current = false;
+    setSessionDate(date);
+    setDraftDateWasChosen(dateWasChosen);
+    setSelectedBlockWeek(week);
+    setDraftPlanningOrigin(origin);
+    setShowPlanningGuidePicker(chooseGuide && week > 0);
+    setSessionType(getCoachDraftSessionType(type, origin?.guide?.sessionTypeId));
+    setSessionSummary(summary);
+    setSessionObservation("");
+    setSessionTargetRpe("");
+    setSessionStrengthMethod("rir");
+    setSessionEnduranceMethod("zones");
+    setSelectedResistanceMethodId("");
+    setSelectedResistanceSport("generic");
+    setTargetResistanceZoneId("");
+    setShowCardioCooldown(false);
+    setMixedBlockOrder("strength-first");
+    setShowMixedStrength(true);
+    setShowMixedCardio(false);
+    setCardioPlanDraft(restoreCardioDraft());
+    setStrengthExercises([]);
+    setExerciseGroups([]);
+    setGroupSelectionByBlock({});
+    setGroupPickerBlock(null);
+    setExpandedStrengthExerciseId("");
+    setShowAthleteSessionPreview(false);
+    setSessionSendMessage("");
+    setCardioNotice("");
+    setEditingSessionId(null);
+    setSessionWizardStep(0);
+    setActiveSessionPanel("planner");
+    setShowPlannerModal(true);
   }, []);
-  const selectedSessionPlanningBlock = activePlanningRoadmap.find((block) => selectedBlockWeek >= block.startWeek && selectedBlockWeek <= block.endWeek);
-  const currentBlockLabel = selectedSessionPlanningBlock?.name || activeSessionClient?.planning.currentBlock || "Sin asignar";
+
+  const openNewSession = () => {
+    const date = getPlanningDateKey(new Date());
+    beginSessionDraft({ date, week: getDraftWeek(date), chooseGuide: true });
+  };
+
+  const updateDraftDate = (date: string) => {
+    setSessionDate(date);
+    setDraftDateWasChosen(true);
+    if (!draftPlanningOrigin && !editingSessionId) {
+      const undatedPlanWeek = activeSessionClient?.planning.startDate ? undefined : selectedBlockWeek || undefined;
+      setSelectedBlockWeek(getDraftWeek(date, undatedPlanWeek));
+    }
+  };
+
   const fatigueAlerts = calculateMuscleFatigue(getClientTrainingSessionInputs(activeSessionClient))
     .filter((item) => ["Rojo", "Naranja"].includes(item.status))
     .slice(0, 4);
@@ -13438,21 +13375,25 @@ function CoachTrainingPlanner({
       ? [{ label: "Molestias / limitaciones", tone: "moderate", value: "Registradas" }]
       : [])
   ];
+  const cardioActivation = editingSession && getCoachDraftSessionType(editingSession.type) === "Cardio"
+    ? (editingSession.plannedExercises ?? []).filter((exercise) => exercise.sessionBlock === "activation" || exercise.block === "activation")
+    : [];
+  const cardioEditorSteps = getCardioEditorSteps(sessionType);
+  const sessionPanel = getSessionEditorPanel(sessionType, sessionWizardStep);
   const sessionWizardSteps = [
     { id: 0, label: "Datos básicos" },
-    { id: 1, label: "Activación", count: strengthExercises.filter((exercise) => exercise.sessionBlock === "activation").length },
-    { id: 2, label: "Bloque principal", count: strengthExercises.filter((exercise) => exercise.sessionBlock === "main").length },
+    sessionType !== "Fuerza" ? { id: 1, label: "Calentamiento" } : { id: 1, label: "Activación", count: strengthExercises.filter((exercise) => exercise.sessionBlock === "activation").length },
+    sessionType === "Mixta" ? { id: 2, label: "Bloques" } : sessionType === "Cardio" ? { id: 2, label: "Bloque principal" } : { id: 2, label: "Bloque principal", count: strengthExercises.filter((exercise) => exercise.sessionBlock === "main").length },
     { id: 3, label: "Bloque complementario", count: strengthExercises.filter((exercise) => exercise.sessionBlock === "complementary").length },
     { id: 4, label: "Revisión" }
-  ];
-  useEffect(() => {
-    setSelectedBlockWeek(activePlanningWeek);
-  }, [activePlanningWeek, activeSessionClient?.id]);
+  ].filter((step) => cardioEditorSteps.includes(step.id));
   useEffect(() => {
     if (client?.id) setSelectedSessionClientId(client.id);
   }, [client?.id]);
   useEffect(() => {
     if (!activeSessionClient || (!targetTrainingSession && !localEditSessionId)) return;
+    if (targetTrainingSession?.viewSessionOnly ||
+        (targetTrainingSession?.clientId && targetTrainingSession.clientId !== activeSessionClient.id)) return;
 
     const targetSessionId = targetTrainingSession?.sessionId ?? localEditSessionId;
     const existingSessionIndex = targetSessionId
@@ -13462,16 +13403,21 @@ function CoachTrainingPlanner({
       ? (activeSessionClient.sessionRecords ?? [])[existingSessionIndex]
       : null;
 
-    if (existingSession) {
+    if (existingSession?.id) {
+      setSessionSendMessage("");
+      setDraftPlanningOrigin(existingSession.planningOrigin);
+      setShowPlanningGuidePicker(false);
+      sessionSaved.current = false;
       const legacyExercises = (existingSession as ClientSessionRecord & { exercises?: ConnectedSessionExercise[] }).exercises ?? [];
       const sourceExercises = existingSession.plannedExercises?.length ? existingSession.plannedExercises : legacyExercises;
       setEditingSessionId(existingSession.id ?? null);
       setSessionWizardStep(0);
       setSessionDate(existingSession.date ?? "");
-      if (["Fuerza", "Cardio", "Mixta"].includes(existingSession.type ?? "")) setSessionType(existingSession.type as CoachSessionType);
+      setSessionType(getCoachDraftSessionType(existingSession.type));
       setSessionSummary(existingSession.summary ?? "");
+      setSessionObservation(existingSession.athleteObservation ?? "");
       setSessionTargetRpe(String(existingSession.targetRpe ?? ""));
-      setSelectedBlockWeek(Number(existingSession.week) || activePlanningWeek);
+      setSelectedBlockWeek(existingSession.planningOrigin?.weekNumber || Number(existingSession.week) || 0);
       setSessionStrengthMethod(existingSession.strengthMethod ?? "rir");
       setSessionEnduranceMethod(existingSession.enduranceMethod ?? "zones");
       setSelectedResistanceMethodId(existingSession.resistanceMethodId ?? "");
@@ -13489,12 +13435,13 @@ function CoachTrainingPlanner({
         id: exercise.id ?? `exercise-${Date.now()}-${index}`,
         intensityMethod: exercise.intensityMethod ?? "",
         load: String(exercise.plannedLoad ?? ""),
+        athleteObservation: exercise.athleteObservation ?? "",
         observation: exercise.observation ?? "",
         percent1RM: String(exercise.percent1RM ?? ""),
         prescriptionBlockId: exercise.prescriptionBlockId ?? undefined,
         prescriptionRole: exercise.prescriptionRole ?? undefined,
         prescriptionSource: exercise.prescriptionSource ?? "legacy",
-        prescriptionMode: (
+        prescriptionMode: exercise.prescriptionMode ?? ((
           (exercise.setMethod && exercise.setMethod !== "straight") ||
           exercise.tempo ||
           (exercise.intensityMethod && exercise.intensityMethod !== "rir" && exercise.intensityMethod !== "rpe") ||
@@ -13502,7 +13449,7 @@ function CoachTrainingPlanner({
           exercise.videoNote ||
           exercise.selectedEquipment ||
           exercise.selectedVariantId
-        ) ? "custom" : "standard",
+        ) ? "custom" : "standard"),
         plannedSetReps: exercise.plannedSetReps?.map(String),
         setMethod: exercise.setMethod ?? undefined,
         clusterConfig: exercise.clusterConfig ?? undefined,
@@ -13515,7 +13462,7 @@ function CoachTrainingPlanner({
         selectedEquipment: exercise.selectedEquipment ?? "",
         selectedVariantId: exercise.selectedVariantId ?? "",
         selectedVariantName: exercise.selectedVariantName ?? "",
-        sessionBlock: exercise.sessionBlock ?? undefined,
+        sessionBlock: exercise.sessionBlock ?? (isMixedSessionType(existingSession.type) && isLegacyActivation(exercise) ? "activation" : undefined),
         sets: String(exercise.plannedSets ?? ""),
         targetRir: String(exercise.plannedRir ?? exercise.targetRir ?? ""),
         targetRpe: String(exercise.plannedRpe ?? ""),
@@ -13524,15 +13471,12 @@ function CoachTrainingPlanner({
         videoUrl: exercise.videoUrl ?? ""
       })));
       setExerciseGroups(existingSession.exerciseGroups ?? []);
-      setCardioPlanDraft({
-        notes: existingSession.cardioPlan?.notes ?? "",
-        sport: existingSession.cardioPlan?.sport ?? "run",
-        targetDistanceMeters: String(existingSession.cardioPlan?.targetDistanceMeters ?? ""),
-        targetDurationMinutes: String(existingSession.cardioPlan?.targetDurationMinutes ?? ""),
-        targetRpeMax: String(existingSession.cardioPlan?.targetRpeMax ?? ""),
-        targetRpeMin: String(existingSession.cardioPlan?.targetRpeMin ?? ""),
-        targetZone: existingSession.cardioPlan?.targetZone ?? ""
-      });
+      setShowCardioCooldown(false);
+      setMixedBlockOrder(existingSession.mixedBlockOrder ?? "strength-first");
+      setShowMixedStrength(existingSession.mixedBlockOrder !== "cardio-first");
+      setShowMixedCardio(existingSession.mixedBlockOrder === "cardio-first");
+      setCardioPlanDraft(restoreCardioDraft(existingSession.cardioPlan, existingSession.resistanceSport));
+      setCardioNotice("");
       setActiveSessionPanel("planner");
       setShowPlannerModal(true);
       if (targetTrainingSession) onConsumeTargetTrainingSession();
@@ -13540,20 +13484,21 @@ function CoachTrainingPlanner({
       return;
     }
 
-    if (targetTrainingSession?.draftSessionType || targetTrainingSession?.draftSessionSummary) {
-      if (targetTrainingSession.clientId && targetTrainingSession.clientId !== activeSessionClient.id) return;
-
-      if (targetTrainingSession.sessionDate) setSessionDate(targetTrainingSession.sessionDate);
-      if (["Fuerza", "Cardio", "Mixta"].includes(targetTrainingSession.draftSessionType ?? "")) {
-        setSessionType(targetTrainingSession.draftSessionType as CoachSessionType);
-      }
-      if (targetTrainingSession.draftSessionSummary) setSessionSummary(targetTrainingSession.draftSessionSummary);
-      setExerciseGroups([]);
-      setStrengthExercises([]);
-      setEditingSessionId(null);
-      setSessionWizardStep(0);
-      setActiveSessionPanel("planner");
-      setShowPlannerModal(true);
+    if (targetTrainingSession && (
+      targetTrainingSession.draftPlanningWeek !== undefined ||
+      targetTrainingSession.draftSessionType ||
+      targetTrainingSession.draftSessionSummary
+    )) {
+      const date = targetTrainingSession.sessionDate || getPlanningDateKey(new Date());
+      beginSessionDraft({
+        date,
+        week: getDraftWeek(date, targetTrainingSession.draftPlanningWeek),
+        summary: targetTrainingSession.draftSessionSummary,
+        type: targetTrainingSession.draftSessionType,
+        origin: targetTrainingSession.draftPlanningOrigin,
+        chooseGuide: targetTrainingSession.choosePlanningGuide,
+        dateWasChosen: Boolean(targetTrainingSession.sessionDate)
+      });
       onConsumeTargetTrainingSession();
       return;
     }
@@ -13561,7 +13506,7 @@ function CoachTrainingPlanner({
     if (targetTrainingSession?.clientId === activeSessionClient.id) {
       setActiveSessionPanel("history");
     }
-  }, [activePlanningWeek, activeSessionClient, localEditSessionId, onConsumeTargetTrainingSession, targetTrainingSession]);
+  }, [activeSessionClient, beginSessionDraft, getDraftWeek, localEditSessionId, onConsumeTargetTrainingSession, targetTrainingSession]);
 
   if (!activeSessionClient) {
     return (
@@ -13656,15 +13601,27 @@ function CoachTrainingPlanner({
     ]);
     setExpandedStrengthExerciseId(exerciseId);
   };
+  const refreshGroupAfterRestChange = (exerciseId: string, rest: string) => {
+    const exercise = strengthExercises.find((candidate) => candidate.id === exerciseId);
+    if (!exercise?.exerciseGroupId || exercise.rest === rest) return;
+    const groupId = exercise.exerciseGroupId;
+    const memberRests = getExercisesForGroup(strengthExercises, groupId)
+      .map((member) => member.id === exerciseId ? rest : member.rest);
+    setExerciseGroups((groups) => groups.map((group) =>
+      group.id === groupId ? refreshAutomaticGroupRests(group, memberRests) : group
+    ));
+  };
   const updateStrengthExercise = (
     exerciseId: string,
     updates: Partial<PlannedStrengthExerciseDraft>
   ) => {
+    if (updates.rest !== undefined) refreshGroupAfterRestChange(exerciseId, updates.rest);
     setStrengthExercises((current) =>
       current.map((exercise) => exercise.id === exerciseId ? { ...exercise, ...updates } : exercise)
     );
   };
   const updateStrengthPrescription = (exerciseId: string, updates: Partial<PlannedStrengthExerciseDraft>) => {
+    if (updates.rest !== undefined) refreshGroupAfterRestChange(exerciseId, updates.rest);
     setStrengthExercises((current) => current.map((exercise) => exercise.id === exerciseId ? {
       ...exercise,
       ...updates,
@@ -13713,38 +13670,24 @@ function CoachTrainingPlanner({
     sequence[index] = value;
     updateStrengthPrescription(exerciseId, { plannedSetReps: sequence });
   };
-  const applyStrengthExerciseRole = (exerciseId: string, role: PlanningPrescriptionRole | "") => {
-    const exercise = strengthExercises.find((candidate) => candidate.id === exerciseId);
-    const defaults = role ? getBlockPrescriptionDefault(selectedSessionPlanningBlock, role) : null;
-    const defaultRest = defaults
-      ? formatPrescriptionRest(getPrescriptionRange(defaults.restMinSeconds, defaults.restMaxSeconds))
-      : "";
-    const shouldApplyDefaultRest = Boolean(role && exercise && exercise.restSource !== "custom" && exercise.restSource !== "legacy");
-    updateStrengthExercise(exerciseId, {
-      prescriptionRole: role || undefined,
-      prescriptionSource: exercise?.prescriptionSource ?? "legacy",
-      ...(shouldApplyDefaultRest ? {
-        rest: resolveSessionRest({ defaultRest, existingRest: exercise?.rest }),
-        restSource: defaultRest ? "default" : exercise?.restSource
-      } : {})
-    });
-  };
-  const restoreStrengthExerciseDefault = (exerciseId: string) => {
-    const exercise = strengthExercises.find((candidate) => candidate.id === exerciseId);
-    if (!exercise?.prescriptionRole) return;
-    const defaults = getBlockPrescriptionDefault(selectedSessionPlanningBlock, exercise.prescriptionRole);
-    updateStrengthExercise(exerciseId, {
-      intensityMethod: defaults.effortScale === "rpe" ? "rpe" : "rir",
-      prescriptionBlockId: selectedSessionPlanningBlock?.id,
-      prescriptionMode: "standard",
+  const getRecommendationRest = (defaults?: PlanningPrescriptionDefault) =>
+    defaults ? formatPrescriptionRest(getPrescriptionRange(defaults.restMinSeconds, defaults.restMaxSeconds)) : "";
+  const applyStrengthRecommendation = (exercise: PlannedStrengthExerciseDraft) => {
+    const defaults = getExerciseRecommendation(exercise.sessionBlock, exercise.prescriptionRole, exercise.prescriptionBlockId);
+    if (!defaults) return;
+    const reps = getPrescriptionRange(defaults.repsMin, defaults.repsMax);
+    const restUpdate = getContextualExerciseRest(exercise.rest, exercise.restSource, getRecommendationRest(defaults));
+    const rir = getPrescriptionRange(defaults.rirMin, defaults.rirMax);
+    const rpe = getPrescriptionRange(defaults.rpeMin ?? "", defaults.rpeMax ?? "");
+    const suggestedSets = defaults.sets || defaults.seriesReferenceMin || defaults.seriesReferenceMax;
+    updateStrengthExercise(exercise.id, {
+      prescriptionBlockId: exercise.prescriptionBlockId ?? (!guideGoal || guideGoal === blockGoal ? selectedSessionPlanningBlock?.id : undefined),
       prescriptionSource: "default",
-      reps: getPrescriptionRange(defaults.repsMin, defaults.repsMax),
-      rest: formatPrescriptionRest(getPrescriptionRange(defaults.restMinSeconds, defaults.restMaxSeconds)),
-      restSource: "default",
-      sets: defaults.sets,
-      tempo: undefined,
-      targetRir: defaults.effortScale === "rpe" ? "" : getPrescriptionRange(defaults.rirMin, defaults.rirMax),
-      targetRpe: defaults.effortScale === "rpe" ? getPrescriptionRange(defaults.rpeMin ?? "", defaults.rpeMax ?? "") : ""
+      ...(reps ? { reps } : {}),
+      ...restUpdate,
+      ...(suggestedSets ? { sets: suggestedSets } : {}),
+      ...(defaults.effortScale === "rpe" && rpe ? { intensityMethod: "rpe" as const, targetRir: "", targetRpe: rpe } : {}),
+      ...(defaults.effortScale !== "rpe" && rir ? { intensityMethod: "rir" as const, targetRir: rir, targetRpe: "" } : {})
     });
   };
   const moveStrengthExercise = (exerciseId: string, direction: -1 | 1) => {
@@ -13766,7 +13709,12 @@ function CoachTrainingPlanner({
     });
   };
   const selectStrengthLibraryExercise = (draftExerciseId: string, libraryExercise: ExerciseDefinition) => {
+    const exercise = strengthExercises.find((candidate) => candidate.id === draftExerciseId);
+    const defaults = exercise && exercise.prescriptionMode !== "custom"
+      ? getExerciseRecommendation(exercise.sessionBlock, exercise.prescriptionRole, exercise.prescriptionBlockId)
+      : undefined;
     updateStrengthExercise(draftExerciseId, {
+      ...(exercise ? getContextualExerciseRest(exercise.rest, exercise.restSource, getRecommendationRest(defaults)) : {}),
       balanceConfiguration: getDefaultBalanceExerciseConfiguration(libraryExercise.balanceConfigurationOptions),
       exerciseId: libraryExercise.id,
       exerciseSearch: libraryExercise.name,
@@ -13836,21 +13784,37 @@ function CoachTrainingPlanner({
     setStrengthExercises(next.exercises);
     setExerciseGroups(next.groups);
   };
-  const updateCardioPlanDraft = (field: keyof CardioPlanDraft, value: string) => {
-    setCardioPlanDraft((current) => ({ ...current, [field]: value }));
+  const changeResistanceMethod = (id: string) => {
+    const nextMethod = getResistanceMethodById(id);
+    const selection = changeMethodZone(nextMethod ?? undefined, targetResistanceZoneId);
+    if (sessionType === "Mixta" && nextMethod &&
+        (selection.zone !== targetResistanceZoneId ||
+          (cardioPlanDraft.prescription && cardioPlanDraft.prescription.kind !== getCardioMethodKind(nextMethod))) &&
+        !window.confirm("La zona o la estructura de la prescripción puede cambiar con este método. ¿Quieres continuar?")) return;
+    setSelectedResistanceMethodId(id);
+    setTargetResistanceZoneId(selection.zone);
+    setCardioNotice(selection.requiresZone ? "La zona anterior es incompatible. Selecciona una nueva zona de trabajo."
+      : targetResistanceZoneId && !selection.zone ? "La zona anterior se ha retirado. Este método carece de una zona R documentada." : "");
   };
+
   const applyResistanceMethodTemplate = () => {
     if (!selectedResistanceMethod) return;
-    const methodNotes = buildResistanceMethodTemplateNotes(selectedResistanceMethod, selectedResistanceSport, targetResistanceZoneId);
-
+    const template = getMethodTemplate(selectedResistanceMethod, targetResistanceZoneId);
+    const update = getTemplateUpdates(cardioPlanDraft.prescription, template.prescription);
+    const changesDuration = template.durationMinutes !== undefined && Boolean(cardioPlanDraft.targetDurationMinutes)
+      && Number(cardioPlanDraft.targetDurationMinutes) !== template.durationMinutes;
+    const changesZone = Boolean(targetResistanceZoneId && targetResistanceZoneId !== template.zone);
+    if ((update.wouldReplace || changesDuration || changesZone) &&
+        !window.confirm("La plantilla cambiará valores existentes. ¿Quieres aplicarla?")) return;
     setCardioPlanDraft((current) => ({
       ...current,
-      notes: current.notes.trim() ? current.notes : methodNotes
+      prescription: update.prescription,
+      targetDurationMinutes: template.durationMinutes === undefined ? current.targetDurationMinutes : String(template.durationMinutes)
     }));
-    if (!sessionSummary.trim()) {
-      setSessionSummary(getResistanceMethodLabel(selectedResistanceMethod));
-    }
+    setTargetResistanceZoneId(template.zone);
+    setCardioNotice(template.zone || !getMethodWorkZones(selectedResistanceMethod).length ? "" : "Selecciona la zona de trabajo entre las opciones del método.");
   };
+
   const markSessionAsReviewed = (sessionIndex: number, reviewNotes = "") => {
     onUpdateClient({
       ...activeSessionClient,
@@ -13904,10 +13868,12 @@ function CoachTrainingPlanner({
     id: exercise.id,
     intensityMethod: exercise.intensityMethod,
     load: exercise.load,
+    athleteObservation: exercise.athleteObservation?.trim() || undefined,
     observation: exercise.observation,
     percent1RM: exercise.percent1RM,
     prescriptionBlockId: exercise.prescriptionBlockId,
     prescriptionRole: exercise.prescriptionRole,
+    prescriptionMode: exercise.prescriptionMode,
     prescriptionSource: exercise.prescriptionSource,
     sessionBlock: exercise.sessionBlock,
     plannedSetReps: exercise.plannedSetReps,
@@ -13928,53 +13894,98 @@ function CoachTrainingPlanner({
     videoUrl: exercise.videoUrl || undefined
   }));
   const sendSessionToAthlete = () => {
+    if (sessionSaved.current) return;
     if (!sessionDate) {
       setSessionSendMessage("Selecciona una fecha antes de enviar la sesión.");
       return;
     }
 
-    if (strengthExercises.some((exercise) => exercise.tempo && !isCompleteExerciseTempo(exercise.tempo))) {
+    if (sessionType !== "Fuerza") {
+      const warmupError = getCardioActivityError(cardioPlanDraft.warmup);
+      if (warmupError) {
+        setSessionWizardStep(1);
+        setSessionSendMessage(warmupError);
+        return;
+      }
+      const cooldownError = getCardioActivityError(cardioPlanDraft.cooldown, "cooldown");
+      if (cooldownError) {
+        setShowCardioCooldown(true);
+        setSessionWizardStep(2);
+        setSessionSendMessage(cooldownError);
+        return;
+      }
+      const zones = getMethodWorkZones(selectedResistanceMethod ?? undefined);
+      const legacySelection = Boolean(editingSession && editingSession.resistanceMethodId === selectedResistanceMethodId &&
+        (editingSession.targetResistanceZoneId ?? "") === targetResistanceZoneId);
+      if (zones.length && (!targetResistanceZoneId || !zones.includes(targetResistanceZoneId)) && !legacySelection) {
+        setShowMixedCardio(true);
+        setSessionWizardStep(2);
+        setSessionSendMessage("Selecciona una zona de trabajo compatible con el método.");
+        return;
+      }
+      if (!isCardioIntensityValid(cardioPlanDraft.prescription?.intensity)) {
+        setShowMixedCardio(true);
+        setSessionWizardStep(2);
+        setSessionSendMessage("Revisa el valor y la escala de la intensidad prescrita.");
+        return;
+      }
+      const { repetitions, sets } = cardioPlanDraft.prescription ?? {};
+      if (selectedResistanceMethod && getCardioMethodKind(selectedResistanceMethod) === "intervals" &&
+          ((repetitions !== undefined && !Number.isInteger(repetitions)) || (sets !== undefined && !Number.isInteger(sets)))) {
+        setShowMixedCardio(true);
+        setSessionWizardStep(2);
+        setSessionSendMessage("Indica números enteros para las series y los intervalos.");
+        return;
+      }
+    }
+
+    if (sessionType !== "Cardio" && strengthExercises.some((exercise) => exercise.tempo && !isCompleteExerciseTempo(exercise.tempo))) {
       setSessionSendMessage("Completa las cuatro fases del tempo o quítalo antes de guardar.");
       return;
     }
 
-    const invalidClusterExercise = strengthExercises.find((exercise) => {
+    const invalidClusterExercise = sessionType === "Cardio" ? undefined : strengthExercises.find((exercise) => {
       if (exercise.setMethod !== "cluster") return false;
       const draft = exercise.clusterRepsDraft ?? (exercise.clusterConfig?.repsPerMiniSet ?? []).join("+");
       return !parseClusterRepsInput(draft).valid;
     });
     if (invalidClusterExercise) {
-      setSessionWizardStep(2);
+      setShowMixedStrength(true);
+      setSessionWizardStep(sessionType === "Mixta" && invalidClusterExercise.sessionBlock === "activation" ? 1 : 2);
       setExpandedStrengthExerciseId(invalidClusterExercise.id);
       setSessionSendMessage("Completa una estructura cluster válida, por ejemplo 2+2+2.");
       return;
     }
 
-    const incompleteMainExercise = strengthExercises.find((exercise) =>
+    const incompleteMainExercise = sessionType === "Cardio" ? undefined : strengthExercises.find((exercise) =>
       exercise.sessionBlock === "main" && !isContextualPrescriptionComplete(exercise)
     );
     if (incompleteMainExercise) {
+      setShowMixedStrength(true);
       setSessionWizardStep(2);
       setExpandedStrengthExerciseId(incompleteMainExercise.id);
       setSessionSendMessage("Completa la prescripción de los ejercicios del bloque principal antes de guardar.");
       return;
     }
 
-    const existingRecord = editingSessionId
-      ? (activeSessionClient.sessionRecords ?? []).find((session) => session.id === editingSessionId)
-      : undefined;
-    const sessionNumber = Number(existingRecord?.sessionNumber) || calculatedSessionNumber || 1;
-    const duplicateSession = (activeSessionClient.sessionRecords ?? []).some((session) =>
-      session.id !== editingSessionId &&
-      session.date === sessionDate &&
-      Number(session.week) === selectedBlockWeek &&
-      Number(session.sessionNumber) === sessionNumber
-    );
-
-    if (duplicateSession) {
-      setSessionSendMessage("Esta sesión ya está asignada al deportista.");
+    const existingRecord = editingSession;
+    if (editingSessionId && !existingRecord) {
+      setSessionSendMessage("La sesión ya no está disponible.");
       return;
     }
+
+    const records = activeSessionClient.sessionRecords;
+    if (draftPlanningOrigin && findLinkedPlanningSession(records, draftPlanningOrigin, editingSessionId)) {
+      setSessionSendMessage("Ya existe una sesión vinculada a esta guía. Ábrela para editarla.");
+      return;
+    }
+
+    const sessionNumber = existingRecord?.sessionNumber ?? records.reduce(
+      (highest, session) => (Number(session.week) || 0) === selectedBlockWeek
+        ? Math.max(highest, Number(session.sessionNumber) || 0)
+        : highest,
+      0
+    ) + 1;
 
     const plannedExercises: ConnectedSessionExercise[] = strengthExercises.map((exercise) => ({
       balanceConfiguration: sanitizeBalanceExerciseConfiguration(
@@ -13990,10 +14001,12 @@ function CoachTrainingPlanner({
       executionMode: exercise.executionMode,
       id: exercise.id,
       intensityMethod: exercise.intensityMethod || undefined,
+      athleteObservation: exercise.athleteObservation?.trim() || undefined,
       observation: exercise.observation,
       percent1RM: exercise.percent1RM,
       prescriptionBlockId: exercise.prescriptionBlockId,
       prescriptionRole: exercise.prescriptionRole,
+      prescriptionMode: exercise.prescriptionMode,
       prescriptionSource: exercise.prescriptionSource ?? "legacy",
       sessionBlock: exercise.sessionBlock,
       plannedSetReps: exercise.plannedSetReps?.map((value) => Number(value)).filter((value) => Number.isFinite(value) && value > 0),
@@ -14012,6 +14025,7 @@ function CoachTrainingPlanner({
       plannedRir: exercise.targetRir,
       plannedRpe: exercise.targetRpe,
       plannedSets: exercise.sets,
+      planningSlotId: existingRecord?.plannedExercises?.find((previous) => previous.id === exercise.id)?.planningSlotId,
       targetVelocity: exercise.targetVelocity,
       videoNote: exercise.videoNote || undefined,
       videoUrl: exercise.videoUrl || undefined,
@@ -14020,31 +14034,36 @@ function CoachTrainingPlanner({
       selectedVariantName: exercise.selectedVariantName || undefined,
       section: exercise.block
     }));
-    const cardioPlan = buildCardioPlanFromDraft(cardioPlanDraft);
     const plannedRecord: ClientSessionRecord = {
       ...existingRecord,
-      block: currentBlockLabel || "Sin asignar",
-      cardioPlan,
+      ...buildSessionCardioPrescription(sessionType, cardioPlanDraft, {
+        method: selectedResistanceMethod,
+        methodId: selectedResistanceMethodId,
+        sport: selectedResistanceSport,
+        zone: targetResistanceZoneId
+      }, existingRecord?.cardioPlan),
+      block: existingRecord ? existingRecord.block : selectedSessionPlanningBlock?.name ?? draftPlanningOrigin?.guide?.blockName,
+      mixedBlockOrder: sessionType === "Mixta" ? mixedBlockOrder : undefined,
       completed: existingRecord?.completed ?? false,
       date: sessionDate,
       enduranceMethod: sessionEnduranceMethod,
       exerciseGroups,
-      id: existingRecord?.id ?? `session-${Date.now()}`,
+      id: existingRecord?.id ?? `session-${createPlanningLocalId()}`,
       performedExercises: existingRecord?.performedExercises ?? [],
       plannedExercises,
-      resistanceMethodId: sessionType === "Cardio" ? selectedResistanceMethodId || undefined : undefined,
-      resistanceSport: sessionType === "Cardio" ? selectedResistanceSport : undefined,
+      planningOrigin: existingRecord?.planningOrigin ?? draftPlanningOrigin,
       sessionNumber: existingRecord?.sessionNumber ?? sessionNumber,
       status: existingRecord?.status ?? "Planificada",
       strengthMethod: sessionStrengthMethod,
       summary: sessionSummary.trim() || "Sesión planificada",
-      targetResistanceZoneId: sessionType === "Cardio" ? targetResistanceZoneId || undefined : undefined,
+      athleteObservation: sessionObservation.trim() || undefined,
       targetRpe: sessionTargetRpe,
       type: sessionType,
-      week: selectedBlockWeek,
-      weekLabel: `Semana ${selectedBlockWeek}`
+      week: existingRecord ? existingRecord.week : selectedBlockWeek || undefined,
+      weekLabel: existingRecord ? existingRecord.weekLabel : selectedBlockWeek ? `Semana ${selectedBlockWeek}` : undefined
     };
 
+    sessionSaved.current = true;
     const nextSessionRecords = editingSessionId
       ? (activeSessionClient.sessionRecords ?? []).map((session) => session.id === editingSessionId ? plannedRecord : session)
       : [plannedRecord, ...(activeSessionClient.sessionRecords ?? [])];
@@ -14068,6 +14087,7 @@ function CoachTrainingPlanner({
     setSessionTemplates((currentTemplates) => [
       {
         cardioPlanDraft: sessionType !== "Fuerza" ? cardioPlanDraft : undefined,
+        mixedBlockOrder: sessionType === "Mixta" ? mixedBlockOrder : undefined,
         category: sessionType === "Cardio" ? "Resistencia" : sessionType === "Mixta" ? "Mixto" : "Fuerza",
         createdAt: new Date().toISOString(),
         description: templateDescription.trim(),
@@ -14091,6 +14111,7 @@ function CoachTrainingPlanner({
     resetTemplateForm();
   };
   const loadSessionTemplate = (template: SessionTemplate) => {
+    if (!canLoadSessionTemplate(sessionType, template.sessionType)) return;
     const hasCardioContent = Boolean(
       selectedResistanceMethodId ||
       targetResistanceZoneId ||
@@ -14104,23 +14125,21 @@ function CoachTrainingPlanner({
 
     if (hasCurrentContent && !window.confirm("Esto reemplazará el contenido actual de la sesión. ¿Quieres continuar?")) return;
 
-    setSessionType(template.sessionType);
+    setSessionType(getCoachDraftSessionType(template.sessionType));
+    setSessionWizardStep(0);
     setSessionStrengthMethod(template.strengthMethod ?? "rir");
     setSessionEnduranceMethod(template.enduranceMethod ?? "zones");
     setSessionSummary(template.summary);
     setSelectedResistanceMethodId(template.resistanceMethodId ?? "");
     setSelectedResistanceSport(template.resistanceSport ?? "generic");
+    setCardioNotice("");
     setTargetResistanceZoneId(template.targetResistanceZoneId ?? "");
     setSessionTargetRpe(template.targetRpe ?? "");
-    setCardioPlanDraft(template.cardioPlanDraft ?? {
-      notes: "",
-      sport: "run",
-      targetDistanceMeters: "",
-      targetDurationMinutes: "",
-      targetRpeMax: "",
-      targetRpeMin: "",
-      targetZone: ""
-    });
+    setShowCardioCooldown(false);
+    setMixedBlockOrder(template.mixedBlockOrder ?? "strength-first");
+    setShowMixedStrength(template.mixedBlockOrder !== "cardio-first");
+    setShowMixedCardio(template.mixedBlockOrder === "cardio-first");
+    setCardioPlanDraft(template.cardioPlanDraft ?? restoreCardioDraft(undefined, template.resistanceSport));
     setStrengthExercises(
       template.strengthExercises.map((exercise, index) => {
         const sessionBlock = exercise.sessionBlock ?? (
@@ -14316,6 +14335,7 @@ function CoachTrainingPlanner({
             const isExpanded = expandedStrengthExerciseId === exercise.id;
             const exerciseSummary = getExerciseSummaryLine(exercise);
             const prescriptionRules = getContextualPrescriptionRules(exercise.sessionBlock);
+            const exerciseRecommendation = getExerciseRecommendation(exercise.sessionBlock, exercise.prescriptionRole, exercise.prescriptionBlockId);
             const isPrescriptionComplete = isContextualPrescriptionComplete(exercise);
             const sourceLabel = exercise.prescriptionSource === "default" ? "Default del mesociclo" : exercise.prescriptionSource === "custom" ? "Personalizado" : "Legacy";
             const group = exercise.exerciseGroupId ? sectionGroups.find((candidate) => candidate.id === exercise.exerciseGroupId) : undefined;
@@ -14407,13 +14427,6 @@ function CoachTrainingPlanner({
               </div>
               {isExpanded ? <>
               <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-line bg-panel/20 p-2">
-                {prescriptionRules.showRole ? <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink/50">
-                  Rol
-                  <select className="h-8 rounded-md border border-line bg-panel/30 px-2 text-xs font-semibold text-ink" onChange={(event) => applyStrengthExerciseRole(exercise.id, event.target.value as PlanningPrescriptionRole | "")} value={exercise.prescriptionRole ?? ""}>
-                    <option disabled value="">Selecciona un rol</option>
-                    {planningPrescriptionRoles.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
-                  </select>
-                </label> : null}
                 <span className="text-xs font-semibold text-ink/45">Prescripción</span>
                 {(["standard", "custom"] as const).map((mode) => (
                   <button
@@ -14472,7 +14485,14 @@ function CoachTrainingPlanner({
                   <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink/50">Color<select className="h-8 rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { bandColor: event.target.value })} value={exercise.bandColor ?? ""}><option value="">Sin especificar</option>{bandColorOptions.map((color) => <option key={color} value={color}>{color}</option>)}</select></label>
                   <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink/50">Resistencia<input className="h-8 w-32 rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { bandResistance: event.target.value })} placeholder="Ligera, 15-25 kg..." value={exercise.bandResistance ?? ""} /></label>
                 </> : null}
-                {exercise.prescriptionSource === "custom" && exercise.prescriptionRole ? <button className="rounded-md border border-moss/25 bg-mint px-3 py-2 text-xs font-semibold text-moss" onClick={() => restoreStrengthExerciseDefault(exercise.id)} type="button">Restaurar default</button> : null}
+                {exercise.exerciseId && exerciseRecommendation ? (
+                  <button
+                    className="rounded-md border border-moss/25 bg-mint px-3 py-2 text-xs font-semibold text-moss"
+                    onClick={() => applyStrengthRecommendation(exercise)}
+                    title={getPrescriptionDefaultSummary(exerciseRecommendation)}
+                    type="button"
+                  >{exercise.prescriptionSource === "default" ? "Reaplicar recomendación" : "Aplicar recomendación"}</button>
+                ) : null}
               </div>
               {balanceOptions ? (
                 <div className="mb-3 rounded-md border border-line bg-panel/20 p-2.5">
@@ -14706,12 +14726,12 @@ function CoachTrainingPlanner({
               </section> : null}
               <details className="mt-3 border-t border-line pt-3">
                 <summary className="cursor-pointer list-none text-xs font-semibold text-ink/60">
-                  Más opciones{exercise.tempo ? ` · Tempo ${formatExerciseTempo(exercise.tempo) || "incompleto"}` : ""}
+                  Más opciones
                 </summary>
                 <div className="mt-3">
                   <div className="mb-2 flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-xs font-semibold text-ink">Tempo</p>
+                      <p className="text-xs font-semibold text-ink">Tempo específico</p>
                       <p className="text-[11px] text-ink/45">{exercise.tempo ? formatExerciseTempo(exercise.tempo) || "Configuración incompleta" : "Sin especificar"}</p>
                     </div>
                     {!exercise.tempo ? (
@@ -14732,24 +14752,16 @@ function CoachTrainingPlanner({
                     />
                   ) : null}
                 </div>
-              </details>
-              <details className="mt-3 border-t border-line pt-3">
-                <summary className="cursor-pointer list-none text-xs font-semibold text-ink/60">
-                  Información para el deportista · <span className="font-medium text-ink/40">Opcional{exercise.videoUrl || exercise.videoNote ? " · Con contenido" : ""}</span>
-                </summary>
-                <div className="mt-3 grid gap-2 md:grid-cols-2">
-                  <label className="space-y-1 text-xs font-semibold text-ink/55">Enlace vídeo técnico<input className="h-9 w-full rounded-md border border-line bg-panel/35 px-3 text-sm font-medium text-ink outline-none focus:border-moss" onChange={(event) => updateStrengthExercise(exercise.id, { videoUrl: event.target.value })} placeholder="https://..." type="url" value={exercise.videoUrl ?? ""} /></label>
-                  <label className="space-y-1 text-xs font-semibold text-ink/55">Clave técnica para el deportista<input className="h-9 w-full rounded-md border border-line bg-panel/35 px-3 text-sm font-medium text-ink outline-none focus:border-moss" onChange={(event) => updateStrengthExercise(exercise.id, { videoNote: event.target.value })} placeholder="Mantén columna neutra y controla la fase excéntrica." type="text" value={exercise.videoNote ?? ""} /></label>
+                <div className="mt-3 grid gap-3">
+                  <label className="space-y-1 text-xs font-semibold text-ink/70">
+                    Enlace de técnica
+                    <input className="h-9 w-full rounded-md border border-line bg-panel/35 px-3 text-sm text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { videoUrl: event.target.value })} placeholder="https://…" type="url" value={exercise.videoUrl ?? ""} />
+                  </label>
+                  <label className="space-y-1 text-xs font-semibold text-ink/70">
+                    Observaciones
+                    <textarea className="min-h-20 w-full rounded-md border border-line bg-panel/35 px-3 py-2 text-sm text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { athleteObservation: event.target.value })} placeholder="Indicaciones visibles para el deportista" value={exercise.athleteObservation ?? ""} />
+                  </label>
                 </div>
-              </details>
-              <details className="mt-3 rounded-md border border-line bg-panel/25 p-3">
-                <summary className="cursor-pointer list-none text-xs font-semibold text-ink/60">Observaciones · <span className="font-medium text-ink/40">Opcional{exercise.observation ? " · Con nota" : ""}</span></summary>
-                <textarea
-                  className="mt-3 min-h-20 w-full rounded-md border border-line bg-white px-3 py-2 text-sm font-medium text-ink outline-none focus:border-moss"
-                  onChange={(event) => updateStrengthExercise(exercise.id, { observation: event.target.value })}
-                  placeholder="Notas del ejercicio"
-                  value={exercise.observation}
-                />
               </details>
               </> : null}
             </article>
@@ -14762,6 +14774,60 @@ function CoachTrainingPlanner({
       </section>
     );
   };
+
+  const cardioPrescriptionEditor = (
+            <CardioPrescriptionEditor
+              draft={cardioPlanDraft}
+              mixed={sessionType === "Mixta"}
+              method={selectedResistanceMethod}
+              methods={completeResistanceMethods}
+              notice={cardioNotice}
+              onChange={(patch) => setCardioPlanDraft((current) => ({ ...current, ...patch }))}
+              onMethod={changeResistanceMethod}
+              onSport={(sport) => {
+                setCardioPlanDraft((current) => ({ ...current, sport }));
+                setSelectedResistanceSport(sport === "run" ? "running" : sport === "ride" ? "cycling" : sport === "swim" ? "swimming" : "generic");
+              }}
+              onTemplate={applyResistanceMethodTemplate}
+              onZone={(zone) => { setTargetResistanceZoneId(zone); setCardioNotice(""); }}
+              sport={selectedResistanceSport}
+              suggested={suggestResistanceMethod(guideGoal ?? blockGoal, completeResistanceMethods)}
+              workZone={targetResistanceZoneId}
+            />
+  );
+  const cardioCooldownEditor = (
+            <details className="mt-3 rounded-md border border-line bg-panel/25" open={showCardioCooldown}
+              onToggle={(event) => setShowCardioCooldown(event.currentTarget.open)}>
+              <summary className="flex cursor-pointer items-center gap-1.5 px-3 py-2 text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                <Plus size={14} aria-hidden="true" /> Vuelta a la calma
+              </summary>
+              <div className="border-t border-line px-3 py-2">
+                <CardioActivityEditor
+                  createId={createPlanningLocalId}
+                  parts={cardioPlanDraft.cooldown ?? []}
+                  phase="cooldown"
+                  onChange={(cooldown) => {
+                    setCardioPlanDraft((current) => ({ ...current, cooldown }));
+                    setSessionSendMessage("");
+                  }}
+                />
+              </div>
+            </details>
+  );
+  const mixedSessionPlan = sessionType === "Mixta" ? (
+    <MixedSessionPlan
+      exercises={strengthExercises.map((exercise) => ({
+        ...exercise,
+        exerciseName: getExerciseById(exercise.exerciseId)?.name ?? exercise.exerciseSearch.trim()
+      }))}
+      groups={exerciseGroups}
+      cardioPlan={buildCardioPlanFromDraft(cardioPlanDraft, selectedResistanceMethod)}
+      cardioMethod={selectedResistanceMethod ? getResistanceMethodLabel(selectedResistanceMethod) : undefined}
+      observation={sessionObservation}
+      order={mixedBlockOrder}
+      zone={targetResistanceZoneId.replace("_PLUS", "+")}
+    />
+  ) : null;
 
   return (
     <div className="mt-5 xl:mt-6">
@@ -14803,15 +14869,7 @@ function CoachTrainingPlanner({
 
       <button
         className="mt-4 flex min-h-12 w-full items-center justify-center rounded-md bg-ink px-4 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-ink/90"
-        onClick={() => {
-          setEditingSessionId(null);
-          setSessionWizardStep(0);
-          setStrengthExercises([]);
-          setExerciseGroups([]);
-          setSessionSendMessage("");
-          setActiveSessionPanel("planner");
-          setShowPlannerModal(true);
-        }}
+        onClick={openNewSession}
         type="button"
       >
         Planificar sesión
@@ -14830,14 +14888,23 @@ function CoachTrainingPlanner({
           role="dialog"
         >
           <div className="assessment-modal-panel max-w-7xl" onClick={(event) => event.stopPropagation()}>
-            <header className="assessment-modal-header flex items-start justify-between gap-4 px-5 py-4">
+            <header className="assessment-modal-header grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:px-5">
               <div>
                 <h2 className="text-xl font-semibold text-ink" id="session-planner-modal-title">{editingSessionId ? "Editar sesión" : "Crear sesión"}</h2>
-                <p className="mt-1 text-sm font-semibold text-moss">{activeSessionClient.name} · {currentBlockLabel || "Sin mesociclo"} · Semana {selectedBlockWeek}</p>
+                <p className="mt-1 text-sm font-semibold text-moss">{editorContext}</p>
               </div>
+              <label className="col-span-2 col-start-1 row-start-2 flex w-fit max-w-full flex-wrap items-center gap-2 text-xs font-semibold text-ink/70 sm:col-span-1 sm:col-start-2 sm:row-start-1">
+                {showPlanningGuidePicker ? "Fecha de referencia" : "Fecha"}
+                <input
+                  className="h-9 max-w-full min-w-0 rounded-md border border-line bg-panel/35 px-2 text-sm text-ink outline-none focus:border-moss"
+                  onChange={(event) => updateDraftDate(event.target.value)}
+                  type="date"
+                  value={sessionDate}
+                />
+              </label>
               <button
                 aria-label="Cerrar planificador"
-                className="grid size-9 shrink-0 place-items-center rounded-md border border-line bg-white text-ink/60 transition hover:bg-panel hover:text-ink"
+                className="col-start-2 row-start-1 grid size-9 shrink-0 sm:col-start-3 place-items-center rounded-md border border-line bg-white text-ink/60 transition hover:bg-panel hover:text-ink"
                 onClick={() => {
                   setShowPlannerModal(false);
                   setActiveSessionPanel("history");
@@ -14847,7 +14914,54 @@ function CoachTrainingPlanner({
                 <X size={18} />
               </button>
             </header>
-            <div className="assessment-modal-body px-5 py-5">
+            <div className="assessment-modal-body px-5 py-5" key={showPlanningGuidePicker ? "planning-guide" : "session-editor"}>
+              {showPlanningGuidePicker ? (
+                <section aria-label="Sesiones previstas">
+                  <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+                    <h3 className="font-semibold text-ink">Sesiones previstas</h3>
+                  </div>
+                  {selectedSessionPlanningBlock ? (
+                    <PlanningGuideChoices
+                      block={selectedSessionPlanningBlock}
+                      days={getWeeklyGuideRows(selectedSessionPlanningBlock.weeklyTemplate)}
+                      onChoose={(day) => {
+                        const origin = createPlanningOrigin(selectedSessionPlanningBlock, selectedBlockWeek, day);
+                        const suggestedDate = getPlanningGuideDate(activeSessionClient.planning.startDate, selectedBlockWeek, day.dayIndex);
+                        beginSessionDraft({
+                          date: draftDateWasChosen ? sessionDate : suggestedDate || sessionDate,
+                          week: selectedBlockWeek,
+                          origin,
+                          summary: origin.guide?.sessionName,
+                          type: origin.guide?.sessionType
+                        });
+                      }}
+                      onOpenSession={(session) => {
+                        if (session.id && getPlanningOccurrenceStatus(session) !== "Realizada") {
+                          setLocalEditSessionId(session.id);
+                        } else {
+                          setViewingSession({ clientId: activeSessionClient.id, sessionId: session.id, sessionIndex: activeSessionClient.sessionRecords.indexOf(session) });
+                          setShowPlannerModal(false);
+                          setActiveSessionPanel("history");
+                        }
+                      }}
+                      sessions={activeSessionClient.sessionRecords}
+                      weekNumber={selectedBlockWeek}
+                    />
+                  ) : <p className="text-sm text-ink/60">No hay un mesociclo para esta fecha.</p>}
+                  <button className="mt-4 rounded-md border border-line bg-white px-4 py-2 text-sm font-semibold text-ink" onClick={() => setShowPlanningGuidePicker(false)} type="button">Sesión libre</button>
+                </section>
+              ) : <>
+              {(draftPlanningOrigin && editorGuide) || editorProgressionStrategyIds.length ? (
+                <details className="mb-3">
+                  <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md border border-line bg-panel/25 px-2.5 py-1.5 text-xs font-semibold text-moss marker:hidden">
+                    <BookOpen aria-hidden="true" size={14} />
+                    Ver guía
+                  </summary>
+                  <div className="mt-1 w-fit max-w-full rounded-md border border-line bg-panel/30 px-3 py-2">
+                    <PlanningGuideFields guide={editorGuide} progressionStrategyIds={editorProgressionStrategyIds} />
+                  </div>
+                </details>
+              ) : null}
               <nav aria-label="Pasos de la sesión" className="mb-5 flex gap-2 overflow-x-auto pb-1">
                 {sessionWizardSteps.map((step) => (
                   <button
@@ -14875,27 +14989,20 @@ function CoachTrainingPlanner({
         ) : null}
 
         {sessionWizardStep === 0 ? <section className="rounded-md border border-line bg-panel/35 p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-moss">{activeSessionClient.name} · {currentBlockLabel || "Sin mesociclo"} · Semana {selectedBlockWeek}</p>
         <h3 className="mt-2 font-semibold text-ink">Datos básicos</h3>
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <label className="space-y-2 text-sm font-medium text-ink/75 xl:col-span-1">
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          <label className="space-y-2 text-sm font-medium text-ink/75">
             Nombre / resumen de la sesión
             <input className="h-11 w-full rounded-md border border-line bg-panel/35 px-3 text-ink outline-none focus:border-moss" onChange={(event) => setSessionSummary(event.target.value)} placeholder="Ej: Fuerza tren inferior" value={sessionSummary} />
-          </label>
-          <label className="space-y-2 text-sm font-medium text-ink/75">
-            Fecha
-            <input
-              className="h-11 w-full rounded-md border border-line bg-panel/35 px-3 text-ink outline-none focus:border-moss"
-              onChange={(event) => setSessionDate(event.target.value)}
-              type="date"
-              value={sessionDate}
-            />
           </label>
           <label className="space-y-2 text-sm font-medium text-ink/75">
             Tipo de sesión
             <select
               className="h-11 w-full rounded-md border border-line bg-panel/35 px-3 text-ink outline-none focus:border-moss"
-              onChange={(event) => setSessionType(event.target.value as CoachSessionType)}
+              onChange={(event) => {
+                setSessionType(event.target.value as CoachSessionType);
+                setSessionWizardStep(0);
+              }}
               value={sessionType}
             >
               {Object.keys(coachSessionQuantifiers).map((type) => (
@@ -14905,6 +15012,12 @@ function CoachTrainingPlanner({
           </label>
         </div>
         </section> : null}
+
+        {sessionWizardStep === 0 && strengthRecommendation ? (
+          <p className="mt-3 rounded-md border border-line bg-panel/30 px-3 py-2 text-sm text-ink/70">
+            <span className="font-semibold text-ink">Sugerencia para el bloque principal</span> · {getPrescriptionDefaultSummary(strengthRecommendation)}
+          </p>
+        ) : null}
 
         {sessionWizardStep === 0 ? <section className="mt-4 rounded-md border border-line bg-panel/35 p-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -15072,7 +15185,7 @@ function CoachTrainingPlanner({
           ) : null}
         </section> : null}
 
-        {sessionType === "Fuerza" ? (
+        {sessionPanel === "strength" ? (
           <>
             {sessionWizardStep === 1 ? renderStrengthBlock("activation", "Activación") : null}
             {sessionWizardStep === 1 && strengthExercises.some((exercise) => !exercise.sessionBlock) ? renderStrengthBlock("unclassified", "Sin clasificar") : null}
@@ -15090,7 +15203,7 @@ function CoachTrainingPlanner({
                     <ClientInfoCard label="Fecha" value={sessionDate ? formatDisplayDate(sessionDate) : "Sin fecha"} />
                     <ClientInfoCard label="Tipo" value={sessionType} />
                   </div>
-                  <p className="mt-3 text-xs text-ink/50">{activeSessionClient.name} · {currentBlockLabel || "Sin mesociclo"} · Semana {selectedBlockWeek}</p>
+                  <p className="mt-3 text-xs text-ink/50">{editorContext}</p>
                 </div>
                 {(["activation", "main", "complementary", "unclassified"] as const).map((blockKey) => {
                   const labels = { activation: "Activación", main: "Bloque principal", complementary: "Bloque complementario", unclassified: "Sin clasificar" };
@@ -15108,7 +15221,7 @@ function CoachTrainingPlanner({
                           const group = exercise.exerciseGroupId ? exerciseGroups.find((candidate) => candidate.id === exercise.exerciseGroupId) : undefined;
                           const groupLabel = group ? getGroupLabel(exerciseGroups, group.id, group.sessionBlock, exercises) : "";
                           const groupPosition = group ? getExerciseGroupPosition(exercises, exercise) : null;
-                          return <div className="rounded-md bg-panel/35 px-3 py-2" key={exercise.id}><p className="text-sm font-semibold text-ink">{group && groupPosition ? <span className="mr-2 text-moss">{groupLabel}{groupPosition}</span> : null}{summary.name}</p>{summary.prescription ? <p className="mt-1 text-sm text-ink/65">{summary.prescription}</p> : null}{summary.advanced ? <p className="mt-1 text-xs font-semibold text-steel">{summary.advanced}</p> : null}</div>;
+                          return <div className="rounded-md bg-panel/35 px-3 py-2" key={exercise.id}><p className="text-sm font-semibold text-ink">{group && groupPosition ? <span className="mr-2 text-moss">{groupLabel}{groupPosition}</span> : null}{summary.name}</p>{summary.prescription ? <p className="mt-1 text-sm text-ink/65">{summary.prescription}</p> : null}{summary.advanced ? <p className="mt-1 text-xs font-semibold text-steel">{summary.advanced}</p> : null}<AthleteObservation observation={exercise.athleteObservation} /></div>;
                         })}
                       </div>
                     </div>
@@ -15117,257 +15230,88 @@ function CoachTrainingPlanner({
               </section>
             ) : null}
           </>
-        ) : sessionType === "Cardio" && sessionWizardStep === 2 ? (
-          <div className="mt-5 rounded-md border border-line bg-panel/35 p-4">
-            <h3 className="font-semibold text-ink">Cardio / resistencia</h3>
-            <p className="mt-1 text-sm text-ink/55">Bloque opcional para comparar el trabajo planificado con el registro real.</p>
-            <div className="mt-4 rounded-md border border-line bg-white p-4">
-              <div className="grid gap-3 lg:grid-cols-[0.85fr_1.15fr]">
-                <label className="space-y-2 text-sm font-medium text-ink/75">
-                  Método de resistencia
-                  <select
-                    className="h-11 w-full rounded-md border border-line bg-panel/35 px-3 text-ink outline-none focus:border-moss"
-                    onChange={(event) => setSelectedResistanceMethodId(event.target.value)}
-                    value={selectedResistanceMethodId}
-                  >
-                    <option value="">Sin método seleccionado</option>
-                    {completeResistanceMethods.map((method) => (
-                      <option key={method.id} value={method.id}>
-                        {method.method} · {method.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                {selectedResistanceMethod ? (
-                  <div className="rounded-md border border-line bg-panel/35 p-3 text-sm text-ink/65">
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                      <div>
-                        <p className="font-semibold text-ink">{getResistanceMethodLabel(selectedResistanceMethod)}</p>
-                        <p className="mt-1 text-xs font-medium text-ink/55">
-                          {selectedResistanceMethod.family} · {selectedResistanceMethod.group}
-                          {selectedResistanceMethod.subgroup ? ` · ${selectedResistanceMethod.subgroup}` : ""}
-                        </p>
-                      </div>
-                      <button
-                        className="w-fit rounded-md bg-ink px-3 py-1.5 text-xs font-semibold text-white"
-                        onClick={applyResistanceMethodTemplate}
-                        type="button"
-                      >
-                        Usar como plantilla
-                      </button>
-                    </div>
-                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                      <ClientInfoCard label="Intensidad" value={selectedResistanceMethod.intensity || "Sin especificar"} />
-                      <ClientInfoCard label="Duración / tiempo total" value={selectedResistanceMethod.sessionDuration || "Sin especificar"} />
-                    </div>
-                    <button
-                      className="mt-3 text-xs font-semibold text-ink/55 underline-offset-4 hover:text-ink hover:underline"
-                      onClick={() => setShowCardioAdvancedOptions((current) => !current)}
-                      type="button"
-                    >
-                      {showCardioAdvancedOptions ? "Ocultar opciones avanzadas" : "Opciones avanzadas"}
-                    </button>
-                    {showCardioAdvancedOptions ? (
-                      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                        <ClientInfoCard label="Nº repeticiones" value={selectedResistanceMethod.repetitions || "Sin especificar"} />
-                        <ClientInfoCard label="Duración repeticiones" value={selectedResistanceMethod.repetitionDuration || "Sin especificar"} />
-                        <ClientInfoCard label="Rec. repeticiones" value={selectedResistanceMethod.recoveryBetweenRepetitions || "Sin especificar"} />
-                        <ClientInfoCard label="Nº series" value={selectedResistanceMethod.series || "Sin especificar"} />
-                        <ClientInfoCard label="Rec. series" value={selectedResistanceMethod.recoveryBetweenSeries || "Sin especificar"} />
-                        <div className="rounded-md border border-line bg-panel/35 px-3 py-2">
-                          <p className="text-xs font-semibold uppercase text-ink/45">Zona interna Z1-Z5</p>
-                          <select
-                            className="mt-2 h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink outline-none focus:border-moss"
-                            onChange={(event) => updateCardioPlanDraft("targetZone", event.target.value)}
-                            value={cardioPlanDraft.targetZone}
-                          >
-                            <option value="">Sin zona interna</option>
-                            {cardioZoneOptions.map((zone) => (
-                              <option key={zone.value} value={zone.value}>{zone.label}</option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                    ) : null}
-                    {selectedResistanceMethod.trainingEffects.length > 0 ? (
-                      <p className="mt-3 text-xs text-ink/55">
-                        <span className="font-semibold text-ink/70">Efectos principales: </span>
-                        {selectedResistanceMethod.trainingEffects.slice(0, 2).join(" · ")}
-                      </p>
-                    ) : null}
-                    {selectedResistanceMethod.examples.length > 0 ? (
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {selectedResistanceMethod.examples.slice(0, 2).map((example) => (
-                          <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/60" key={example}>
-                            {example}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null}
-                    <p className="mt-3 rounded-md border border-line bg-white px-3 py-2 text-xs font-medium text-ink/55">
-                      Guía metodológica. Ajusta el contenido según deporte, nivel y momento de la temporada.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="flex min-h-24 items-center rounded-md border border-dashed border-line bg-panel/35 p-3 text-sm font-medium text-ink/50">
-                    Selecciona un método completo para ver la guía metodológica. CyC sigue pendiente y no aparece como seleccionable.
-                  </div>
-                )}
+        ) : sessionPanel === "cardio-warmup" ? (
+          <>
+            <CardioActivityEditor
+              allowHold={sessionType === "Mixta"}
+              createId={createPlanningLocalId}
+              parts={cardioPlanDraft.warmup ?? []}
+              onChange={(warmup) => {
+                setCardioPlanDraft((current) => ({ ...current, warmup }));
+                setSessionSendMessage("");
+              }}
+            />
+            {sessionType === "Mixta" && strengthExercises.some((exercise) => exercise.sessionBlock === "activation") ? renderStrengthBlock("activation", "Activación guardada") : null}
+            {sessionType === "Cardio" && !cardioPlanDraft.warmup?.length && cardioActivation.length ? (
+              <div className="mt-2 text-xs text-ink/70">
+                <p className="font-semibold">Activación guardada</p>
+                <ul className="mt-1 grid gap-1">
+                  {cardioActivation.map((exercise, index) => (
+                    <li key={exercise.id ?? index}>{[exercise.exerciseName, exercise.plannedSets, exercise.plannedReps, exercise.athleteObservation].filter(Boolean).join(" · ")}</li>
+                  ))}
+                </ul>
               </div>
+            ) : null}
+          </>
+        ) : sessionPanel === "cardio-prescription" ? (
+          <>
+            {cardioPrescriptionEditor}
+            {cardioCooldownEditor}
+          </>
+        ) : sessionPanel === "cardio-review" ? (
+            <div className="mt-4 rounded-md border border-line bg-panel/30 p-4 text-sm">
+              <h3 className="font-semibold text-ink">Resumen de cardio</h3>
+              <CardioPhaseSummary className="mt-2" parts={cardioPlanDraft.warmup} />
+              <h4 className="mt-2 text-sm font-semibold text-ink">Bloque principal</h4>
+              <p>{[getResistanceMethodLabel(selectedResistanceMethod), targetResistanceZoneId.replace("_PLUS", "+"), cardioPlanDraft.targetDurationMinutes && `${cardioPlanDraft.targetDurationMinutes} min`, cardioPlanDraft.targetDistanceMeters && `${cardioPlanDraft.targetDistanceMeters} m`].filter(Boolean).join(" · ") || "Pendiente de prescripción"}</p>
+              {getCardioPrescriptionLines(buildCardioPlanFromDraft(cardioPlanDraft, selectedResistanceMethod)?.prescription).map((line) => <p key={line}>{line}</p>)}
+              <CardioPhaseSummary className="mt-3" phase="cooldown" parts={cardioPlanDraft.cooldown} />
+              <AthleteSessionObservations observation={sessionObservation} cardioNotes={cardioPlanDraft.notes} />
+              <button className="mt-2 text-xs font-semibold text-moss underline" onClick={() => setShowAthleteSessionPreview(true)} type="button">Vista del deportista</button>
             </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="space-y-2 text-sm font-medium text-ink/75">
-                Deporte
-                <select
-                  className="h-11 w-full rounded-md border border-line bg-white px-3 text-ink outline-none focus:border-moss"
-                  onChange={(event) => {
-                    const nextSport = event.target.value as ResistanceSport;
-                    setSelectedResistanceSport(nextSport);
-                    setTargetResistanceZoneId("");
-                  }}
-                  value={selectedResistanceSport}
-                >
-                  {resistanceSportProfiles.map((profile) => (
-                    <option key={profile.sport} value={profile.sport}>
-                      {profile.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="space-y-2 text-sm font-medium text-ink/75">
-                Zona objetivo
-                <select
-                  className="h-11 w-full rounded-md border border-line bg-white px-3 text-ink outline-none focus:border-moss"
-                  onChange={(event) => setTargetResistanceZoneId(event.target.value as PlannedResistanceZoneId)}
-                  value={targetResistanceZoneId}
-                >
-                  <option value="">Sin zona objetivo</option>
-                  {selectedResistanceZoneGuide.profile.zones.map((zone) => (
-                    <option key={zone.id} value={zone.id}>
-                      {zone.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {selectedResistanceZoneGuide.zone ? (
-                <div className="rounded-md border border-line bg-white p-3 text-sm text-ink/65 sm:col-span-2">
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                      <p className="text-xs font-semibold uppercase text-ink/45">Zona objetivo</p>
-                      <p className="mt-1 font-semibold text-ink">{selectedResistanceZoneGuide.zone.label}</p>
-                      <p className="mt-1">{selectedResistanceZoneGuide.zone.description}</p>
-                    </div>
-                    <span className="w-fit rounded-md border border-line bg-panel/60 px-3 py-1 text-xs font-semibold text-ink/65">
-                      {selectedResistanceZoneGuide.profile.mainReferenceMetric}
-                    </span>
+        ) : sessionPanel === "mixed" ? (
+          <div className="mt-4 grid gap-2">
+            <label className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+              Orden de los bloques
+              <select className="rounded-md border border-line bg-panel/35 px-2 py-1 text-sm font-normal text-ink"
+                onChange={(event) => {
+                  const order = event.target.value as MixedBlockOrder;
+                  setMixedBlockOrder(order);
+                  setShowMixedStrength(order === "strength-first");
+                  setShowMixedCardio(order === "cardio-first");
+                }}
+                value={mixedBlockOrder}>
+                <option value="strength-first">Fuerza → Cardio</option>
+                <option value="cardio-first">Cardio → Fuerza</option>
+              </select>
+            </label>
+            <MixedSessionBlocks
+              order={mixedBlockOrder}
+              strength={
+                <details className="rounded-md border border-line bg-panel/25" open={showMixedStrength} onToggle={(event) => setShowMixedStrength(event.currentTarget.open)}>
+                  <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-ink">Fuerza</summary>
+                  <div className="px-3 pb-3">
+                    {renderStrengthBlock("main", "Principal")}
+                    {renderStrengthBlock("complementary", "Complementario")}
+                    {strengthExercises.some((exercise) => !exercise.sessionBlock) ? renderStrengthBlock("unclassified", "Sin clasificar") : null}
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {selectedResistanceZoneGuide.metrics.length > 0 ? selectedResistanceZoneGuide.metrics.map((metric) => (
-                      <span className="rounded-md border border-line bg-panel/60 px-2 py-1 text-xs font-semibold text-ink/65" key={metric}>
-                        {metric}
-                      </span>
-                    )) : (
-                      <span className="rounded-md border border-line bg-panel/60 px-2 py-1 text-xs font-semibold text-ink/55">
-                        Sin porcentajes añadidos todavía.
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    <ClientInfoCard label="Métricas secundarias" value={selectedResistanceZoneGuide.profile.secondaryMetrics.join(" · ") || "Sin especificar"} />
-                    <ClientInfoCard label="Foco fisiológico" value={selectedResistanceZoneGuide.zone.physiologicalFocus?.join(" · ") || "Sin especificar"} />
-                    <ClientInfoCard label="Métodos relacionados" value={selectedResistanceZoneGuide.zone.methodLinks?.join(" · ") || "Sin especificar"} />
-                    <ClientInfoCard label="Guía" value="Individualiza con test, deporte, nivel y contexto." />
-                  </div>
-                  {selectedResistanceZoneGuide.zone.sourceNote ? (
-                    <p className="mt-3 text-xs font-medium text-ink/45">{selectedResistanceZoneGuide.zone.sourceNote}</p>
-                  ) : null}
-                </div>
-              ) : null}
-              <label className="space-y-2 text-sm font-medium text-ink/75">
-                Deporte / modalidad
-                <select
-                  className="h-11 w-full rounded-md border border-line bg-white px-3 text-ink outline-none focus:border-moss"
-                  onChange={(event) => updateCardioPlanDraft("sport", event.target.value)}
-                  value={cardioPlanDraft.sport}
-                >
-                  {cardioSportOptions.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="space-y-2 text-sm font-medium text-ink/75">
-                Duración objetivo
-                <input
-                  className="h-11 w-full rounded-md border border-line bg-white px-3 text-ink outline-none focus:border-moss"
-                  min={0}
-                  onChange={(event) => updateCardioPlanDraft("targetDurationMinutes", event.target.value)}
-                  placeholder="Minutos"
-                  type="number"
-                  value={cardioPlanDraft.targetDurationMinutes}
-                />
-              </label>
-              <label className="space-y-2 text-sm font-medium text-ink/75">
-                Distancia objetivo
-                <input
-                  className="h-11 w-full rounded-md border border-line bg-white px-3 text-ink outline-none focus:border-moss"
-                  min={0}
-                  onChange={(event) => updateCardioPlanDraft("targetDistanceMeters", event.target.value)}
-                  placeholder="Metros"
-                  type="number"
-                  value={cardioPlanDraft.targetDistanceMeters}
-                />
-              </label>
-              <label className="space-y-2 text-sm font-medium text-ink/75">
-                RPE objetivo mínimo
-                <input
-                  className="h-11 w-full rounded-md border border-line bg-white px-3 text-ink outline-none focus:border-moss"
-                  max={10}
-                  min={0}
-                  onChange={(event) => updateCardioPlanDraft("targetRpeMin", event.target.value)}
-                  placeholder="0-10"
-                  type="number"
-                  value={cardioPlanDraft.targetRpeMin}
-                />
-              </label>
-              <label className="space-y-2 text-sm font-medium text-ink/75">
-                RPE objetivo máximo
-                <input
-                  className="h-11 w-full rounded-md border border-line bg-white px-3 text-ink outline-none focus:border-moss"
-                  max={10}
-                  min={0}
-                  onChange={(event) => updateCardioPlanDraft("targetRpeMax", event.target.value)}
-                  placeholder="0-10"
-                  type="number"
-                  value={cardioPlanDraft.targetRpeMax}
-                />
-              </label>
-              <label className="space-y-2 text-sm font-medium text-ink/75 sm:col-span-2">
-                Notas
-                <textarea
-                  className="min-h-20 w-full rounded-md border border-line bg-white px-3 py-3 text-ink outline-none focus:border-moss"
-                  onChange={(event) => updateCardioPlanDraft("notes", event.target.value)}
-                  placeholder="Ej: Z2 continua, progresivo suave, evitar picos"
-                  value={cardioPlanDraft.notes}
-                />
-              </label>
-            </div>
+                </details>
+              }
+              cardio={
+                <details className="rounded-md border border-line bg-panel/25" open={showMixedCardio} onToggle={(event) => setShowMixedCardio(event.currentTarget.open)}>
+                  <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-ink">Cardio</summary>
+                  <div className="px-3 pb-3">{cardioPrescriptionEditor}</div>
+                </details>
+              }
+            />
+            {cardioCooldownEditor}
           </div>
-        ) : (
-          <div className="mt-5 rounded-md border border-line bg-panel/35 p-4">
-            <h3 className="font-semibold text-ink">Sesión mixta</h3>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="space-y-2 text-sm font-medium text-ink/75">
-                Bloque de fuerza
-                <textarea className="min-h-24 w-full rounded-md border border-line bg-white px-3 py-3 text-ink outline-none focus:border-moss" placeholder="Ejercicios, series, reps, carga, RPE/RIR" />
-              </label>
-              <label className="space-y-2 text-sm font-medium text-ink/75">
-                Bloque metabólico / específico
-                <textarea className="min-h-24 w-full rounded-md border border-line bg-white px-3 py-3 text-ink outline-none focus:border-moss" placeholder="Rounds, esfuerzos, tiempos, pausas, distancia" />
-              </label>
-            </div>
+        ) : sessionPanel === "mixed-review" ? (
+          <div className="mt-4">
+            {mixedSessionPlan}
+            <button className="mt-2 text-xs font-semibold text-moss underline" onClick={() => setShowAthleteSessionPreview(true)} type="button">Vista del deportista</button>
           </div>
-        )}
+        ) : null}
 
         {showAthleteSessionPreview ? (
           <div aria-labelledby="athlete-session-preview-title" aria-modal="true" className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/55 p-2 backdrop-blur-sm sm:items-center sm:p-5" onClick={() => setShowAthleteSessionPreview(false)} role="dialog">
@@ -15381,35 +15325,40 @@ function CoachTrainingPlanner({
                 <button aria-label="Cerrar previsualización" className="grid size-9 shrink-0 place-items-center rounded-md border border-line bg-panel text-ink" onClick={() => setShowAthleteSessionPreview(false)} type="button"><X size={17} /></button>
               </div>
               <div className="mt-5">
-                <AthleteSessionPlan exerciseGroups={exerciseGroups} exercises={strengthExercises} />
+                {sessionType !== "Mixta" ? <AthleteSessionObservations observation={sessionObservation} cardioNotes={sessionType === "Cardio" ? cardioPlanDraft.notes : undefined} /> : null}
+                {sessionType === "Cardio" ? (
+                  <div className="space-y-2 text-sm text-ink/70">
+                    <CardioPhaseSummary parts={cardioPlanDraft.warmup} />
+                    <p className="font-semibold text-ink">Bloque principal</p>
+                    <p>{[getResistanceMethodLabel(selectedResistanceMethod), targetResistanceZoneId.replace("_PLUS", "+"), cardioPlanDraft.targetDurationMinutes && `${cardioPlanDraft.targetDurationMinutes} min`, cardioPlanDraft.targetDistanceMeters && `${cardioPlanDraft.targetDistanceMeters} m`].filter(Boolean).join(" · ")}</p>
+                    {getCardioPrescriptionLines(buildCardioPlanFromDraft(cardioPlanDraft, selectedResistanceMethod)?.prescription).map((line) => <p key={line}>{line}</p>)}
+                    <CardioPhaseSummary phase="cooldown" parts={cardioPlanDraft.cooldown} />
+                  </div>
+                ) : sessionType === "Mixta" ? mixedSessionPlan : <AthleteSessionPlan exerciseGroups={exerciseGroups} exercises={strengthExercises} />}
               </div>
               <p className="mt-5 border-t border-line pt-3 text-xs text-ink/45">Previsualización. No guarda ni modifica la sesión.</p>
             </div>
           </div>
         ) : null}
 
-        {sessionWizardStep === 4 ? <details className="mt-5 rounded-md border border-line bg-panel/35 p-4">
-          <summary className="cursor-pointer list-none text-sm font-semibold text-ink/70">Observaciones finales · <span className="font-medium text-ink/45">Opcional</span></summary>
-          <label className="mt-3 block space-y-2 text-sm font-medium text-ink/75">
-            <textarea
-              className="min-h-24 w-full rounded-md border border-line bg-white px-3 py-3 text-ink outline-none focus:border-moss"
-              placeholder="Notas finales de la sesión"
-            />
+        {sessionType !== "Cardio" && sessionWizardStep === 4 ? (
+          <label className="mt-4 block text-sm font-semibold text-ink/70">
+            Observaciones para el deportista
+            <textarea rows={2} className="mt-1 block w-full rounded-md border border-line bg-white px-3 py-2 text-sm font-normal text-ink" value={sessionObservation} onChange={(event) => setSessionObservation(event.target.value)} />
           </label>
-        </details> : null}
-
+        ) : null}
 
         <footer className="sticky bottom-0 z-10 mt-5 flex items-center justify-between gap-3 border-t border-line bg-white/95 py-4 backdrop-blur">
           <button
             className="rounded-md border border-line bg-white px-4 py-2 text-sm font-semibold text-ink/70 disabled:cursor-not-allowed disabled:opacity-40"
             disabled={sessionWizardStep === 0}
-            onClick={() => setSessionWizardStep((current) => Math.max(0, current - 1))}
+            onClick={() => setSessionWizardStep(cardioEditorSteps[cardioEditorSteps.indexOf(sessionWizardStep) - 1] ?? 0)}
             type="button"
           >
             Atrás
           </button>
           {sessionWizardStep < 4 ? (
-            <button className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white" onClick={() => setSessionWizardStep((current) => Math.min(4, current + 1))} type="button">Continuar</button>
+            <button className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white" onClick={() => setSessionWizardStep(cardioEditorSteps[cardioEditorSteps.indexOf(sessionWizardStep) + 1] ?? 4)} type="button">Continuar</button>
           ) : (
             <button className="flex items-center gap-2 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white" onClick={sendSessionToAthlete} type="button"><Send size={17} />Guardar sesión</button>
           )}
@@ -15417,25 +15366,19 @@ function CoachTrainingPlanner({
         {sessionSendMessage ? (
           <p className="mt-3 text-sm font-medium text-ink/65">{sessionSendMessage}</p>
         ) : null}
+              </>}
             </div>
           </div>
         </div>
         ) : activeSessionPanel === "history" ? (
           <SessionHistoryPanel
             client={activeSessionClient}
-            onConsumeTargetTrainingSession={onConsumeTargetTrainingSession}
+            onConsumeTargetTrainingSession={viewingSession ? () => setViewingSession(null) : onConsumeTargetTrainingSession}
             onMarkSessionReviewed={markSessionAsReviewed}
             onEditSession={(sessionId) => setLocalEditSessionId(sessionId)}
-            onPlanNewSession={() => {
-              setEditingSessionId(null);
-              setSessionWizardStep(0);
-              setStrengthExercises([]);
-              setExerciseGroups([]);
-              setActiveSessionPanel("planner");
-              setShowPlannerModal(true);
-            }}
+            onPlanNewSession={openNewSession}
             onUpdateTechniqueReview={updateSessionTechniqueReview}
-            targetTrainingSession={targetTrainingSession}
+            targetTrainingSession={viewingSession ?? targetTrainingSession}
           />
         ) : (
           <div className="flex min-h-80 items-center justify-center rounded-md border border-dashed border-line bg-panel/35 p-8 text-center">
@@ -15737,7 +15680,7 @@ function hasRealSessionData(session: ReviewSessionRecord) {
     hasDisplayValue(session.sRPE) ||
     hasDisplayValue(session.srpe) ||
     hasDisplayValue(session.finalNotes) ||
-    hasDisplayValue(session.notes) ||
+    (!session.planningOrigin && hasDisplayValue(session.notes)) ||
     (session.performedExercises?.length ?? 0) > 0
   );
 }
@@ -16089,7 +16032,8 @@ function SessionHistoryPanel({
   }
 
   useEffect(() => {
-    if (targetTrainingSession?.clientId !== client.id) return;
+    if (targetTrainingSession?.clientId !== client.id || targetTrainingSession.draftPlanningWeek !== undefined ||
+        targetTrainingSession.draftSessionType || targetTrainingSession.draftSessionSummary) return;
 
     const targetIndex = targetTrainingSession.sessionId
       ? sessions.findIndex((session) => session.id === targetTrainingSession.sessionId)
@@ -16252,7 +16196,9 @@ function SessionHistoryPanel({
               : null;
             const athleteQuickFeedbackLabel = getAthleteQuickFeedbackLabel(session.athleteQuickFeedback);
             const hasResistanceData = hasResistancePerformedData(session);
-            const resistanceDuration = session.cardioResult?.durationMinutes ?? session.actualDurationMinutes;
+            const isMixed = isMixedSessionType(session.type);
+            const hasCardioPhases = session.type === "Cardio" && hasSeparateCardioPhases(session.cardioPlan);
+            const resistanceDuration = session.cardioResult?.durationMinutes ?? (isMixed || hasCardioPhases ? undefined : session.actualDurationMinutes);
             const complianceLabel = sessionDeviation.globalCompletionPct !== null
               ? `${Math.round(sessionDeviation.globalCompletionPct)}%`
               : "";
@@ -16281,12 +16227,14 @@ function SessionHistoryPanel({
             const showStrengthReview = groupedRows.length > 0;
             const cardioZoneDistribution = formatCardioZones(session.cardioResult?.timeInZones);
             const resistanceInfoItems = [
-              hasDisplayValue(resistanceDuration) ? ["Duración real", `${resistanceDuration} min`] : null,
+              hasDisplayValue(resistanceDuration) ? [isMixed ? "Duración real de Cardio" : hasCardioPhases ? "Duración real del bloque principal" : "Duración real", `${resistanceDuration} min`] : null,
               parseResistanceNumber(session.cardioResult?.distanceMeters) > 0 ? ["Distancia real", formatResistanceDistance(session.cardioResult?.distanceMeters)] : null,
-              hasDisplayValue(session.finalRpe) ? ["Esfuerzo global (sRPE)", `${session.finalRpe}/10`] : null,
+              isMixed ? (hasDisplayValue(session.cardioResult?.perceivedRpe) ? ["RPE de Cardio", `${session.cardioResult?.perceivedRpe}/10`] : null)
+                : hasDisplayValue(session.finalRpe) ? ["Esfuerzo global (sRPE)", `${session.finalRpe}/10`] : null,
               resistanceZoneGuide.zone || hasDisplayValue(session.resistanceSport) ? ["Deporte", resistanceZoneGuide.profile.name] : null,
               resistanceZoneGuide.zone || session.cardioPlan?.targetZone ? ["Zona objetivo", resistanceZoneGuide.zone?.label ?? session.cardioPlan?.targetZone?.toUpperCase() ?? ""] : null,
               resistanceMethod ? ["Método", getResistanceMethodLabel(resistanceMethod)] : null,
+              ...getCardioPrescriptionLines(session.cardioPlan?.prescription).map((line) => ["Prescripción", line]),
               session.cardioResult?.intervalsCompleted ? ["Repeticiones / intervalos", session.cardioResult.intervalsCompleted] : null,
               session.cardioResult?.intensityCompleted ? ["Intensidad realizada", session.cardioResult.intensityCompleted] : null,
               session.cardioResult?.recoveryCompleted ? ["Recuperación realizada", session.cardioResult.recoveryCompleted] : null
@@ -16415,8 +16363,8 @@ function SessionHistoryPanel({
                           <p className="text-xs font-semibold uppercase tracking-wide text-ink/45">Detalle de sesi{"\u00f3"}n</p>
                           <h4 className="mt-1 text-xl font-semibold text-ink" id={`session-detail-title-${sessionIndex}`}>{displayValue(session.type, "Tipo sin especificar")}</h4>
                           <p className="mt-1 text-sm text-ink/55">{formatDisplayDate(session.date)} {"\u00b7"} {client.name}</p>
-                          {status !== "Completada" && session.planningOrigin ? (
-                            <p className="mt-1 text-xs font-semibold text-steel">Desde planificación · {session.block || "Mesociclo"} · Semana {session.planningOrigin.weekNumber} · {planningWeekdayLabels[session.planningOrigin.templateDayIndex]}</p>
+                          {session.planningOrigin ? (
+                            <p className="mt-1 text-xs font-semibold text-steel">Desde planificación · {session.planningOrigin.guide?.blockName || session.block || "Mesociclo"} · Semana {session.planningOrigin.weekNumber} · {planningWeekdayLabels[session.planningOrigin.templateDayIndex]}</p>
                           ) : null}
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
@@ -16681,7 +16629,19 @@ function SessionHistoryPanel({
                           </div>
                         </div>
                       </section> : null}
-                  {status !== "Completada" && showStrengthReview ? (
+                  {isMixed ? (
+                    <MixedSessionPlan
+                      exercises={plannedExercises.length ? plannedExercises : performedExercises}
+                      groups={session.exerciseGroups}
+                      cardioPlan={session.cardioPlan}
+                      cardioResult={session.cardioResult}
+                      cardioMethod={resistanceMethod ? getResistanceMethodLabel(resistanceMethod) : undefined}
+                      zone={resistanceZoneGuide.zone?.label ?? session.targetResistanceZoneId}
+                      observation={session.athleteObservation}
+                      order={session.mixedBlockOrder}
+                    />
+                  ) : null}
+                  {status !== "Completada" && showStrengthReview && !isMixed ? (
                   <div className="rounded-md border border-line bg-panel/25 p-4">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                       <div>
@@ -16755,6 +16715,7 @@ function SessionHistoryPanel({
                   </div>
                   ) : null}
 
+                    {session.type === "Cardio" ? <CardioPhaseSummary className="mt-4" parts={session.cardioPlan?.warmup} /> : null}
                     {hasResistanceData ? (
                       <details className="mt-4 rounded-md border border-line bg-panel/35 p-3">
                         <summary className="cursor-pointer text-sm font-semibold text-ink">Información técnica de resistencia</summary>
@@ -16772,6 +16733,8 @@ function SessionHistoryPanel({
                         ) : null}
                       </details>
                     ) : null}
+
+                    {session.type === "Cardio" ? <CardioPhaseSummary className="mt-4" phase="cooldown" parts={session.cardioPlan?.cooldown} /> : null}
 
                     {cardioDeviation ? (
                       <details className="mt-4 rounded-md border border-line bg-panel/35 p-3">

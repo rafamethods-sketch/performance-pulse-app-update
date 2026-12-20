@@ -1,5 +1,6 @@
 "use client";
 
+import { getLocalAssessmentDate } from "@/lib/scheduled-assessments";
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronRight, X } from "lucide-react";
 import { FunctionalPainMap } from "@/components/coach/functional-pain-map";
@@ -43,7 +44,7 @@ const kneeMapPoints = [
 
 const emptyKneeAssessment = (): KneeAssessment => ({
   id: `knee-${Date.now()}`,
-  date: new Date().toISOString().slice(0, 10),
+  date: getLocalAssessmentDate(),
   rom: { extensionLeft: null, extensionRight: null, flexionLeft: null, flexionRight: null },
   strength: { left: null, right: null },
   control: {},
@@ -98,7 +99,7 @@ function YesNo({ children, disabled, onChange, value }: { children: ReactNode; d
   return <label className="grid items-center gap-2 text-sm sm:grid-cols-[1fr_220px]"><span>{children}</span><select className="h-10 rounded-md border border-line bg-white px-3 disabled:bg-panel" disabled={disabled} onChange={(event) => onChange(event.target.value ? event.target.value === "yes" : undefined)} value={value === undefined ? "" : value ? "yes" : "no"}><option value="">Sin responder</option><option value="yes">Sí</option><option value="no">No</option></select></label>;
 }
 
-export function CoachKneeAssessment({ assessment, clientName, history, onClose, onSave, readOnly = false }: { assessment?: KneeAssessment; clientName: string; history: KneeAssessment[]; onClose: () => void; onSave?: (assessment: KneeAssessment) => void; readOnly?: boolean }) {
+export function CoachKneeAssessment({ assessment, clientName, history, onClose, onSave, readOnly = false, requireRecordedResult = false }: { assessment?: KneeAssessment; clientName: string; history: KneeAssessment[]; onClose: () => void; onSave?: (assessment: KneeAssessment) => void; readOnly?: boolean; requireRecordedResult?: boolean }) {
   const [draft, setDraft] = useState(() => assessment ?? emptyKneeAssessment());
   const [domain, setDomain] = useState<KneeDomain | null>(null);
   const [showSafety, setShowSafety] = useState(Boolean(assessment?.safetyFlag || assessment?.safetyNote));
@@ -152,7 +153,7 @@ export function CoachKneeAssessment({ assessment, clientName, history, onClose, 
                   <label className="text-sm font-semibold text-ink">Nota del entrenador<textarea className="mt-1 min-h-20 w-full rounded-md border border-line bg-white p-3 font-normal" disabled={readOnly} onChange={(event) => update("notes", event.target.value)} value={draft.notes ?? ""} /></label>
                 </div>
               </details>
-              <div className="flex justify-end gap-2"><button className="rounded-md border border-line bg-white px-4 py-2 text-sm font-semibold" onClick={onClose} type="button">Cerrar</button>{!readOnly && onSave ? <button className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white" onClick={() => { onSave(draft); onClose(); }} type="button">Guardar valoración</button> : null}</div>
+              <div className="flex justify-end gap-2"><button className="rounded-md border border-line bg-white px-4 py-2 text-sm font-semibold" onClick={onClose} type="button">Cerrar</button>{!readOnly && onSave ? <button className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-45" disabled={requireRecordedResult && Object.values(statuses).every((status) => status === "incomplete")} onClick={() => { onSave(draft); onClose(); }} type="button">Guardar valoración</button> : null}</div>
             </>
           ) : (
             <section className="grid gap-4">

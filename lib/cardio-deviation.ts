@@ -1,6 +1,11 @@
+import type { CardioPrescription, CardioActivityPart } from "@/lib/cardio-prescription";
+
 export type CardioZone = "z1" | "z2" | "z3" | "z4" | "z5";
 
 export type CardioPlan = {
+  prescription?: CardioPrescription;
+  warmup?: CardioActivityPart[];
+  cooldown?: CardioActivityPart[];
   notes?: string;
   sport?: "run" | "ride" | "swim" | "row" | "walk" | "other";
   targetDistanceMeters?: number;
@@ -126,7 +131,8 @@ function getRpeDeviation(plan?: CardioPlan, result?: CardioResult) {
   const targetRpeMin = getPositiveNumber(plan?.targetRpeMin);
   const targetRpeMax = getPositiveNumber(plan?.targetRpeMax);
 
-  if (perceivedRpe === null || targetRpeMin === null || targetRpeMax === null) {
+  if (perceivedRpe === null || targetRpeMin === null || targetRpeMax === null ||
+      perceivedRpe > 10 || targetRpeMin > 10 || targetRpeMax > 10) {
     return {
       rpeLabel: "Sin RPE de cardio suficiente",
       rpeStatus: "unknown" as CardioRpeStatus

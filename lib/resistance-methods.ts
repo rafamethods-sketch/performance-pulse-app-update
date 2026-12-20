@@ -38,7 +38,7 @@ function splitLines(value: string) {
 }
 
 function extractZones(intensity: string) {
-  return Array.from(new Set(intensity.match(/\bR\d\+?\b/g) ?? []));
+  return Array.from(new Set(intensity.match(/\bR[0-6]\+?(?![\w+])/g) ?? []));
 }
 
 function completeMethod(
