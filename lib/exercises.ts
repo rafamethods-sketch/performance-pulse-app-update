@@ -152,6 +152,7 @@ export type ExerciseDefinition = {
   bodyRegion: BodyRegion;
   block: ExerciseBlock;
   coreLimbMovement?: boolean;
+  compatibleEquipment?: string[];
   defaultExecutionMode?: "completion_only" | "set_tracking";
   equipment: string[];
   errorsToAvoid: string[];
@@ -401,6 +402,29 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         errorsToAvoid: ["Dejar caer los codos", "Redondear el tronco", "Perder profundidad controlada"],
         primaryMuscles: ["Cuádriceps", "Glúteo mayor"],
         secondaryMuscles: ["Core", "Erectores espinales", "Aductores", "Gemelos"],
+        variants: [
+          {
+            id: "front-squat-variant-dumbbells-front-rack",
+            name: "Sentadilla frontal con mancuernas en front rack",
+            type: "start_position",
+            equipment: ["Mancuernas"],
+            description: "Sentadilla con una mancuerna a cada lado, sostenidas a la altura de los hombros."
+          },
+          {
+            id: "front-squat-variant-kettlebell-double-rack",
+            name: "Sentadilla frontal con doble rack de kettlebells",
+            type: "start_position",
+            equipment: ["Kettlebells"],
+            description: "Sentadilla con dos kettlebells apoyadas delante, en posición de rack."
+          },
+          {
+            id: "front-squat-variant-smith-front-rack",
+            name: "Sentadilla frontal guiada en multipower",
+            type: "support",
+            equipment: ["Multipower"],
+            description: "Sentadilla con carga delante de los hombros y recorrido guiado por el multipower."
+          }
+        ],
         fatigueMap: { quadriceps: 1, glutes: 0.7, core: 0.5, spinalErectors: 0.5, adductors: 0.4, calves: 0.2 }
       }),
       squatExercise({
@@ -5361,6 +5385,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "pull-upper-body-pull-hypertrophy-5",
+        compatibleEquipment: ["Goma elástica"],
         name: "Cable pullover",
         intentCue: "Lleva las manos hacia los muslos",
         equipment: ["Polea"],
@@ -5588,6 +5613,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     exercises: [
       squatExercise({
         id: "upper-body-accessories-shoulders-1",
+        compatibleEquipment: ["Goma elástica"],
         name: "Lateral raise",
         equipment: ["Mancuernas", "Polea"],
         technicalDescription:
@@ -5729,6 +5755,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "upper-body-accessories-shoulders-4",
+        compatibleEquipment: ["Superband"],
         name: "Face pull",
         intentCue: "Lleva los codos atrás y abre las manos",
         equipment: ["Polea", "Banda"],
@@ -5789,6 +5816,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     exercises: [
       squatExercise({
         id: "upper-body-accessories-arms-1",
+        compatibleEquipment: ["Goma elástica"],
         name: "Triceps extension",
         equipment: ["Polea", "Mancuerna"],
         technicalDescription:
@@ -5853,6 +5881,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "upper-body-accessories-arms-2",
+        compatibleEquipment: ["Goma elástica"],
         name: "Biceps curl",
         equipment: ["Mancuernas", "Barra", "Polea"],
         technicalDescription:
@@ -7763,6 +7792,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "core-trunk-control-rotation-2",
+        compatibleEquipment: ["Goma elástica", "Superband"],
         name: "Standing cable rotation",
         intentCue: "Gira contra la resistencia",
         equipment: ["Polea"],
@@ -7797,6 +7827,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "core-trunk-control-rotation-cable-chop-high-low",
+        compatibleEquipment: ["Superband"],
         name: "Cable chop alto-bajo",
         coreLimbMovement: true,
         equipment: ["Polea"],
@@ -7819,6 +7850,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "core-trunk-control-rotation-cable-lift-low-high",
+        compatibleEquipment: ["Superband"],
         name: "Cable lift bajo-alto",
         coreLimbMovement: true,
         equipment: ["Polea"],
@@ -7848,6 +7880,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
     exercises: [
       squatExercise({
         id: "core-trunk-control-anti-rotation-1",
+        compatibleEquipment: ["Superband"],
         name: "Pallof press",
         intentCue: "Que la polea no te gire",
         coreLimbMovement: true,
@@ -7861,6 +7894,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "core-trunk-control-anti-rotation-2",
+        compatibleEquipment: ["Superband"],
         name: "Half-kneeling Pallof press",
         coreLimbMovement: true,
         equipment: ["Banda elástica", "Polea"],
@@ -7873,6 +7907,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "core-trunk-control-anti-rotation-3",
+        compatibleEquipment: ["Superband"],
         name: "Anti-rotation walkout",
         coreLimbMovement: true,
         equipment: ["Banda elástica", "Polea"],
@@ -7897,6 +7932,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
       }),
       squatExercise({
         id: "core-trunk-control-anti-rotation-pallof-march",
+        compatibleEquipment: ["Superband"],
         name: "Pallof march",
         coreLimbMovement: true,
         equipment: ["Polea"],
@@ -8468,6 +8504,7 @@ function getExerciseSearchText(exercise: ExerciseDefinition) {
       exercise.exerciseType,
       ...(exercise.searchAliases ?? []),
       ...exercise.equipment,
+      ...(exercise.compatibleEquipment ?? []),
       ...exercise.primaryMuscles,
       ...exercise.secondaryMuscles
     ].join(" ")

@@ -213,10 +213,13 @@ import {
   type ExerciseVariantType
 } from "@/lib/exercises";
 import {
+  formatExerciseElasticResistance,
   getExerciseSelectionAfterMaterialChange,
   getExerciseSelectionAfterTechnicalVariantChange,
   getExerciseSelectionDisplay,
-  getExerciseVariantOptions
+  getExerciseVariantOptions,
+  isElasticExerciseMaterial,
+  materialsMatch
 } from "@/lib/exercise-variant-options";
 import {
   hasPlyometricProfile,
@@ -9237,9 +9240,12 @@ function LegacyExerciseProgressionsView({ client }: { client?: CoachClient | nul
     selectedFamilyGroup?.exercises[0];
   const selectedResistanceProfile = getSportZoneProfile(selectedResistanceSport);
   const relatedResistanceMethods = getRelatedResistanceMethods(selectedResistanceAdaptation);
+  const libraryMaterials = useMemo(() => new Map(exerciseLibrary.map((exercise) => [
+    exercise.id, getExerciseVariantOptions(exercise).compatibleMaterials
+  ])), []);
   const advancedEquipmentOptions = useMemo(
-    () => Array.from(new Set(exerciseLibrary.flatMap((exercise) => exercise.equipment))).sort((a, b) => a.localeCompare(b)),
-    []
+    () => Array.from(new Set([...libraryMaterials.values()].flat())).sort((a, b) => a.localeCompare(b)),
+    [libraryMaterials]
   );
   const advancedExerciseTypeOptions = useMemo(
     () => Array.from(new Set(exerciseLibrary.map((exercise) => exercise.exerciseType))).sort((a, b) => a.localeCompare(b)),
@@ -9249,21 +9255,22 @@ function LegacyExerciseProgressionsView({ client }: { client?: CoachClient | nul
     const query = advancedExerciseSearch.trim().toLowerCase();
 
     return exerciseLibrary.filter((exercise) => {
+      const materials = libraryMaterials.get(exercise.id) ?? [];
       const matchesSearch = !query || [
         exercise.name,
         exercise.pattern,
         exercise.block,
         exercise.technicalDescription,
-        exercise.equipment.join(" ")
+        materials.join(" ")
       ].join(" ").toLowerCase().includes(query);
       const matchesBodyRegion = advancedBodyRegionFilter === "all" || exercise.bodyRegion === advancedBodyRegionFilter;
       const matchesExerciseType = advancedExerciseTypeFilter === "all" || exercise.exerciseType === advancedExerciseTypeFilter;
       const matchesPattern = advancedPatternFilter === "all" || exercise.pattern === advancedPatternFilter;
-      const matchesEquipment = advancedEquipmentFilter === "all" || exercise.equipment.includes(advancedEquipmentFilter);
+      const matchesEquipment = advancedEquipmentFilter === "all" || materials.includes(advancedEquipmentFilter);
 
       return matchesSearch && matchesBodyRegion && matchesExerciseType && matchesPattern && matchesEquipment;
     });
-  }, [advancedBodyRegionFilter, advancedEquipmentFilter, advancedExerciseSearch, advancedExerciseTypeFilter, advancedPatternFilter]);
+  }, [advancedBodyRegionFilter, advancedEquipmentFilter, advancedExerciseSearch, advancedExerciseTypeFilter, advancedPatternFilter, libraryMaterials]);
   const advancedPlyometricGroups = useMemo(() => {
     const groupDefinitions = [
       { key: "jump", label: "Saltos" },
@@ -9715,7 +9722,7 @@ function ExerciseDetailCard({ selectedExercise }: { selectedExercise?: ExerciseD
           <section className="mt-4 rounded-md border border-line bg-panel/20 p-3">
             <h3 className="text-sm font-semibold text-ink">Material disponible</h3>
             <div className="mt-2 flex flex-wrap gap-2">
-              {(variantOptions?.availableMaterials ?? selectedExercise.equipment).map((material) => (
+              {(variantOptions?.compatibleMaterials ?? selectedExercise.equipment).map((material) => (
                 <span className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/65" key={material}>{material}</span>
               ))}
             </div>
@@ -14190,15 +14197,6 @@ function CoachTrainingPlanner({
     if (method === "velocity" && exercise.targetVelocity) return `${exercise.targetVelocity} m/s`;
     return "";
   };
-  const isElasticBandEquipment = (value?: string | null) =>
-    Boolean(
-      value &&
-        ["banda", "band", "elastic", "goma", "miniband", "superband"].some((keyword) =>
-          value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(keyword)
-        )
-    );
-  const getBandSummary = (exercise: PlannedStrengthExerciseDraft | ConnectedSessionExercise | ReviewSessionExercise) =>
-    [exercise.bandColor, exercise.bandResistance].filter(Boolean).join(" · ");
   const getExerciseSummaryLine = (exercise: PlannedStrengthExerciseDraft) => {
     const name = getExerciseById(exercise.exerciseId)?.name ?? (exercise.exerciseSearch.trim() || "Ejercicio sin especificar");
     const method = exercise.setMethod ?? "straight";
@@ -14219,11 +14217,12 @@ function CoachTrainingPlanner({
     const tempo = formatExerciseTempo(exercise.tempo);
     const prescription = [volume, intensity, intraClusterRest, rest].filter(Boolean).join(" · ");
     const advanced = [method !== "straight" ? getSetMethodLabel(method) : "", tempo ? `Tempo ${tempo}` : ""].filter(Boolean).join(" · ");
-    const bandSummary = getBandSummary(exercise);
+    const bandSummary = formatExerciseElasticResistance(exercise);
     const selectionDisplay = getExerciseSelectionDisplay(getExerciseById(exercise.exerciseId), exercise);
     const variantLine = [
+      selectionDisplay.equipment ? `Material: ${selectionDisplay.equipment}` : "",
       selectionDisplay.variant ? `Variante: ${selectionDisplay.variant}` : "",
-      bandSummary ? `Banda elástica: ${bandSummary}` : ""
+      bandSummary
     ].filter(Boolean).join(" · ");
 
     return {
@@ -14314,6 +14313,7 @@ function CoachTrainingPlanner({
             const conflictingMaterial = variantOptions?.conflictingMaterial ?? false;
             const selectedVariant = variantOptions?.selectedTechnicalVariant ?? null;
             const selectedEquipmentValue = variantOptions?.selectedEquipment ?? exercise.selectedEquipment ?? "";
+            const hasElasticMaterial = isElasticExerciseMaterial(selectedEquipmentValue);
             const balanceOptions = selectedLibraryExercise?.balanceConfigurationOptions;
             const balanceConfiguration = exercise.balanceConfiguration ?? {};
             const compatiblePositions = balanceOptions
@@ -14406,7 +14406,7 @@ function CoachTrainingPlanner({
                               type="button"
                             >
                               <span className="block text-sm font-semibold text-ink">{libraryExercise.name}</span>
-                              <span className="mt-0.5 block text-xs font-medium text-ink/55">{libraryExercise.pattern} · {libraryExercise.block} · {libraryExercise.equipment.join(" / ")}</span>
+                              <span className="mt-0.5 block text-xs font-medium text-ink/55">{libraryExercise.pattern} · {libraryExercise.block} · {getExerciseVariantOptions(libraryExercise).compatibleMaterials.join(" / ")}</span>
                             </button>
                           )) : <p className="px-3 py-3 text-sm font-medium text-ink/50">Sin coincidencias.</p>}
                         </div>
@@ -14452,7 +14452,8 @@ function CoachTrainingPlanner({
                         if (!selection) return;
                         updateStrengthExercise(exercise.id, {
                           ...selection,
-                          ...(isElasticBandEquipment(selection.selectedEquipment) ? {} : { bandColor: "", bandResistance: "" })
+                          ...(isElasticExerciseMaterial(selection.selectedEquipment) && materialsMatch(selectedEquipmentValue, selection.selectedEquipment)
+                            ? {} : { bandColor: "", bandResistance: "" })
                         });
                       }}
                       value={selectedEquipmentValue}
@@ -14467,9 +14468,9 @@ function CoachTrainingPlanner({
                 {conflictingMaterial ? (
                   <span className="basis-full text-xs text-clay">El material guardado no es compatible con la variante. Elige un material compatible o quita la variante en Más opciones.</span>
                 ) : null}
-                {isElasticBandEquipment(selectedEquipmentValue) ? <>
+                {hasElasticMaterial ? <>
                   <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink/50">Color<select className="h-8 rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { bandColor: event.target.value })} value={exercise.bandColor ?? ""}><option value="">Sin especificar</option>{bandColorOptions.map((color) => <option key={color} value={color}>{color}</option>)}</select></label>
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink/50">Resistencia<input className="h-8 w-32 rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { bandResistance: event.target.value })} placeholder="Ligera, 15-25 kg..." value={exercise.bandResistance ?? ""} /></label>
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink/50">Nivel elástico<input className="h-8 w-32 rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" list="session-elastic-resistance-levels" onChange={(event) => updateStrengthExercise(exercise.id, { bandResistance: event.target.value })} placeholder="Ej. Media" value={exercise.bandResistance ?? ""} /></label>
                 </> : null}
                 {exercise.exerciseId && exerciseRecommendation ? (
                   <button
@@ -14556,8 +14557,8 @@ function CoachTrainingPlanner({
                     value={exercise.reps}
                   />
                 </label>
-                {prescriptionRules.showAdvancedByDefault ? <><label className="space-y-1 text-xs font-semibold text-ink/55">
-                  Carga
+                {prescriptionRules.showAdvancedByDefault ? <>{(!hasElasticMaterial || exercise.load || ["kg", "external_load"].includes(effectiveIntensityMethod)) ? <label className="space-y-1 text-xs font-semibold text-ink/55">
+                  {hasElasticMaterial ? "Carga adicional" : "Carga"}
                   <div className="flex h-10 overflow-hidden rounded-md border border-line bg-panel/35 focus-within:border-moss">
                     <input
                       className="min-w-0 flex-1 bg-transparent px-3 text-sm font-semibold text-ink outline-none"
@@ -14570,7 +14571,7 @@ function CoachTrainingPlanner({
                     />
                     <span className="flex items-center bg-white px-2 text-xs font-semibold text-ink/50">kg</span>
                   </div>
-                </label>
+                </label> : null}
                 {!group ? <label className="space-y-1 text-xs font-semibold text-ink/55">
                   Descanso {exercise.restSource ? <span className="font-normal text-ink/35">· {exercise.restSource === "default" ? "Default" : exercise.restSource === "custom" ? "Personalizado" : "Existente"}</span> : null}
                   <input
@@ -14725,7 +14726,8 @@ function CoachTrainingPlanner({
                         if (!selection) return;
                         updateStrengthExercise(exercise.id, {
                           ...selection,
-                          ...(isElasticBandEquipment(selection.selectedEquipment) ? {} : { bandColor: "", bandResistance: "" })
+                          ...(isElasticExerciseMaterial(selection.selectedEquipment) && materialsMatch(selectedEquipmentValue, selection.selectedEquipment)
+                            ? {} : { bandColor: "", bandResistance: "" })
                         });
                       }}>
                       <option value="">Sin variante técnica</option>
@@ -14842,6 +14844,9 @@ function CoachTrainingPlanner({
 
   return (
     <div className="mt-5 xl:mt-6">
+      <datalist id="session-elastic-resistance-levels">
+        {["Ligera", "Media", "Fuerte", "Muy fuerte"].map((level) => <option key={level} value={level} />)}
+      </datalist>
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="rounded-md border border-line border-l-clay border-l-4 bg-white p-4 shadow-soft">
           <p className="text-sm font-semibold text-ink">Lesiones / limitaciones</p>
@@ -15481,11 +15486,6 @@ function getAthleteQuickFeedbackLabel(value?: "up" | "down" | null) {
   return "";
 }
 
-function getBandSummaryLabel(entry?: { bandColor?: string | null; bandResistance?: string | null }) {
-  if (!entry) return "";
-  return [entry.bandColor, entry.bandResistance].filter((value) => hasDisplayValue(value)).join(" · ");
-}
-
 function displayValue(value: unknown, fallback = "Sin especificar") {
   return hasDisplayValue(value) ? `${value}` : fallback;
 }
@@ -15640,12 +15640,12 @@ function getSetDetailsReps(entry?: ReviewSessionExercise) {
 }
 
 function getExerciseMetaLabel(entry?: ReviewSessionExercise) {
-  const bandSummary = getBandSummaryLabel(entry);
+  const bandSummary = formatExerciseElasticResistance(entry);
   const selectionDisplay = getExerciseSelectionDisplay(getExerciseById(entry?.exerciseId ?? ""), entry ?? {});
   const meta = [
     selectionDisplay.equipment ? `Material: ${selectionDisplay.equipment}` : "",
     selectionDisplay.variant ? `Variante: ${selectionDisplay.variant}` : "",
-    bandSummary ? `Banda elástica: ${bandSummary}` : ""
+    bandSummary
   ].filter(Boolean);
 
   return meta.join(" · ");

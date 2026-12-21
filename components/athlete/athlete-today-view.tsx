@@ -17,7 +17,7 @@ import {
 import { SessionPlanVsActual } from "@/components/shared/session-plan-vs-actual";
 import type { ExerciseTempo } from "@/lib/exercise-tempo";
 import { getExerciseById } from "@/lib/exercises";
-import { getExerciseSelectionDisplay } from "@/lib/exercise-variant-options";
+import { formatExerciseElasticResistance, getExerciseSelectionDisplay, isElasticExerciseMaterial } from "@/lib/exercise-variant-options";
 import { formatBalanceExerciseConfiguration, type BalanceExerciseConfiguration } from "@/lib/exercise-balance-configuration";
 import type { CardioPlan, CardioResult, CardioZone } from "@/lib/cardio-deviation";
 import { getCardioPrescriptionLines, getCardioResultMeasurements, hasSeparateCardioPhases, isLegacyActivation, isMixedSessionType, type MixedBlockOrder } from "@/lib/cardio-prescription";
@@ -508,16 +508,14 @@ function formatAthleteRestDuration(value?: number | string | null) {
 }
 
 function getAthleteExerciseMaterialVariant(exercise: AthleteExercise) {
-  const bandSummary = [exercise.bandColor, exercise.bandResistance]
-    .filter((value) => hasAthleteDisplayValue(value))
-    .join(" · ");
+  const bandSummary = formatExerciseElasticResistance(exercise);
   const selectionDisplay = getExerciseSelectionDisplay(getExerciseById(exercise.exerciseId ?? ""), exercise);
   const balanceSummary = formatBalanceExerciseConfiguration(exercise.balanceConfiguration);
 
   return [
     hasAthleteDisplayValue(selectionDisplay.equipment) ? `Material: ${selectionDisplay.equipment}` : "",
     hasAthleteDisplayValue(selectionDisplay.variant) ? `Variante: ${selectionDisplay.variant}` : "",
-    bandSummary ? `Banda elástica: ${bandSummary}` : "",
+    bandSummary,
     balanceSummary ? `Configuración: ${balanceSummary}` : ""
   ].filter(Boolean).join(" · ");
 }
@@ -2182,6 +2180,7 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
   const prescription = getAthleteExercisePrescription(exercise, plannedRestOverride);
   const intensityMethod = getAthleteExerciseIntensityMethod(exercise);
   const exerciseKey = `${exercise.id || exercise.exerciseId || exerciseName}-${index}`;
+  const hasElasticMaterial = isElasticExerciseMaterial(getExerciseSelectionDisplay(getExerciseById(exercise.exerciseId ?? ""), exercise).equipment);
   const plannedSequence = (exercise.plannedSetReps ?? []).filter(hasAthleteDisplayValue);
   const plannedSetCount = Math.max(
     plannedSequence.length,
@@ -2441,7 +2440,9 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
                 <div className="border-t border-line bg-panel/20 px-3 py-3">
                   <p className="text-xs text-ink/50">{extra ? "Serie adicional" : `Plan · ${getPlannedReference(setNumber)}`}</p>
                   <div className="mt-2 grid grid-cols-2 gap-2">
-                    <AthleteExerciseInput dataField={`${exerciseKey}-${setNumber}-load`} inputMode="decimal" label="Carga (kg)" onChange={(value) => updateDraft("load", value)} value={setDraft.load} />
+                    {(!hasElasticMaterial || hasAthleteDisplayValue(exercise.plannedLoad) || hasAthleteDisplayValue(setDraft.load)) ? (
+                      <AthleteExerciseInput dataField={`${exerciseKey}-${setNumber}-load`} inputMode="decimal" label={hasElasticMaterial ? "Carga adicional (kg)" : "Carga (kg)"} onChange={(value) => updateDraft("load", value)} value={setDraft.load} />
+                    ) : null}
                     <AthleteExerciseInput dataField={`${exerciseKey}-${setNumber}-reps`} inputMode="numeric" label="Reps" onChange={(value) => updateDraft("reps", value)} value={setDraft.reps} />
                     {intensityMethod === "rir" ? <AthleteExerciseInput dataField={`${exerciseKey}-${setNumber}-rir`} inputMode="decimal" label="RIR real" onChange={(value) => updateDraft("rir", value)} value={setDraft.rir} /> : null}
                     {intensityMethod === "velocity" ? <AthleteExerciseInput dataField={`${exerciseKey}-${setNumber}-velocity`} inputMode="decimal" label="Velocidad real (m/s)" onChange={(value) => updateDraft("velocity", value)} value={setDraft.velocity} /> : null}

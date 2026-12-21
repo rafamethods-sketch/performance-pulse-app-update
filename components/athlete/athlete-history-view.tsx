@@ -11,7 +11,7 @@ import { MixedSessionBlocks } from "@/components/shared/mixed-session-blocks";
 import { AthleteExerciseOptions, AthleteObservation, AthleteSessionObservations } from "@/components/shared/athlete-exercise-options";
 import type { ExerciseTempo } from "@/lib/exercise-tempo";
 import { getExerciseById } from "@/lib/exercises";
-import { getExerciseSelectionDisplay } from "@/lib/exercise-variant-options";
+import { formatExerciseElasticResistance, getExerciseSelectionDisplay } from "@/lib/exercise-variant-options";
 import { formatBalanceExerciseConfiguration, type BalanceExerciseConfiguration } from "@/lib/exercise-balance-configuration";
 import { getResistanceMethodById, type ResistanceMethod } from "@/lib/resistance-methods";
 import { getSportZoneProfile, type ResistanceSport, type ResistanceZone } from "@/lib/resistance-zones";
@@ -243,13 +243,13 @@ function getExerciseLabel(entry?: ReviewSessionExercise) {
 }
 
 function getExerciseMetaLabel(entry?: ReviewSessionExercise) {
-  const bandSummary = [entry?.bandColor, entry?.bandResistance].filter((value) => hasDisplayValue(value)).join(" · ");
+  const bandSummary = formatExerciseElasticResistance(entry);
   const selectionDisplay = getExerciseSelectionDisplay(getExerciseById(entry?.exerciseId ?? ""), entry ?? {});
   const balanceSummary = formatBalanceExerciseConfiguration(entry?.balanceConfiguration);
   return [
     hasDisplayValue(selectionDisplay.equipment) ? `Material: ${selectionDisplay.equipment}` : "",
     hasDisplayValue(selectionDisplay.variant) ? `Variante: ${selectionDisplay.variant}` : "",
-    bandSummary ? `Banda elástica: ${bandSummary}` : "",
+    bandSummary,
     balanceSummary ? `Configuración: ${balanceSummary}` : ""
   ].filter(Boolean).join(" · ");
 }

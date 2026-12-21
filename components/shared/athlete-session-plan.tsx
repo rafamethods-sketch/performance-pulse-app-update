@@ -4,7 +4,7 @@ import { AthleteExerciseOptions, AthleteObservation } from "@/components/shared/
 import { getAthleteExerciseOptions } from "@/lib/athlete-exercise-options";
 import type { ExerciseTempo } from "@/lib/exercise-tempo";
 import { getExerciseById } from "@/lib/exercises";
-import { getExerciseSelectionDisplay } from "@/lib/exercise-variant-options";
+import { formatExerciseElasticResistance, getExerciseSelectionDisplay } from "@/lib/exercise-variant-options";
 import { formatBalanceExerciseConfiguration, normalizeBalanceExerciseConfiguration, type BalanceExerciseConfiguration } from "@/lib/exercise-balance-configuration";
 import type { ClusterConfig, SetMethod } from "@/lib/training-prescription";
 import {
@@ -164,7 +164,7 @@ export function AthleteSessionPlan({ exerciseGroups = [], exercises }: { exercis
                 const equipment = selectionDisplay.equipment;
                 const variant = selectionDisplay.variant;
                 const balanceSummary = formatBalanceExerciseConfiguration(exercise.balanceConfiguration);
-                const material = [equipment, exercise.bandColor, exercise.bandResistance].filter(hasValue).join(" · ");
+                const material = [equipment, formatExerciseElasticResistance(exercise)].filter(hasValue).join(" · ");
                 const hasDetail = method !== "straight" || sequence.length > 0 || Boolean(athleteOptions.tempo || athleteOptions.videoUrl) || Boolean(variant) || Boolean(balanceSummary);
                 const group = exercise.exerciseGroupId ? blockGroups.find((candidate) => candidate.id === exercise.exerciseGroupId) : undefined;
                 const groupMembers = group ? getExercisesForGroup(blockExercises, group.id) : [];
