@@ -213,10 +213,10 @@ import {
   type ExerciseVariantType
 } from "@/lib/exercises";
 import {
-  getEquipmentAfterVariantChange,
+  getExerciseSelectionAfterMaterialChange,
+  getExerciseSelectionAfterTechnicalVariantChange,
   getExerciseSelectionDisplay,
-  getExerciseVariantOptions,
-  materialsMatch
+  getExerciseVariantOptions
 } from "@/lib/exercise-variant-options";
 import {
   hasPlyometricProfile,
@@ -13713,15 +13713,16 @@ function CoachTrainingPlanner({
     const defaults = exercise && exercise.prescriptionMode !== "custom"
       ? getExerciseRecommendation(exercise.sessionBlock, exercise.prescriptionRole, exercise.prescriptionBlockId)
       : undefined;
+    const { equipmentOptions } = getExerciseVariantOptions(libraryExercise);
+    const initialSelection = getExerciseSelectionAfterMaterialChange(libraryExercise, {},
+      equipmentOptions.length === 1 ? equipmentOptions[0] : "");
     updateStrengthExercise(draftExerciseId, {
       ...(exercise ? getContextualExerciseRest(exercise.rest, exercise.restSource, getRecommendationRest(defaults)) : {}),
       balanceConfiguration: getDefaultBalanceExerciseConfiguration(libraryExercise.balanceConfigurationOptions),
       exerciseId: libraryExercise.id,
       exerciseSearch: libraryExercise.name,
       executionMode: getDefaultSessionExerciseExecutionMode(libraryExercise.id),
-      selectedEquipment: libraryExercise.equipment.length === 1 ? libraryExercise.equipment[0] : "",
-      selectedVariantId: "",
-      selectedVariantName: ""
+      ...(exercise?.exerciseId !== libraryExercise.id ? initialSelection : undefined)
     });
   };
   const removeStrengthExercise = (exerciseId: string) => {
@@ -14308,7 +14309,9 @@ function CoachTrainingPlanner({
               ? getExerciseVariantOptions(selectedLibraryExercise, exercise)
               : null;
             const equipmentOptions = variantOptions?.equipmentOptions ?? [];
-            const selectableVariants = variantOptions?.technicalVariants ?? [];
+            const selectableVariants = variantOptions?.selectableTechnicalVariants ?? [];
+            const hasUnknownVariant = variantOptions?.hasUnknownVariant ?? false;
+            const conflictingMaterial = variantOptions?.conflictingMaterial ?? false;
             const selectedVariant = variantOptions?.selectedTechnicalVariant ?? null;
             const selectedEquipmentValue = variantOptions?.selectedEquipment ?? exercise.selectedEquipment ?? "";
             const balanceOptions = selectedLibraryExercise?.balanceConfigurationOptions;
@@ -14438,48 +14441,31 @@ function CoachTrainingPlanner({
                     {mode === "standard" ? "Estándar" : "Personalizado"}
                   </button>
                 ))}
-                {equipmentOptions.length > 1 ? (
+                {!hasUnknownVariant && (equipmentOptions.length > 1 || (equipmentOptions.length === 1 && !selectedEquipmentValue)) && selectedLibraryExercise ? (
                   <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink/50">
                     Material
                     <select
+                      aria-invalid={conflictingMaterial || undefined}
                       className="h-8 rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink outline-none focus:border-moss"
                       onChange={(event) => {
-                        const currentVariant = variantOptions?.selectedMaterialVariant ?? selectedVariant;
-                        const variantSupportsEquipment = !currentVariant?.equipment?.length || currentVariant.equipment.some((material) => materialsMatch(material, event.target.value));
+                        const selection = getExerciseSelectionAfterMaterialChange(selectedLibraryExercise, exercise, event.target.value);
+                        if (!selection) return;
                         updateStrengthExercise(exercise.id, {
-                          bandColor: isElasticBandEquipment(event.target.value) ? exercise.bandColor ?? "" : "",
-                          bandResistance: isElasticBandEquipment(event.target.value) ? exercise.bandResistance ?? "" : "",
-                          selectedEquipment: event.target.value,
-                          selectedVariantId: variantSupportsEquipment ? exercise.selectedVariantId : "",
-                          selectedVariantName: variantSupportsEquipment ? exercise.selectedVariantName : ""
+                          ...selection,
+                          ...(isElasticBandEquipment(selection.selectedEquipment) ? {} : { bandColor: "", bandResistance: "" })
                         });
                       }}
                       value={selectedEquipmentValue}
                     >
                       <option value="">Seleccionar</option>
-                      {equipmentOptions.map((equipment) => <option key={equipment} value={equipment}>{equipment}</option>)}
+                      {equipmentOptions.map((equipment) => <option key={equipment} value={equipment} disabled={conflictingMaterial && equipment === selectedEquipmentValue}>{equipment}</option>)}
                     </select>
                   </label>
+                ) : selectedEquipmentValue ? (
+                  <span className="text-xs text-ink/65"><span className="font-semibold">Material</span> · {selectedEquipmentValue}</span>
                 ) : null}
-                {selectableVariants.length ? (
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink/50">
-                    Variante
-                    <select
-                      className="h-8 rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink outline-none focus:border-moss"
-                      onChange={(event) => {
-                        const variant = selectableVariants.find((item) => item.id === event.target.value);
-                        updateStrengthExercise(exercise.id, {
-                          selectedEquipment: getEquipmentAfterVariantChange(variant ?? null, exercise.selectedEquipment ?? ""),
-                          selectedVariantId: variant?.id ?? "",
-                          selectedVariantName: variant?.name ?? ""
-                        });
-                      }}
-                      value={selectedVariant?.id ?? ""}
-                    >
-                      <option value="">Sin variante</option>
-                      {sortExerciseVariantsByDifficulty(selectableVariants).map((variant) => <option key={variant.id} value={variant.id}>{variant.name}</option>)}
-                    </select>
-                  </label>
+                {conflictingMaterial ? (
+                  <span className="basis-full text-xs text-clay">El material guardado no es compatible con la variante. Elige un material compatible o quita la variante en Más opciones.</span>
                 ) : null}
                 {isElasticBandEquipment(selectedEquipmentValue) ? <>
                   <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink/50">Color<select className="h-8 rounded-md border border-line bg-white px-2 text-xs font-semibold text-ink" onChange={(event) => updateStrengthExercise(exercise.id, { bandColor: event.target.value })} value={exercise.bandColor ?? ""}><option value="">Sin especificar</option>{bandColorOptions.map((color) => <option key={color} value={color}>{color}</option>)}</select></label>
@@ -14728,6 +14714,31 @@ function CoachTrainingPlanner({
                 <summary className="cursor-pointer list-none text-xs font-semibold text-ink/60">
                   Más opciones
                 </summary>
+                {(selectableVariants.length > 0 || hasUnknownVariant || conflictingMaterial) && selectedLibraryExercise ? (
+                  <label className="mt-2 block text-xs font-semibold text-ink/70">
+                    Variante técnica o configuración
+                    <select className="mt-1 block h-8 max-w-full rounded-md border border-line bg-white px-2 text-xs text-ink"
+                      value={selectedVariant?.id ?? (hasUnknownVariant || conflictingMaterial ? "__historical__" : "")}
+                      onChange={(event) => {
+                        const variant = selectableVariants.find((item) => item.id === event.target.value);
+                        const selection = getExerciseSelectionAfterTechnicalVariantChange(selectedLibraryExercise, exercise, variant ?? null);
+                        if (!selection) return;
+                        updateStrengthExercise(exercise.id, {
+                          ...selection,
+                          ...(isElasticBandEquipment(selection.selectedEquipment) ? {} : { bandColor: "", bandResistance: "" })
+                        });
+                      }}>
+                      <option value="">Sin variante técnica</option>
+                      {hasUnknownVariant || (conflictingMaterial && !selectedVariant) ? (
+                        <option value="__historical__" disabled>{exercise.selectedVariantName || variantOptions?.selectedMaterialVariant?.name || "Variante histórica"}</option>
+                      ) : null}
+                      {sortExerciseVariantsByDifficulty(selectableVariants).map((variant) => (
+                        <option key={variant.id} value={variant.id} disabled={conflictingMaterial && variant.id === selectedVariant?.id}>{variant.name}</option>
+                      ))}
+                    </select>
+                    {!conflictingMaterial && (selectedVariant || hasUnknownVariant) ? <span className="mt-1 block font-normal text-ink/55">Quita la variante para elegir otro material.</span> : null}
+                  </label>
+                ) : null}
                 <div className="mt-3">
                   <div className="mb-2 flex items-center justify-between gap-3">
                     <div>

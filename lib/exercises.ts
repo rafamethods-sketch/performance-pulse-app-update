@@ -131,11 +131,16 @@ export type ExerciseVariantType =
 
 export type ExerciseVariantDifficulty = "basic" | "intermediate" | "advanced";
 
+export type ExerciseVariantMaterialSelection =
+  | { kind: "equipment" | "combined"; material: string }
+  | { kind: "technique" | "explicit" };
+
 export type ExerciseVariant = {
   id: string;
   name: string;
   type: ExerciseVariantType;
   difficulty?: ExerciseVariantDifficulty;
+  materialSelection?: ExerciseVariantMaterialSelection;
   equipment?: string[];
   description?: string;
   coachingNotes?: string;
@@ -1062,6 +1067,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "good-morning-variant-smith-machine",
+            materialSelection: { kind: "equipment", material: "Multipower" },
             name: "Buenos días en multipower",
             type: "support",
             difficulty: "basic",
@@ -1609,6 +1615,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "reverse-lunge-variant-goblet",
+            materialSelection: { kind: "technique" },
             name: "Zancada hacia atrás goblet",
             type: "material",
             difficulty: "intermediate",
@@ -1619,6 +1626,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "reverse-lunge-variant-smith-machine",
+            materialSelection: { kind: "equipment", material: "Multipower" },
             name: "Zancada hacia atrás en multipower",
             type: "support",
             difficulty: "basic",
@@ -1628,6 +1636,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "reverse-lunge-variant-landmine",
+            materialSelection: { kind: "technique" },
             name: "Zancada trasera con landmine",
             type: "material",
             difficulty: "intermediate",
@@ -1692,6 +1701,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         variants: [
           {
             id: "step-up-variant-dumbbells",
+            materialSelection: { kind: "equipment", material: "Mancuernas" },
             name: "Step-up con mancuernas",
             type: "material",
             difficulty: "intermediate",
@@ -1702,6 +1712,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "step-up-variant-contralateral-load",
+            materialSelection: { kind: "technique" },
             name: "Step-up con carga contralateral",
             type: "material",
             difficulty: "intermediate",
@@ -1764,6 +1775,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         variants: [
           {
             id: "front-foot-elevated-split-squat-variant-dumbbells",
+            materialSelection: { kind: "equipment", material: "Mancuernas" },
             name: "Front foot elevated split squat con mancuernas",
             type: "material",
             difficulty: "intermediate",
@@ -1774,6 +1786,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "front-foot-elevated-split-squat-variant-goblet",
+            materialSelection: { kind: "technique" },
             name: "Front foot elevated split squat goblet",
             type: "material",
             difficulty: "intermediate",
@@ -1806,6 +1819,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         variants: [
           {
             id: "bulgarian-split-squat-variant-dumbbells",
+            materialSelection: { kind: "equipment", material: "Mancuernas" },
             name: "Búlgara con mancuernas",
             type: "material",
             difficulty: "intermediate",
@@ -1816,6 +1830,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "bulgarian-split-squat-variant-smith-machine",
+            materialSelection: { kind: "equipment", material: "Multipower" },
             name: "Búlgara en multipower",
             type: "support",
             difficulty: "basic",
@@ -2672,6 +2687,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "seated-hip-adduction-iso-variant-ball",
+            materialSelection: { kind: "explicit" },
             name: "Aducción isométrica sentado con pelota",
             type: "material",
             difficulty: "basic",
@@ -2887,6 +2903,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         variants: [
           {
             id: "standing-calf-raise-variant-machine",
+            materialSelection: { kind: "equipment", material: "Máquina" },
             name: "Elevación de talones de pie en máquina",
             type: "support",
             difficulty: "basic",
@@ -2936,6 +2953,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         variants: [
           {
             id: "seated-calf-raise-variant-machine",
+            materialSelection: { kind: "equipment", material: "Máquina" },
             name: "Elevación de talones sentado en máquina",
             type: "support",
             difficulty: "basic",
@@ -2945,6 +2963,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "seated-calf-raise-variant-dumbbell",
+            materialSelection: { kind: "equipment", material: "Mancuerna" },
             name: "Elevación de talones sentado con mancuerna",
             type: "material",
             difficulty: "basic",
@@ -2995,6 +3014,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "tibialis-raise-variant-machine",
+            materialSelection: { kind: "equipment", material: "Máquina" },
             name: "Tibialis raise en máquina",
             type: "support",
             difficulty: "intermediate",
@@ -3156,6 +3176,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "hang-power-clean-variant-kettlebell-unilateral",
+            materialSelection: { kind: "technique" },
             name: "Hang power clean unilateral con kettlebell",
             type: "material",
             difficulty: "intermediate",
@@ -3291,6 +3312,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "clean-variant-kettlebell-clean-unilateral",
+            materialSelection: { kind: "technique" },
             name: "Clean unilateral con kettlebell",
             type: "material",
             difficulty: "intermediate",
@@ -3377,6 +3399,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "hang-power-snatch-variant-landmine-unilateral",
+            materialSelection: { kind: "technique" },
             name: "Hang snatch unilateral con landmine",
             type: "material",
             difficulty: "intermediate",
@@ -3436,6 +3459,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "power-snatch-variant-landmine-snatch-unilateral",
+            materialSelection: { kind: "technique" },
             name: "Snatch unilateral con landmine",
             type: "material",
             difficulty: "intermediate",
@@ -3489,6 +3513,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "push-jerk-variant-unilateral-push-press",
+            materialSelection: { kind: "technique" },
             name: "Push press unilateral",
             type: "material",
             difficulty: "intermediate",
@@ -3499,6 +3524,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "push-jerk-variant-landmine-push-press",
+            materialSelection: { kind: "technique" },
             name: "Landmine push press",
             type: "material",
             difficulty: "intermediate",
@@ -3617,6 +3643,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "overhead-squat-variant-kettlebell-unilateral",
+            materialSelection: { kind: "technique" },
             name: "Overhead squat unilateral con kettlebell",
             type: "material",
             difficulty: "intermediate",
@@ -3644,6 +3671,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         variants: [
           {
             id: "snatch-variant-dumbbell-unilateral",
+            materialSelection: { kind: "technique" },
             name: "Snatch unilateral con mancuerna",
             type: "material",
             difficulty: "intermediate",
@@ -3653,6 +3681,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "snatch-variant-kettlebell-unilateral",
+            materialSelection: { kind: "technique" },
             name: "Snatch unilateral con kettlebell",
             type: "material",
             difficulty: "intermediate",
@@ -3698,6 +3727,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "push-press-variant-landmine",
+            materialSelection: { kind: "technique" },
             name: "Landmine push press",
             type: "material",
             difficulty: "intermediate",
@@ -5097,6 +5127,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         variants: [
           {
             id: "t-bar-row-variant-landmine",
+            materialSelection: { kind: "combined", material: "Landmine" },
             name: "Remo T con landmine",
             type: "material",
             difficulty: "intermediate",
@@ -5710,6 +5741,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         variants: [
           {
             id: "face-pull-variant-rope",
+            materialSelection: { kind: "combined", material: "Polea" },
             name: "Face pull con cuerda",
             type: "material",
             difficulty: "basic",
@@ -5768,6 +5800,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         variants: [
           {
             id: "triceps-extension-variant-cable-rope",
+            materialSelection: { kind: "combined", material: "Polea" },
             name: "Extensión de tríceps en polea con cuerda",
             type: "material",
             difficulty: "basic",
@@ -5778,6 +5811,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "triceps-extension-variant-cable-bar",
+            materialSelection: { kind: "combined", material: "Polea" },
             name: "Extensión de tríceps en polea con barra",
             type: "material",
             difficulty: "basic",
@@ -5797,6 +5831,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "triceps-extension-variant-dumbbell-overhead",
+            materialSelection: { kind: "technique" },
             name: "Extensión de tríceps overhead con mancuerna",
             type: "material",
             difficulty: "intermediate",
@@ -5898,6 +5933,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         variants: [
           {
             id: "spider-curl-variant-dumbbells",
+            materialSelection: { kind: "equipment", material: "Mancuernas" },
             name: "Spider curl con mancuernas",
             type: "material",
             difficulty: "intermediate",
@@ -5907,6 +5943,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "spider-curl-variant-bar",
+            materialSelection: { kind: "equipment", material: "Barra" },
             name: "Spider curl con barra",
             type: "material",
             difficulty: "intermediate",
@@ -5916,6 +5953,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "spider-curl-variant-ez-bar",
+            materialSelection: { kind: "equipment", material: "Barra EZ" },
             name: "Spider curl con barra EZ",
             type: "material",
             difficulty: "intermediate",
@@ -5938,6 +5976,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
         variants: [
           {
             id: "preacher-curl-variant-ez-bar",
+            materialSelection: { kind: "equipment", material: "Barra EZ" },
             name: "Curl predicador con barra EZ",
             type: "material",
             difficulty: "intermediate",
@@ -5947,6 +5986,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "preacher-curl-variant-dumbbell",
+            materialSelection: { kind: "technique" },
             name: "Curl predicador con mancuerna",
             type: "material",
             difficulty: "intermediate",
@@ -5957,6 +5997,7 @@ const exerciseGroups: ExerciseGroupSeed[] = [
           },
           {
             id: "preacher-curl-variant-machine",
+            materialSelection: { kind: "equipment", material: "Máquina predicador" },
             name: "Curl predicador en máquina",
             type: "support",
             difficulty: "basic",

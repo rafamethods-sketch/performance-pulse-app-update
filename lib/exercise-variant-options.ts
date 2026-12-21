@@ -1,4 +1,4 @@
-import type { ExerciseDefinition, ExerciseVariant } from "@/lib/exercises";
+import type { ExerciseDefinition, ExerciseVariant, ExerciseVariantMaterialSelection } from "@/lib/exercises";
 
 export type ExerciseSelection = {
   selectedEquipment?: string | null;
@@ -11,10 +11,9 @@ function normalizeComparableMaterial(value: string) {
 }
 
 function findSelectedVariant(variants: readonly ExerciseVariant[], selection: ExerciseSelection) {
-  return variants.find((variant) =>
-    variant.id === selection.selectedVariantId ||
-    (!selection.selectedVariantId && variant.name === selection.selectedVariantName)
-  ) ?? null;
+  if (selection.selectedVariantId) return variants.find(({ id }) => id === selection.selectedVariantId) ?? null;
+  const matches = variants.filter(({ name }) => name === selection.selectedVariantName);
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function uniqueMaterials(materials: readonly string[]) {
@@ -31,43 +30,112 @@ export function materialsMatch(left: string, right: string) {
   return normalizeComparableMaterial(left) === normalizeComparableMaterial(right);
 }
 
-export function isUnambiguousMaterialVariant(variant: ExerciseVariant) {
-  return variant.type === "material" && variant.equipment?.length === 1;
+export function getExerciseVariantMaterialSelection(variant: ExerciseVariant): ExerciseVariantMaterialSelection {
+  if (variant.materialSelection) return variant.materialSelection;
+  if (variant.type === "material" && variant.equipment?.length === 1) {
+    return { kind: "equipment", material: variant.equipment[0] };
+  }
+  if (["material", "complex", "progression", "regression"].includes(variant.type)) return { kind: "explicit" };
+  return { kind: "technique" };
 }
 
-export function getExerciseVariantOptions(exercise: ExerciseDefinition, selection: ExerciseSelection = {}) {
+function getSessionMaterialOptions(exercise: ExerciseDefinition) {
+  const equivalents: Array<{ material: string; variant: ExerciseVariant }> = [];
+  const primaryMaterials: string[] = [];
+  const accessories: string[] = [];
   const variants = exercise.variants ?? [];
-  const materialVariants = variants.filter(isUnambiguousMaterialVariant);
-  const specialConfigurations = variants.filter((variant) => variant.type === "material" && !isUnambiguousMaterialVariant(variant));
-  const displayTechnicalVariants = variants.filter((variant) => variant.type !== "material");
-  const selectedVariant = findSelectedVariant(variants, selection);
-  const selectedMaterialVariant = selectedVariant && isUnambiguousMaterialVariant(selectedVariant)
-    ? selectedVariant
-    : null;
-  const selectedTechnicalVariant = selectedVariant && !selectedMaterialVariant ? selectedVariant : null;
-  const technicalVariants = variants.filter((variant) => !isUnambiguousMaterialVariant(variant));
-  const availableMaterials = uniqueMaterials([
-    ...exercise.equipment,
-    ...materialVariants.flatMap((variant) => variant.equipment ?? [])
-  ]);
+  const classifications = new Map(variants.map((variant) => [variant, getExerciseVariantMaterialSelection(variant)]));
+
+  for (const [variant, selection] of classifications) {
+    if (!("material" in selection)) continue;
+    primaryMaterials.push(selection.material);
+    if (selection.kind === "equipment") equivalents.push({ material: selection.material, variant });
+    accessories.push(...(variant.equipment ?? []).filter((item) => !materialsMatch(item, selection.material)));
+  }
+  const isPrimary = (material: string) => !accessories.some((accessory) => materialsMatch(accessory, material)) ||
+    primaryMaterials.some((primary) => materialsMatch(primary, material));
+  const materialsForVariant = (variant: ExerciseVariant) => {
+    const selection = classifications.get(variant);
+    if (selection && "material" in selection) return [selection.material];
+    const equipment = variant.equipment ?? [];
+    const primary = equipment.filter(isPrimary);
+    return uniqueMaterials(primary.length ? primary : equipment);
+  };
   const allMaterials = uniqueMaterials([
-    ...exercise.equipment,
-    ...variants.flatMap((variant) => variant.equipment ?? [])
+    ...exercise.equipment.filter(isPrimary),
+    ...variants.flatMap(materialsForVariant)
   ]);
-  const compatibleMaterials = selectedTechnicalVariant?.equipment?.length
-    ? uniqueMaterials(selectedTechnicalVariant.equipment)
-    : allMaterials;
-  const historicalMaterial = selection.selectedEquipment?.trim() ?? "";
-  const selectedEquipment = selectedMaterialVariant?.equipment?.[0] ?? historicalMaterial;
-  const equipmentOptions = selectedEquipment && !compatibleMaterials.some((material) => materialsMatch(material, selectedEquipment))
-    ? [...compatibleMaterials, selectedEquipment]
-    : compatibleMaterials;
+  return { allMaterials, classes: classifications, equivalents, materialsForVariant };
+}
+
+function supportsMaterial(allowed: readonly string[], material: string) {
+  return !material || allowed.length === 0 || allowed.some((item) => materialsMatch(item, material));
+}
+
+function selectionFor(material: string, variant?: ExerciseVariant | null) {
+  return { selectedEquipment: material, selectedVariantId: variant?.id ?? "", selectedVariantName: variant?.name ?? "" };
+}
+
+function getUniqueMaterialVariant(equivalents: ReturnType<typeof getSessionMaterialOptions>["equivalents"], material: string) {
+  const matches = equivalents.filter((item) => materialsMatch(item.material, material));
+  return matches.length === 1 ? matches[0].variant : null;
+}
+
+export function getExerciseSelectionAfterMaterialChange(exercise: ExerciseDefinition, current: ExerciseSelection, material: string) {
+  const sessionMaterials = getSessionMaterialOptions(exercise);
+  const options = resolveExerciseVariantOptions(exercise, current, sessionMaterials);
+  if (options.hasUnknownVariant || (material && !options.compatibleMaterials.some((item) => materialsMatch(item, material)))) return null;
+  if (options.selectedTechnicalVariant) return selectionFor(material, options.selectedTechnicalVariant);
+  return selectionFor(material, getUniqueMaterialVariant(sessionMaterials.equivalents, material));
+}
+
+export function getExerciseSelectionAfterTechnicalVariantChange(exercise: ExerciseDefinition, current: ExerciseSelection, variant: ExerciseVariant | null) {
+  const sessionMaterials = getSessionMaterialOptions(exercise);
+  const options = resolveExerciseVariantOptions(exercise, current, sessionMaterials);
+  if (!variant) {
+    return selectionFor(options.selectedEquipment, getUniqueMaterialVariant(sessionMaterials.equivalents, options.selectedEquipment));
+  }
+  if (!options.selectableTechnicalVariants.includes(variant)) return null;
+  const materials = sessionMaterials.materialsForVariant(variant);
+  if (!supportsMaterial(materials, options.selectedEquipment)) return null;
+  return selectionFor(options.selectedEquipment || (materials.length === 1 ? materials[0] : ""), variant);
+}
+
+function resolveExerciseVariantOptions(
+  exercise: ExerciseDefinition, selection: ExerciseSelection, sessionMaterials: ReturnType<typeof getSessionMaterialOptions>
+) {
+  const variants = exercise.variants ?? [];
+  const { allMaterials, classes, materialsForVariant } = sessionMaterials;
+  const materialVariants = variants.filter((variant) => classes.get(variant)?.kind === "equipment");
+  const displayTechnicalVariants = variants.filter((variant) => classes.get(variant)?.kind === "technique");
+  const specialConfigurations = variants.filter((variant) => ["combined", "explicit"].includes(classes.get(variant)?.kind ?? ""));
+  const technicalVariants = variants.filter((variant) => classes.get(variant)?.kind !== "equipment");
+  const selectedVariant = findSelectedVariant(variants, selection);
+  const selectedClassification = selectedVariant && classes.get(selectedVariant);
+  const selectedMaterial = selectedClassification?.kind === "equipment" && "material" in selectedClassification
+    ? selectedClassification.material : null;
+  const selectedMaterialVariant = selectedMaterial ? selectedVariant : null;
+  const selectedTechnicalVariant = selectedVariant && !selectedMaterialVariant ? selectedVariant : null;
+  const hasUnknownVariant = !selectedVariant && Boolean(selection.selectedVariantId || selection.selectedVariantName);
+  const savedEquipment = selection.selectedEquipment?.trim() || selectedMaterial || "";
+  const conflictingMaterial = Boolean(
+    selectedVariant && !supportsMaterial(materialsForVariant(selectedVariant), savedEquipment)
+  );
+  const technicalMaterials = selectedTechnicalVariant ? materialsForVariant(selectedTechnicalVariant) : [];
+  const compatibleMaterials = hasUnknownVariant ? [] : technicalMaterials.length ? technicalMaterials : allMaterials;
+  const selectedEquipment = compatibleMaterials.find((material) => materialsMatch(material, savedEquipment)) ?? savedEquipment;
+  const selectableTechnicalVariants = technicalVariants.filter((variant) =>
+    variant === selectedTechnicalVariant || supportsMaterial(materialsForVariant(variant), selectedEquipment)
+  );
 
   return {
-    availableMaterials,
+    availableMaterials: uniqueMaterials([...exercise.equipment, ...sessionMaterials.equivalents.map(({ material }) => material)]),
+    compatibleMaterials,
+    conflictingMaterial,
     displayTechnicalVariants,
-    equipmentOptions,
+    hasUnknownVariant,
     materialVariants,
+    selectableTechnicalVariants,
     selectedEquipment,
     selectedMaterialVariant,
     selectedTechnicalVariant,
@@ -76,10 +144,15 @@ export function getExerciseVariantOptions(exercise: ExerciseDefinition, selectio
   };
 }
 
-export function getEquipmentAfterVariantChange(variant: ExerciseVariant | null, currentEquipment: string) {
-  if (!variant?.equipment?.length) return currentEquipment;
-  if (variant.equipment.length === 1) return variant.equipment[0];
-  return variant.equipment.some((material) => materialsMatch(material, currentEquipment)) ? currentEquipment : "";
+export function getExerciseVariantOptions(exercise: ExerciseDefinition, selection: ExerciseSelection = {}) {
+  const options = resolveExerciseVariantOptions(exercise, selection, getSessionMaterialOptions(exercise));
+  const { selectedEquipment, compatibleMaterials } = options;
+  return {
+    ...options,
+    equipmentOptions: selectedEquipment && !compatibleMaterials.some((material) => materialsMatch(material, selectedEquipment))
+      ? [...compatibleMaterials, selectedEquipment]
+      : compatibleMaterials
+  };
 }
 
 export function getExerciseSelectionDisplay(exercise: ExerciseDefinition | null, selection: ExerciseSelection) {
@@ -89,10 +162,11 @@ export function getExerciseSelectionDisplay(exercise: ExerciseDefinition | null,
       variant: selection.selectedVariantName ?? ""
     };
   }
-
   const options = getExerciseVariantOptions(exercise, selection);
   return {
     equipment: options.selectedEquipment,
-    variant: options.selectedMaterialVariant ? "" : selection.selectedVariantName ?? ""
+    variant: options.selectedMaterialVariant && !options.conflictingMaterial
+      ? ""
+      : selection.selectedVariantName || options.selectedTechnicalVariant?.name || options.selectedMaterialVariant?.name || ""
   };
 }
