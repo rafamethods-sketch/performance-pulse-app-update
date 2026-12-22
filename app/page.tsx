@@ -101,7 +101,7 @@ import {
   monotonyRanges,
   strainRanges
 } from "@/lib/client-metrics";
-import { getPlannedSessionImpact, getSessionImpact, getSessionImpactStyle } from "@/lib/session-impact";
+import { getSessionImpact, getSessionImpactStyle } from "@/lib/session-impact";
 import {
   assessmentAnalysisRequirements,
   assessmentCatalog,
@@ -126,7 +126,6 @@ import {
   type FunctionalAssessmentRecord,
   type FunctionalAssessmentRegion
 } from "@/lib/functional-assessment-history";
-import { getNextSessionCompatibility, getSessionCompatibilityStyle } from "@/lib/session-compatibility";
 import { groupSessionsByBlockAndWeek } from "@/lib/session-grouping";
 import { formatRepetitionTotal, getPlannedRepetitionTotal, parseClusterRepsInput, type ClusterConfig, type SetMethod } from "@/lib/training-prescription";
 import { formatExerciseTempo, isCompleteExerciseTempo, normalizeExerciseTempo, type ExerciseTempo } from "@/lib/exercise-tempo";
@@ -16169,23 +16168,8 @@ function SessionHistoryPanel({
             const sessionKey = getSessionHistoryKey(session, sessionIndex);
             const isOpen = openSessionKey === sessionKey;
             const status = getSessionStatus(session);
-            const isRealImpact = hasRealSessionData(session) || status === "Completada";
-            const plannedImpact = isRealImpact ? null : getPlannedSessionImpact(session);
-            const impact = isRealImpact
-              ? getSessionImpact(session)
-              : plannedImpact?.level !== "unknown"
-                ? plannedImpact
-                : null;
-            const impactLabel = impact ? `${isRealImpact ? "" : "Previsto: "}${impact.label}` : "";
+            const impact = hasRealSessionData(session) || status === "Completada" ? getSessionImpact(session) : null;
             const impactStyle = impact ? getSessionImpactStyle(impact.level) : null;
-            const compatibility = !isRealImpact ? getNextSessionCompatibility({
-              nextSession: session,
-              recentSessions: sessions.filter((listedSession) => listedSession !== session),
-              recentWellness: sessions.flatMap((listedSession) => listedSession.wellness
-                ? [{ date: listedSession.date, ...listedSession.wellness }]
-                : [])
-            }) : null;
-            const compatibilityStyle = compatibility ? getSessionCompatibilityStyle(compatibility.level) : null;
             const reviewStatus = getSessionReviewStatus(session);
             const { plannedExercises, performedExercises } = getReviewExercises(session);
             const setProgress = getSessionPlanVsActualProgress({ plannedExercises, performedExercises });
@@ -16291,7 +16275,7 @@ function SessionHistoryPanel({
                         {impact && impactStyle ? (
                           <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ${impactStyle.badgeClassName}`}>
                             <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${impactStyle.dotClassName}`} />
-                            {impactLabel}
+                            {impact.label}
                           </span>
                         ) : null}
                         <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${getStatusBadgeClass(status)}`}>
@@ -16562,48 +16546,17 @@ function SessionHistoryPanel({
                           <div className="mb-4">
                             <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold ${impactStyle.badgeClassName}`}>
                               <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${impactStyle.dotClassName}`} />
-                              {impactLabel}
+                              {impact.label}
                             </span>
                             {impact.reasons.length > 0 ? (
                               <details className="mt-2 text-sm text-ink/65">
                                 <summary className="cursor-pointer font-semibold">
-                                  {isRealImpact ? "Motivos de impacto" : "Motivos de impacto previsto"}
+                                  Motivos de impacto
                                 </summary>
                                 <ul className="mt-2 list-disc space-y-1 pl-5">
                                   {impact.reasons.map((reason) => <li key={reason}>{reason}</li>)}
                                 </ul>
                               </details>
-                            ) : null}
-                          </div>
-                        ) : null}
-                        {compatibility && compatibilityStyle ? (
-                          <div className={`mb-4 rounded-md border bg-white p-3 ${compatibilityStyle.borderClassName}`}>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <p className="text-xs font-semibold uppercase tracking-wide text-ink/45">Compatibilidad próxima sesión</p>
-                              <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold ${compatibilityStyle.badgeClassName}`}>
-                                <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${compatibilityStyle.dotClassName}`} />
-                                {compatibility.label}
-                              </span>
-                            </div>
-                            {compatibility.primaryReason ? (
-                              <p className="mt-2 text-sm text-ink/65">
-                                <span className="font-semibold text-ink">Motivo principal:</span> {compatibility.primaryReason.label}
-                              </p>
-                            ) : null}
-                            <p className="mt-1 text-sm text-ink/65">
-                              <span className="font-semibold text-ink">Acción sugerida:</span> {compatibility.suggestedAction}
-                            </p>
-                            <p className="mt-2 text-xs font-semibold text-ink/45">
-                              Confianza {compatibility.confidence === "high" ? "alta" : compatibility.confidence === "medium" ? "media" : "baja"}
-                            </p>
-                            {compatibility.reasons.length > 1 ? (
-                              <div className="mt-2 flex flex-wrap gap-1.5">
-                                {compatibility.reasons.slice(1, 3).map((reason) => (
-                                  <span className="rounded-md border border-line bg-panel/60 px-2 py-1 text-xs font-medium text-ink/60" key={`${reason.type}-${reason.label}`}>
-                                    {reason.label}
-                                  </span>
-                                ))}
-                              </div>
                             ) : null}
                           </div>
                         ) : null}
