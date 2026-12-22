@@ -38,6 +38,31 @@ export function getExerciseGroupMethodLabel(method: ExerciseGroupMethod, exercis
   return groupMethodLabels[method];
 }
 
+const groupMethodHelp: Record<ExerciseGroupMethod, string> = {
+  superset: "Dos ejercicios consecutivos con pausa mínima o nula. Descansa al terminar la pareja.",
+  alternating: "Alterna ejercicios con los descansos indicados entre ejercicios y entre rondas.",
+  contrast: "Primero fuerza con carga elevada, después un ejercicio explosivo relacionado.",
+  circuit: "Sigue el orden del grupo y el descanso indicado al pasar de ronda.",
+  series: "Sigue el orden elegido y los descansos del grupo."
+};
+
+export function getExerciseGroupMethodHelp(method: ExerciseGroupMethod) {
+  return groupMethodHelp[method];
+}
+
+export function getNextGroupSet(pendingSets: readonly (readonly number[])[], memberIndex: number, setNumber: number) {
+  let next: { memberIndex: number; setNumber: number; betweenRounds: boolean } | undefined;
+  pendingSets.forEach((sets, candidate) => {
+    for (const planned of sets) {
+      if (planned < setNumber || (planned === setNumber && candidate <= memberIndex)) continue;
+      if (!next || planned < next.setNumber || (planned === next.setNumber && candidate < next.memberIndex)) {
+        next = { memberIndex: candidate, setNumber: planned, betweenRounds: planned > setNumber };
+      }
+    }
+  });
+  return next;
+}
+
 export function isExerciseGroupCardinalityValid(method: ExerciseGroupMethod, exerciseCount: number) {
   if (method === "superset" || method === "contrast") return exerciseCount === 2;
   return exerciseCount >= 2;

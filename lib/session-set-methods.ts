@@ -35,9 +35,11 @@ export type SetRecord = {
 
 export type SetStructure = {
   dropSets?: DropSetPlan[] | null;
+  dropSetOrdinaryTargets?: Array<{ load?: SetValue; reps?: SetValue } | null> | null;
   plannedSetLoads?: SetValue[] | null;
   plannedSetReps?: SetValue[] | null;
   progressionVariable?: ProgressionVariable | null;
+  seriesTargetsExplicit?: boolean | null;
 };
 
 type ExerciseSets = SetStructure & {
@@ -88,16 +90,49 @@ export function getDropSetPlan(exercise: ExerciseSets | undefined, setNumber: nu
   return exercise?.setMethod === "drop_set" ? exercise.dropSets?.find((set) => set.setNumber === setNumber) : undefined;
 }
 
+export function getGeneralSetFieldVisibility(method?: SetMethod | null) {
+  const perSeries = isProgressiveMethod(method) || method === "drop_set";
+  return { reps: !perSeries && method !== "cluster", load: !perSeries };
+}
+
 export function getSetTargets(exercise: ExerciseSets | undefined, setNumber: number) {
   const index = setNumber - 1;
   const progressive = isProgressiveMethod(exercise?.setMethod);
   const legacySequence = exercise?.setMethod == null;
+  if (exercise?.setMethod === "drop_set" && exercise.dropSetOrdinaryTargets) {
+    return exercise.dropSetOrdinaryTargets[index] ?? {};
+  }
+  if (exercise?.seriesTargetsExplicit && progressive) {
+    return { load: exercise.plannedSetLoads?.[index], reps: exercise.plannedSetReps?.[index] };
+  }
   return {
     load: progressive && exercise?.plannedSetLoads?.some(hasSetValue)
       ? exercise.plannedSetLoads[index] : exercise?.plannedLoad ?? exercise?.load,
     reps: (progressive || legacySequence) && exercise?.plannedSetReps?.some(hasSetValue)
       ? exercise.plannedSetReps[index] : exercise?.plannedReps ?? exercise?.reps
   };
+}
+
+export function updateSeriesTarget(exercise: ExerciseSets, setNumber: number, field: "load" | "reps", value: string): SetStructure {
+  const count = Math.max(setNumber, getPrescribedSetCount(exercise));
+  const targets = Array.from({ length: count }, (_, index) => getSetTargets(exercise, index + 1));
+  if (exercise.setMethod === "drop_set") {
+    const ordinary = [...(exercise.dropSetOrdinaryTargets ?? targets)];
+    ordinary[setNumber - 1] = { ...targets[setNumber - 1], [field]: value };
+    return { dropSetOrdinaryTargets: ordinary };
+  }
+  const plannedSetLoads = exercise.seriesTargetsExplicit ? [...(exercise.plannedSetLoads ?? [])] : targets.map(({ load }) => load);
+  const plannedSetReps = exercise.seriesTargetsExplicit ? [...(exercise.plannedSetReps ?? [])] : targets.map(({ reps }) => reps);
+  const values = field === "load" ? plannedSetLoads : plannedSetReps;
+  values[setNumber - 1] = value;
+  return { plannedSetLoads, plannedSetReps, seriesTargetsExplicit: true };
+}
+
+export function getDropSetCompanionTargets(exercise: ExerciseSets) {
+  return Array.from({ length: getPrescribedSetCount(exercise) }, (_, index) => {
+    const setNumber = index + 1;
+    return { setNumber, dropSet: getDropSetPlan(exercise, setNumber), target: formatSetTargets(getSetTargets(exercise, setNumber)) };
+  }).filter(({ dropSet, target }) => !dropSet && Boolean(target));
 }
 
 export function getSetStructureError(exercise: ExerciseSets) {
@@ -123,6 +158,14 @@ export function getSetStructureError(exercise: ExerciseSets) {
   if (exercise.setMethod === "drop_set") {
     const sets = exercise.dropSets ?? [];
     if (!sets.length) return "Selecciona al menos una serie para el drop set.";
+    if (exercise.dropSetOrdinaryTargets) {
+      for (let setNumber = 1; setNumber <= count; setNumber++) {
+        if (getDropSetPlan(exercise, setNumber)) continue;
+        const { load, reps } = getSetTargets(exercise, setNumber);
+        if (hasSetValue(load) && readSetNumber(load) === null) return "Introduce una carga válida en la serie normal.";
+        if (hasSetValue(reps) && !readRepBounds(reps)) return "Introduce repeticiones enteras o un rango válido en la serie normal.";
+      }
+    }
     if (sets.some((set) => set.setNumber > count || set.setNumber < 1)) return "Quita el drop set de las series fuera del número indicado.";
     for (const { segments } of sets) {
       if (segments.length < 2) return "Añade al menos una reducción.";

@@ -5,13 +5,13 @@ import { formatDropSetCount, formatDropSetPlanList, formatSetTargets, getDropSeg
 
 const inputClass = "h-9 min-w-0 w-full rounded-md border border-line bg-panel/25 px-2 text-sm text-ink";
 
-export function DropSetExecution({ plan, recorded, elastic, canEdit, onChange, onNext }: {
+export function DropSetExecution({ plan, recorded, elastic, canEdit, onChange, next }: {
   plan: DropSetPlan;
   recorded?: DropSegmentResult[];
   canEdit: boolean;
   elastic: boolean;
   onChange: (segments: DropSegmentResult[]) => void;
-  onNext?: () => void;
+  next?: { label: string; onSelect: () => void };
 }) {
   const segments = readDropSegments(plan, recorded);
   const state = getDropSetState(segments);
@@ -69,7 +69,7 @@ export function DropSetExecution({ plan, recorded, elastic, canEdit, onChange, o
           </div>
         );
       })}
-      {(state === "completed" || state === "omitted") && onNext ? <button className="min-h-8 w-fit text-xs font-semibold text-moss" type="button" onClick={onNext}>Siguiente ejercicio del grupo</button> : null}
+      {(state === "completed" || state === "omitted") && next ? <button className="min-h-8 w-fit text-left text-xs font-semibold text-moss" type="button" onClick={next.onSelect}>{next.label}</button> : null}
     </div>
   );
 }

@@ -7,7 +7,8 @@ import { getExerciseById } from "@/lib/exercises";
 import { formatExerciseElasticResistance, getExerciseSelectionDisplay } from "@/lib/exercise-variant-options";
 import { formatBalanceExerciseConfiguration, normalizeBalanceExerciseConfiguration, type BalanceExerciseConfiguration } from "@/lib/exercise-balance-configuration";
 import type { ClusterConfig, SetMethod } from "@/lib/training-prescription";
-import { formatDropSetCount, formatDropSetPlanList, formatSetTargets, getPrescribedSetCount, getSetTargets, isProgressiveMethod, type SetStructure } from "@/lib/session-set-methods";
+import { getExerciseGroupRest } from "@/lib/session-rest-defaults";
+import { formatDropSetCount, formatDropSetPlanList, formatSetTargets, getDropSetCompanionTargets, getGeneralSetFieldVisibility, getPrescribedSetCount, getSetTargets, isProgressiveMethod, type SetStructure } from "@/lib/session-set-methods";
 import {
   getExerciseGroupMethodLabel,
   getExerciseGroupPosition,
@@ -172,15 +173,19 @@ export function AthleteSessionPlan({ exerciseGroups = [], exercises }: { exercis
                 const groupLabel = group ? getGroupLabel(exerciseGroups, group.id, group.sessionBlock, blockExercises) : "";
                 const groupPosition = group ? getExerciseGroupPosition(blockExercises, exercise) : null;
                 const effectiveRest = group
-                  ? (groupPosition === groupMembers.length ? group.restBetweenRounds : group.restBetweenExercises) ?? exerciseRest
+                  ? getExerciseGroupRest(group, groupPosition === groupMembers.length, exerciseRest)
                   : exerciseRest;
                 const rest = formatRest(effectiveRest);
                 const isFirstGroupMember = groupMembers[0] === exercise;
+                const groupRests = group && isFirstGroupMember ? [
+                  ["Entre ejercicios", getExerciseGroupRest(group, false)],
+                  ["Entre rondas", getExerciseGroupRest(group, true)]
+                ].filter(([, value]) => hasValue(value)).map(([label, value]) => `${label} · ${value === "00:00" ? "Sin pausa" : formatRest(value)}`).join(" · ") : "";
                 return (
                   <div className={group ? "rounded-xl border border-moss/20 bg-mint/20 p-2" : ""} key={exercise.id || `${getExerciseName(exercise)}-${index}`}>
                   {group && isFirstGroupMember ? <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-semibold">
                     <span className="uppercase tracking-wide text-moss">{groupLabel} · {getExerciseGroupMethodLabel(group.method, groupMembers.length)}</span>
-                    <span className="text-ink/50">{group.restBetweenExercises ? `Entre ejercicios · ${formatRest(group.restBetweenExercises)}` : ""}{group.restBetweenExercises && group.restBetweenRounds ? " · " : ""}{group.restBetweenRounds ? `Entre rondas · ${formatRest(group.restBetweenRounds)}` : ""}</span>
+                    {groupRests ? <span className="text-ink/50">{groupRests}</span> : null}
                   </div> : null}
                   <details className="group min-w-0 rounded-xl border border-line bg-white p-3 shadow-sm">
                     <summary className="cursor-pointer list-none pr-1 marker:hidden">
@@ -190,7 +195,7 @@ export function AthleteSessionPlan({ exerciseGroups = [], exercises }: { exercis
                           <p className="mt-1 text-xl font-bold tracking-tight text-ink">{getVolume(exercise)}</p>
                         </div>
                         <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold text-ink/65 sm:justify-end">
-                          {!isProgressiveMethod(method) && hasPositiveLoad(load) ? <span className="rounded-md bg-panel/55 px-2.5 py-1.5 text-ink">{load} kg</span> : null}
+                          {getGeneralSetFieldVisibility(method).load && hasPositiveLoad(load) ? <span className="rounded-md bg-panel/55 px-2.5 py-1.5 text-ink">{load} kg</span> : null}
                           {intensity ? <span className="rounded-md bg-panel/55 px-2.5 py-1.5">{intensity}</span> : null}
                           {rest ? <span className="rounded-md bg-panel/55 px-2.5 py-1.5">Descanso {rest}</span> : null}
                           {material ? <span className="rounded-md bg-panel/55 px-2.5 py-1.5">{material}</span> : null}
@@ -209,6 +214,9 @@ export function AthleteSessionPlan({ exerciseGroups = [], exercises }: { exercis
                             </div>
                           </div>
                         ) : null}
+                        {method === "drop_set" ? getDropSetCompanionTargets(exercise).map(({ setNumber, target }) => (
+                          <p key={`normal-${setNumber}`}>Serie {setNumber} · {target}</p>
+                        )) : null}
                         {method === "drop_set" ? exercise.dropSets?.filter(({ setNumber }) => setNumber <= getPrescribedSetCount(exercise)).map((set) => (
                           <div key={set.setNumber}>
                             <p className="font-semibold text-ink">Serie {set.setNumber} · Drop set · {formatDropSetCount(set.segments)}</p>

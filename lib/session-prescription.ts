@@ -1,8 +1,9 @@
 import type { SetMethod } from "./training-prescription";
+import type { SetStructure } from "./session-set-methods";
 
 export type SessionPrescriptionContext = "activation" | "main" | "complementary";
 
-export type ContextualPrescriptionDraft = {
+export type ContextualPrescriptionDraft = SetStructure & {
   setMethod?: SetMethod;
   exerciseId?: string;
   exerciseSearch?: string;
@@ -116,6 +117,11 @@ function hasIntensityValue(exercise: ContextualPrescriptionDraft) {
       return hasValue(exercise.targetVelocity);
     case "kg":
     case "external_load":
+      if (exercise.setMethod === "ascending" || exercise.setMethod === "descending") {
+        const hasSeriesLoad = exercise.plannedSetLoads?.slice(0, Number(exercise.sets)).some((load) =>
+          load !== undefined && load !== null && String(load).trim() !== "");
+        return Boolean(hasSeriesLoad) || (!exercise.seriesTargetsExplicit && hasValue(exercise.load));
+      }
       return hasValue(exercise.load);
     case "rir":
       return isPrescriptionIntensityValueValid(exercise.targetRir, 0, 6);
@@ -133,7 +139,7 @@ export function getContextualPrescriptionMissingFields(exercise: ContextualPresc
   if (!hasValue(exercise.exerciseId) && !hasValue(exercise.exerciseSearch)) missing.push("exercise");
   if (!hasValue(exercise.sets)) missing.push("sets");
   const structured = exercise.setMethod === "ascending" || exercise.setMethod === "descending" || exercise.setMethod === "drop_set";
-  if (!structured && !hasValue(exercise.reps)) missing.push("reps");
+  if (!structured && exercise.setMethod !== "cluster" && !hasValue(exercise.reps)) missing.push("reps");
   if (rules.requireRest && !hasValue(exercise.rest)) missing.push("rest");
   if (exercise.setMethod !== "drop_set" && exercise.sessionBlock !== "activation" && hasValue(exercise.intensityMethod) && !hasIntensityValue(exercise)) {
     missing.push("intensity");

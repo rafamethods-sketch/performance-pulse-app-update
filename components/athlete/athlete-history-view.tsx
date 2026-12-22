@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Activity, Bike, Dumbbell, History } from "lucide-react";
 import { calculateSessionLoad } from "@/lib/client-metrics";
 import { getSessionImpact, getSessionImpactStyle } from "@/lib/session-impact";
-import { formatDropSetCount, formatDropSetResult, formatExternalVolume, formatSetTargets, getExternalVolume, getPrescribedSetCount, getRecordedSetReps, getSetTargets, isCompletedSet, isProgressiveMethod, type SetRecord, type SetStructure } from "@/lib/session-set-methods";
+import { formatDropSetCount, formatDropSetResult, formatExternalVolume, formatSetTargets, getDropSetCompanionTargets, getExternalVolume, getPrescribedSetCount, getRecordedSetReps, getSetTargets, isCompletedSet, isProgressiveMethod, type SetRecord, type SetStructure } from "@/lib/session-set-methods";
 import { analyzeCardioDeviation, type CardioPlan, type CardioResult } from "@/lib/cardio-deviation";
 import { getCardioPrescriptionLines, hasSeparateCardioPhases, isLegacyActivation, isMixedSessionType, type MixedBlockOrder } from "@/lib/cardio-prescription";
 import { CardioPhaseSummary } from "@/components/shared/cardio-warmup-summary";
@@ -314,7 +314,8 @@ function getExerciseSummary(entry: ReviewSessionExercise | undefined, mode: "pla
   if (mode === "planned" && (entry.setMethod === "drop_set" || isProgressiveMethod(entry.setMethod))) {
     const sets = getPrescribedSetCount(entry);
     return entry.setMethod === "drop_set"
-      ? [`${sets} series`, ...(entry.dropSets ?? []).map((set) => `S${set.setNumber} · ${formatDropSetCount(set.segments)}`)].join(" · ")
+      ? [`${sets} series`, ...(entry.dropSets ?? []).map((set) => `S${set.setNumber} · ${formatDropSetCount(set.segments)}`),
+        ...getDropSetCompanionTargets(entry).map(({ setNumber, target }) => `S${setNumber} · ${target}`)].join(" · ")
       : Array.from({ length: sets }, (_, index) => {
         const target = formatSetTargets(getSetTargets(entry, index + 1));
         return target ? `S${index + 1} · ${target}` : `S${index + 1} · Sin objetivo específico`;

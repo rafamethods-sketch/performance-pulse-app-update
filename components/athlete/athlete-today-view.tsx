@@ -12,6 +12,7 @@ import {
   getExerciseGroupMethodLabel,
   getExerciseGroupPosition,
   getGroupLabel,
+  getNextGroupSet,
   type ExerciseGroup
 } from "@/lib/session-exercise-groups";
 import { SessionPlanVsActual } from "@/components/shared/session-plan-vs-actual";
@@ -66,8 +67,9 @@ type AthleteWellness = {
 };
 
 import { DropSetExecution } from "@/components/athlete/drop-set-execution";
-import { getDropSetPlan, getPrescribedSetCount, getRecordedSetReps, getSetTargets, hasSetValue, isCompletedSet, isOmittedDropSet, type DropSegmentResult, type SetStructure } from "@/lib/session-set-methods";
+import { getDropSetPlan, getGeneralSetFieldVisibility, getPrescribedSetCount, getRecordedSetReps, getSetTargets, hasSetValue, isCompletedSet, isOmittedDropSet, type DropSegmentResult, type SetStructure } from "@/lib/session-set-methods";
 import type { SetMethod } from "@/lib/training-prescription";
+import { getExerciseGroupRest } from "@/lib/session-rest-defaults";
 
 type AthleteSetDetail = {
   segments?: DropSegmentResult[];
@@ -451,7 +453,11 @@ function hasAthleteDisplayValue(value?: number | string | null) {
 
 function getAthleteExercisePrescription(exercise: AthleteExercise, plannedRestOverride?: number | string | null) {
   const targetRpe = exercise.plannedRpe ?? exercise.targetRpe;
-  const volume = hasAthleteDisplayValue(exercise.plannedSets) && hasAthleteDisplayValue(exercise.plannedReps)
+  const general = getGeneralSetFieldVisibility(exercise.setMethod);
+  const cluster = exercise.clusterConfig?.repsPerMiniSet?.filter(hasAthleteDisplayValue);
+  const volume = !general.reps
+    ? exercise.setMethod === "cluster" && cluster?.length ? `${getPrescribedSetCount(exercise)} × (${cluster.join("+")})` : `${getPrescribedSetCount(exercise)} series`
+    : hasAthleteDisplayValue(exercise.plannedSets) && hasAthleteDisplayValue(exercise.plannedReps)
     ? `${exercise.plannedSets}x${exercise.plannedReps}`
     : [
         hasAthleteDisplayValue(exercise.plannedSets) ? `${exercise.plannedSets} series` : "",
@@ -468,7 +474,7 @@ function getAthleteExercisePrescription(exercise: AthleteExercise, plannedRestOv
       : hasAthleteDisplayValue(exercise.plannedRir ?? exercise.targetRir) ? `RIR ${exercise.plannedRir ?? exercise.targetRir}`
       : hasAthleteDisplayValue(exercise.percent1RM) ? `${exercise.percent1RM}% 1RM`
       : "";
-  const load = hasAthleteDisplayValue(exercise.plannedLoad) ? `${exercise.plannedLoad} kg` : "";
+  const load = general.load && hasAthleteDisplayValue(exercise.plannedLoad) ? `${exercise.plannedLoad} kg` : "";
   const restValue = formatAthleteRestDuration(plannedRestOverride ?? exercise.plannedRest ?? exercise.rest);
   const rest = restValue ? restValue : "";
 
@@ -1290,8 +1296,9 @@ export function AthleteTodayView<TClient extends AthleteClient>({
                           const explicitGroupPosition = explicitGroup ? getExerciseGroupPosition(performedExercises, exercise) : null;
                           const explicitGroupMembers = explicitGroup ? performedExercises.filter((candidate) => candidate.exerciseGroupId === explicitGroup.id) : [];
                           const plannedRestOverride = explicitGroup
-                            ? (explicitGroupPosition === explicitGroupMembers.length ? explicitGroup.restBetweenRounds : explicitGroup.restBetweenExercises)
+                            ? getExerciseGroupRest(explicitGroup, explicitGroupPosition === explicitGroupMembers.length)
                             : undefined;
+                          const pendingRounds = explicitGroupMembers.map(getPendingGroupSets);
                           const groupMethodLabel = explicitGroup && explicitGroupPosition === 1
                             ? getExerciseGroupMethodLabel(explicitGroup.method, explicitGroupMembers.length)
                             : undefined;
@@ -1306,10 +1313,19 @@ export function AthleteTodayView<TClient extends AthleteClient>({
                             groupMethodLabel={groupMethodLabel}
                             navigationLabel={explicitGroup && explicitGroupPosition ? `${explicitGroupLabel}${explicitGroupPosition}` : undefined}
                             plannedRestOverride={plannedRestOverride}
-                            onNextGroupedSet={explicitGroupPosition && explicitGroupPosition < explicitGroupMembers.length ? () => {
-                              const nextExercise = explicitGroupMembers[explicitGroupPosition];
+                            getGroupTransition={explicitGroup && explicitGroupPosition ? (setNumber) => {
+                              const next = getNextGroupSet(pendingRounds, explicitGroupPosition - 1, setNumber);
+                              if (!next) return;
+                              const nextExercise = explicitGroupMembers[next.memberIndex];
                               const nextIndex = performedExercises.indexOf(nextExercise);
-                              setOpenExerciseKey(getAthleteExerciseUiKey(nextExercise, nextIndex));
+                              const restReference = next.betweenRounds ? explicitGroupMembers.at(-1) : exercise;
+                              const rest = getExerciseGroupRest(explicitGroup, next.betweenRounds, restReference?.plannedRest ?? restReference?.rest);
+                              const pause = rest === "00:00" ? "Sin pausa" : rest != null && rest !== "" ? `Descanso ${formatAthleteRestDuration(rest)}` : "";
+                              const target = next.betweenRounds ? `Ronda ${next.setNumber} · ${explicitGroupLabel}${next.memberIndex + 1}` : `Siguiente ejercicio · ${explicitGroupLabel}${next.memberIndex + 1}`;
+                              return {
+                                label: [target, pause].filter(Boolean).join(" · "),
+                                onSelect: () => setOpenExerciseKey(getAthleteExerciseUiKey(nextExercise, nextIndex))
+                              };
                             } : undefined}
                             onFinish={() => finishExercise(index)}
                             onOpen={() => setOpenExerciseKey((current) => current === exerciseKey ? null : exerciseKey)}
@@ -1763,6 +1779,15 @@ function getFinalizePlannedSetCount(exercise: AthleteExercise) {
   return getPrescribedSetCount(exercise);
 }
 
+function getPendingGroupSets(exercise: AthleteExercise) {
+  if (getSessionExerciseExecutionMode(exercise) === "completion_only") return exercise.completion?.completed ? [] : [1];
+  const resolved = new Set(exercise.omittedSetNumbers ?? []);
+  for (const { detail, setNumber } of resolveSessionSetNumbers(exercise.setDetails)) {
+    if (isCompletedSet(detail) || isOmittedDropSet(detail)) resolved.add(setNumber);
+  }
+  return Array.from({ length: getPrescribedSetCount(exercise) }, (_, index) => index + 1).filter((setNumber) => !resolved.has(setNumber));
+}
+
 function getFinalizeRecordedSetCount(exercise: AthleteExercise) {
   if (getSessionExerciseExecutionMode(exercise) === "completion_only") return 0;
   return (exercise.setDetails ?? []).filter(isCompletedSet).length;
@@ -2173,7 +2198,7 @@ function getUpdatedExerciseFromSetDetails(exercise: AthleteExercise, setDetails:
   return updates;
 }
 
-function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLabel, isFinished, isOpen, navigationLabel, plannedRestOverride, onFinish, onNextGroupedSet, onOpen, onToggleCompletion, onUpdate, onUpdateExecution }: {
+function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLabel, isFinished, isOpen, navigationLabel, plannedRestOverride, onFinish, getGroupTransition, onOpen, onToggleCompletion, onUpdate, onUpdateExecution }: {
   exercise: AthleteExercise;
   prescribedOptions: AthleteExercise;
   index: number;
@@ -2183,7 +2208,7 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
   navigationLabel?: string;
   plannedRestOverride?: number | string | null;
   onFinish: () => void;
-  onNextGroupedSet?: () => void;
+  getGroupTransition?: (setNumber: number) => { label: string; onSelect: () => void } | undefined;
   onOpen: () => void;
   onToggleCompletion: (index: number, completed: boolean) => void;
   onUpdate: (index: number, updates: Partial<AthleteExercise>) => void;
@@ -2433,6 +2458,7 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
           const actual = getSessionSetByNumber(setDetails, setNumber);
           const omitted = setNumber <= plannedSetCount && omittedSetNumbers.includes(setNumber);
           const extra = setNumber > plannedSetCount;
+          const transition = !extra && (isCompletedSet(actual) || isOmittedDropSet(actual)) ? getGroupTransition?.(setNumber) : undefined;
           const dropPlan = getDropSetPlan(exercise, setNumber) ?? (actual?.segments?.length ? {
             setNumber, segments: actual.segments.map(({ id }) => ({ id }))
           } : undefined);
@@ -2444,7 +2470,7 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
               elastic={hasElasticMaterial}
               canEdit={Boolean(actual) || setNumber === nextActionableSetNumber}
               onChange={(segments) => upsertSet({ setNumber, segments })}
-              onNext={onNextGroupedSet}
+              next={transition}
             />
           );
           const isEditing = editingSetNumber === setNumber;
@@ -2463,6 +2489,7 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
                   <button aria-label={extra ? "Eliminar serie adicional" : "No realizar esta serie ni las siguientes"} className={`grid h-11 w-11 place-items-center rounded-md text-base disabled:cursor-not-allowed disabled:opacity-35 ${omitted ? "bg-clay/10 text-clay" : "text-ink/50 hover:bg-panel"}`} disabled={!extra && !actual && setNumber !== nextPendingSetNumber} onClick={() => extra ? deleteExtraSet(setNumber) : omitSet(setNumber)} title={extra ? "Eliminar serie adicional" : "No realizar esta serie ni las siguientes"} type="button">×</button>
                 </div> : null}
               </div>
+              {!isEditing && transition ? <button className="min-h-8 px-3 text-left text-xs font-semibold text-moss" onClick={transition.onSelect} type="button">{transition.label}</button> : null}
               {actual && !extra && !equalToPlan ? <p className="-mt-1 px-2.5 pb-2 pl-[3.125rem] text-xs text-ink/45">Plan · {getPlannedReference(setNumber)}</p> : null}
               {isEditing ? (
                 <div className="border-t border-line bg-panel/20 px-3 py-3">

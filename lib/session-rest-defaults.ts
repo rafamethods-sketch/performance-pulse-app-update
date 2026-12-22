@@ -1,3 +1,5 @@
+import type { ExerciseGroup, ExerciseGroupMethod } from "./session-exercise-groups";
+
 export type SessionRestSource = "default" | "custom" | "legacy";
 
 type ResolveSessionRestInput = {
@@ -21,7 +23,7 @@ export function resolveSessionRest({ customRest, defaultRest, existingRest }: Re
   return existingRest ?? "";
 }
 
-export function getExerciseGroupRestDefaults(memberRests: readonly (string | null | undefined)[]): GroupRestDefaults {
+export function getExerciseGroupRestDefaults(memberRests: readonly (string | null | undefined)[], method?: ExerciseGroupMethod): GroupRestDefaults {
   if (memberRests.length < 2) return {};
 
   const restBetweenExercises = memberRests
@@ -30,9 +32,15 @@ export function getExerciseGroupRestDefaults(memberRests: readonly (string | nul
   const finalExerciseRest = memberRests.at(-1);
 
   return {
-    restBetweenExercises: hasConfiguredRest(restBetweenExercises) ? restBetweenExercises : undefined,
+    restBetweenExercises: method === "superset" ? "00:00" : hasConfiguredRest(restBetweenExercises) ? restBetweenExercises : undefined,
     restBetweenRounds: hasConfiguredRest(finalExerciseRest) ? finalExerciseRest : undefined
   };
+}
+
+export function getExerciseGroupRest(group: ExerciseGroup, betweenRounds: boolean, fallback?: string | number | null) {
+  const rest = betweenRounds ? group.restBetweenRounds : group.restBetweenExercises;
+  if (hasConfiguredRest(rest)) return rest;
+  return !betweenRounds && group.method === "superset" ? "00:00" : fallback;
 }
 
 export function getContextualExerciseRest(rest: string, source: SessionRestSource | undefined, recommendation: string) {
@@ -41,12 +49,13 @@ export function getContextualExerciseRest(rest: string, source: SessionRestSourc
 }
 
 export function refreshAutomaticGroupRests<T extends {
+  method?: ExerciseGroupMethod;
   restBetweenExercises?: string;
   restBetweenExercisesSource?: "default" | "custom";
   restBetweenRounds?: string;
   restBetweenRoundsSource?: "default" | "custom";
 }>(group: T, memberRests: readonly (string | null | undefined)[]) {
-  const defaults = getExerciseGroupRestDefaults(memberRests);
+  const defaults = getExerciseGroupRestDefaults(memberRests, group.method);
   const usesDefault = (value: string | undefined, source: "default" | "custom" | undefined) =>
     source === "default" || (source === undefined && !hasConfiguredRest(value));
   return {

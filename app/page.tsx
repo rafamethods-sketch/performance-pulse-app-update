@@ -55,7 +55,8 @@ import { ResistanceMethodsView } from "@/components/coach/resistance-methods-vie
 import { RepetitionSpectrum } from "@/components/shared/repetition-spectrum";
 import { AthleteSessionPlan } from "@/components/shared/athlete-session-plan";
 import { SetMethodFields } from "@/components/coach/set-method-fields";
-import { formatDropSetCount, formatDropSetResult, formatExternalVolume, formatSetTargets, getExternalVolume, getPrescribedRepsBounds, getPrescribedSetCount, getRecordedSetReps, getSetStructureError, getSetTargets, isCompletedSet, isProgressiveMethod, type SetRecord, type SetStructure } from "@/lib/session-set-methods";
+import { ExerciseGroupMethodSelect } from "@/components/coach/exercise-group-method-select";
+import { formatDropSetCount, formatDropSetResult, formatExternalVolume, formatSetTargets, getDropSetCompanionTargets, getExternalVolume, getGeneralSetFieldVisibility, getPrescribedRepsBounds, getPrescribedSetCount, getRecordedSetReps, getSetStructureError, getSetTargets, isCompletedSet, isProgressiveMethod, type SetRecord, type SetStructure } from "@/lib/session-set-methods";
 import { AthleteObservation, AthleteSessionObservations } from "@/components/shared/athlete-exercise-options";
 import { ExerciseTempoEditor } from "@/components/shared/exercise-tempo-editor";
 import { getSessionPlanVsActualProgress, SessionPlanVsActual, type SessionComparisonBlock } from "@/components/shared/session-plan-vs-actual";
@@ -13460,7 +13461,9 @@ function CoachTrainingPlanner({
         plannedSetReps: exercise.plannedSetReps,
         plannedSetLoads: exercise.plannedSetLoads,
         progressionVariable: exercise.progressionVariable,
+        seriesTargetsExplicit: exercise.seriesTargetsExplicit,
         dropSets: exercise.dropSets,
+        dropSetOrdinaryTargets: exercise.dropSetOrdinaryTargets,
         setMethod: exercise.setMethod ?? undefined,
         clusterConfig: exercise.clusterConfig ?? undefined,
         clusterRepsDraft: (exercise.clusterConfig?.repsPerMiniSet ?? []).join("+"),
@@ -13562,15 +13565,15 @@ function CoachTrainingPlanner({
   ) => {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
 
-    const fieldOrder = ["sets", "reps", "load", "rest", "intensity"];
-    const currentIndex = fieldOrder.indexOf(currentField);
-    const nextIndex = event.key === "ArrowRight" ? currentIndex + 1 : currentIndex - 1;
-    if (currentIndex === -1 || nextIndex < 0 || nextIndex >= fieldOrder.length) return;
+    const fields = ["sets", "reps", "load", "rest", "intensity"]
+      .map((field) => document.querySelector<HTMLElement>(`[data-planner-field="${exerciseId}-${field}"]`))
+      .filter((field) => field !== null);
+    const currentIndex = fields.findIndex((field) => field.dataset.plannerField === `${exerciseId}-${currentField}`);
+    const target = fields[currentIndex + (event.key === "ArrowRight" ? 1 : -1)];
+    if (currentIndex < 0 || !target) return;
 
     event.preventDefault();
-    document
-      .querySelector<HTMLElement>(`[data-planner-field="${exerciseId}-${fieldOrder[nextIndex]}"]`)
-      ?.focus();
+    target.focus();
   };
   const addStrengthExercise = (sessionBlock: SessionExerciseBlock) => {
     const block: StrengthSessionBlock = sessionBlock === "complementary" ? "auxiliary" : sessionBlock;
@@ -13753,7 +13756,7 @@ function CoachTrainingPlanner({
     const method = groupMethodByBlock[sessionBlock] ?? "series";
     if (!isExerciseGroupCardinalityValid(method, selectedIds.length)) return;
     const selectedExercises = strengthExercises.filter((exercise) => selectedIds.includes(exercise.id));
-    const restDefaults = getExerciseGroupRestDefaults(selectedExercises.map((exercise) => exercise.rest));
+    const restDefaults = getExerciseGroupRestDefaults(selectedExercises.map((exercise) => exercise.rest), method);
     const group: ExerciseGroup = {
       id: `exercise-group-${Date.now()}`,
       method,
@@ -13773,13 +13776,15 @@ function CoachTrainingPlanner({
   const updateExerciseGroup = (groupId: string, updates: Partial<ExerciseGroup>) => {
     setExerciseGroups((current) => current.map((group) => {
       if (group.id !== groupId) return group;
-      if (updates.method && !isExerciseGroupCardinalityValid(updates.method, getExercisesForGroup(strengthExercises, groupId).length)) return group;
-      return { ...group, ...updates };
+      if (!updates.method || updates.method === group.method) return { ...group, ...updates };
+      const members = getExercisesForGroup(strengthExercises, groupId);
+      if (!isExerciseGroupCardinalityValid(updates.method, members.length)) return group;
+      return refreshAutomaticGroupRests({ ...group, ...updates }, members.map(({ rest }) => rest));
     }));
   };
   const restoreExerciseGroupRestDefaults = (groupId: string) => {
     const members = getExercisesForGroup(strengthExercises, groupId);
-    const defaults = getExerciseGroupRestDefaults(members.map((exercise) => exercise.rest));
+    const defaults = getExerciseGroupRestDefaults(members.map((exercise) => exercise.rest), exerciseGroups.find(({ id }) => id === groupId)?.method);
     updateExerciseGroup(groupId, {
       restBetweenExercises: defaults.restBetweenExercises,
       restBetweenExercisesSource: defaults.restBetweenExercises ? "default" : undefined,
@@ -13887,7 +13892,9 @@ function CoachTrainingPlanner({
     plannedSetReps: exercise.plannedSetReps,
     plannedSetLoads: exercise.plannedSetLoads,
     progressionVariable: exercise.progressionVariable,
+    seriesTargetsExplicit: exercise.seriesTargetsExplicit,
     dropSets: exercise.dropSets,
+    dropSetOrdinaryTargets: exercise.dropSetOrdinaryTargets,
     setMethod: exercise.setMethod,
     clusterConfig: exercise.clusterConfig,
     tempo: exercise.tempo,
@@ -14035,7 +14042,9 @@ function CoachTrainingPlanner({
       plannedSetReps: exercise.plannedSetReps ? Array.from(exercise.plannedSetReps, (value) => value ?? null) : undefined,
       plannedSetLoads: exercise.plannedSetLoads ? Array.from(exercise.plannedSetLoads, (value) => value ?? null) : undefined,
       progressionVariable: exercise.progressionVariable,
+      seriesTargetsExplicit: exercise.seriesTargetsExplicit,
       dropSets: exercise.dropSets,
+      dropSetOrdinaryTargets: exercise.dropSetOrdinaryTargets,
       setMethod: exercise.setMethod,
       clusterConfig: exercise.clusterConfig ? {
         intraClusterRestSeconds: Number(exercise.clusterConfig.intraClusterRestSeconds) || undefined,
@@ -14221,7 +14230,10 @@ function CoachTrainingPlanner({
     const sequence = isProgressiveMethod(method) ? Array.from({ length: getPrescribedSetCount(exercise) }, (_, index) =>
       formatSetTargets(getSetTargets(exercise, index + 1)) || "—") : [];
     const clusterReps = (exercise.clusterConfig?.repsPerMiniSet ?? []).map(String).filter((value) => value.trim());
-    const volume = method === "cluster" && clusterReps.length > 0
+    const normalSeries = method === "drop_set" ? getDropSetCompanionTargets(exercise)
+      .map(({ setNumber, target }) => `S${setNumber} · ${target}`) : [];
+    const volume = method === "drop_set" ? [`${getPrescribedSetCount(exercise)} series`, ...normalSeries].join(" · ")
+      : method === "cluster" && clusterReps.length > 0
       ? `${exercise.sets || "—"} × (${clusterReps.join("+")})`
       : (method === "ascending" || method === "descending") && sequence.length > 0
         ? `${exercise.sets || sequence.length} series · ${sequence.join(" → ")}`
@@ -14303,11 +14315,7 @@ function CoachTrainingPlanner({
             </label>)}
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <select className="h-8 rounded-md border border-line bg-panel/35 px-2 text-xs font-semibold text-ink" onChange={(event) => setGroupMethodByBlock((current) => ({ ...current, [sessionBlock]: event.target.value as ExerciseGroupMethod }))} value={groupPickerMethod}>
-              <option value="series">Agrupación normal · {groupSelection.length >= 2 ? getExerciseGroupMethodLabel("series", groupSelection.length) : "automática"}</option>
-              <option value="alternating">Alternado</option>
-              <option disabled={groupSelection.length !== 2} value="contrast">Contraste</option>
-            </select>
+            <ExerciseGroupMethodSelect count={groupSelection.length} method={groupPickerMethod} onChange={(method) => setGroupMethodByBlock((current) => ({ ...current, [sessionBlock]: method }))} />
             <button className="rounded-md bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40" disabled={!isExerciseGroupCardinalityValid(groupPickerMethod, groupSelection.length)} onClick={() => createExerciseGroup(sessionBlock)} type="button">Crear grupo</button>
             <button className="rounded-md border border-line px-3 py-1.5 text-xs font-semibold text-ink/60" onClick={() => setGroupPickerBlock(null)} type="button">Cancelar</button>
             {!isExerciseGroupCardinalityValid(groupPickerMethod, groupSelection.length) && groupSelection.length >= 2 ? <p className="basis-full text-xs font-semibold text-coral">{groupPickerMethod === "contrast" ? "Contraste requiere exactamente dos ejercicios." : "La selección no es compatible con este método."}</p> : null}
@@ -14357,6 +14365,7 @@ function CoachTrainingPlanner({
             const isExpanded = expandedStrengthExerciseId === exercise.id;
             const exerciseSummary = getExerciseSummaryLine(exercise);
             const prescriptionRules = getContextualPrescriptionRules(exercise.sessionBlock);
+            const generalFields = getGeneralSetFieldVisibility(exercise.setMethod);
             const exerciseRecommendation = getExerciseRecommendation(exercise.sessionBlock, exercise.prescriptionRole, exercise.prescriptionBlockId);
             const isPrescriptionComplete = isContextualPrescriptionComplete(exercise);
             const sourceLabel = exercise.prescriptionSource === "default" ? "Default del mesociclo" : exercise.prescriptionSource === "custom" ? "Personalizado" : "Legacy";
@@ -14372,12 +14381,7 @@ function CoachTrainingPlanner({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold uppercase tracking-wide text-moss">{groupLabel} · {getExerciseGroupMethodLabel(group.method, groupMembers.length)}</p>
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  <select className="h-8 rounded-md border border-line bg-panel/35 px-2 text-xs font-semibold text-ink" onChange={(event) => updateExerciseGroup(group.id, { method: event.target.value as ExerciseGroupMethod })} value={group.method}>
-                    {group.method === "superset" || group.method === "circuit" ? <option value={group.method}>{getExerciseGroupMethodLabel(group.method, groupMembers.length)} · histórico</option> : null}
-                    <option value="series">Agrupación normal · {getExerciseGroupMethodLabel("series", groupMembers.length)}</option>
-                    <option value="alternating">Alternado</option>
-                    <option disabled={groupMembers.length !== 2} value="contrast">Contraste</option>
-                  </select>
+                  <ExerciseGroupMethodSelect count={groupMembers.length} method={group.method} onChange={(method) => updateExerciseGroup(group.id, { method })} />
                   <button className="text-xs font-semibold text-steel" onClick={() => restoreExerciseGroupRestDefaults(group.id)} type="button">Restaurar descansos</button>
                   <button className="text-xs font-semibold text-clay" onClick={() => removeExerciseGroup(group.id)} type="button">Desagrupar</button>
                 </div>
@@ -14538,7 +14542,7 @@ function CoachTrainingPlanner({
               ) : null}
               <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
                 {prescriptionRules.showAdvancedByDefault ? <label className="space-y-1 text-xs font-semibold text-ink/55">
-                  Método
+                  Control de intensidad
                   <select
                     className="h-10 w-full rounded-md border border-line bg-panel/35 px-2 text-sm font-semibold text-ink outline-none focus:border-moss"
                     onChange={(event) =>
@@ -14546,7 +14550,7 @@ function CoachTrainingPlanner({
                     }
                     value={exercise.intensityMethod ?? ""}
                   >
-                    <option value="">Sin método</option>
+                    <option value="">Sin objetivo de intensidad</option>
                     {strengthIntensityMethodOptions.filter((option) => exercise.prescriptionMode === "custom" || option.value === "rir" || option.value === "rpe").map((option) => (
                       <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
@@ -14564,7 +14568,7 @@ function CoachTrainingPlanner({
                     value={exercise.sets}
                   />
                 </label>
-                <label className="space-y-1 text-xs font-semibold text-ink/55">
+                {generalFields.reps ? <label className="space-y-1 text-xs font-semibold text-ink/55">
                   Reps
                   <input
                     className="h-10 w-full rounded-md border border-line bg-panel/35 px-3 text-sm font-semibold text-ink outline-none focus:border-moss"
@@ -14575,8 +14579,8 @@ function CoachTrainingPlanner({
                     type="text"
                     value={exercise.reps}
                   />
-                </label>
-                {prescriptionRules.showAdvancedByDefault ? <>{(!hasElasticMaterial || exercise.load || ["kg", "external_load"].includes(effectiveIntensityMethod)) ? <label className="space-y-1 text-xs font-semibold text-ink/55">
+                </label> : null}
+                {prescriptionRules.showAdvancedByDefault ? <>{generalFields.load && (!hasElasticMaterial || exercise.load || ["kg", "external_load"].includes(effectiveIntensityMethod)) ? <label className="space-y-1 text-xs font-semibold text-ink/55">
                   {hasElasticMaterial ? "Carga adicional" : "Carga"}
                   <div className="flex h-10 overflow-hidden rounded-md border border-line bg-panel/35 focus-within:border-moss">
                     <input
@@ -14672,7 +14676,7 @@ function CoachTrainingPlanner({
               {exercise.prescriptionMode === "custom" ? <section className="mt-3 border-t border-line pt-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-ink/60">Estructura de series</p>
-                  {exercise.reps ? (
+                  {generalFields.reps && exercise.reps ? (
                     <details className="group min-w-0">
                       <summary className="cursor-pointer list-none text-xs font-semibold text-steel">{exercise.reps} reps · Ver perfil</summary>
                       <div className="mt-2"><RepetitionSpectrum reps={exercise.reps} /></div>
@@ -15824,7 +15828,8 @@ function getCompactSetLabel(entry?: ReviewSessionExercise, source: "planned" | "
   if (!entry) return "Sin datos";
 
   if (source === "planned" && entry.setMethod === "drop_set") {
-    return [`${getPrescribedSetCount(entry)} series`, ...(entry.dropSets ?? []).map((set) => `S${set.setNumber} · ${formatDropSetCount(set.segments)}`)].join(" · ");
+    return [`${getPrescribedSetCount(entry)} series`, ...(entry.dropSets ?? []).map((set) => `S${set.setNumber} · ${formatDropSetCount(set.segments)}`),
+      ...getDropSetCompanionTargets(entry).map(({ setNumber, target }) => `S${setNumber} · ${target}`)].join(" · ");
   }
   if (source === "planned" && isProgressiveMethod(entry.setMethod)) {
     return Array.from({ length: getPrescribedSetCount(entry) }, (_, index) =>
