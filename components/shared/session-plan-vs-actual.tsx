@@ -4,6 +4,7 @@ import { formatExerciseTempo, type ExerciseTempo } from "@/lib/exercise-tempo";
 import { getExerciseById } from "@/lib/exercises";
 import { formatBalanceExerciseConfiguration, type BalanceExerciseConfiguration } from "@/lib/exercise-balance-configuration";
 import type { ClusterConfig, SetMethod } from "@/lib/training-prescription";
+import { formatDropSetCount, formatDropSetPlanList, formatDropSetResult, formatExternalVolume, getDropSetPlan, getExternalVolume, getPrescribedSetCount, getSetTargets, isCompletedSet, isOmittedDropSet, type SetRecord, type SetStructure } from "@/lib/session-set-methods";
 import {
   getSessionSetByNumber,
   getSessionExerciseExecutionMode,
@@ -13,17 +14,10 @@ import {
   type SessionExerciseExecutionMode
 } from "@/lib/session-execution";
 
-type SessionSetDetail = {
-  load?: number | string | null;
-  percent1RM?: number | string | null;
-  reps?: number | string | null;
-  rir?: number | string | null;
-  rpe?: number | string | null;
-  setNumber?: number;
-  velocity?: number | string | null;
-};
+type SessionSetDetail = SetRecord;
 
-export type SessionComparisonExercise = {
+export type SessionComparisonExercise = SetStructure & {
+  selectedEquipment?: string | null;
   balanceConfiguration?: BalanceExerciseConfiguration | null;
   block?: string | null;
   clusterConfig?: ClusterConfig | null;
@@ -42,7 +36,6 @@ export type SessionComparisonExercise = {
   plannedRest?: number | string | null;
   plannedRir?: number | string | null;
   plannedRpe?: number | string | null;
-  plannedSetReps?: Array<number | string> | null;
   plannedSets?: number | string | null;
   reps?: number | string | null;
   section?: string | null;
@@ -127,30 +120,15 @@ function getExerciseName(exercise?: SessionComparisonExercise) {
   return exercise.exerciseName || exercise.name || getExerciseById(exercise.exerciseId || "")?.name || "Ejercicio sin especificar";
 }
 
-function isRecordedSet(detail?: SessionSetDetail) {
-  if (!detail) return false;
-  return [detail.load, detail.reps, detail.rir, detail.rpe, detail.percent1RM, detail.velocity].some(hasValue);
-}
-
-function readSetCount(exercise?: SessionComparisonExercise) {
-  const raw = exercise?.plannedSets ?? exercise?.sets;
-  const parsed = Number(`${raw ?? ""}`.trim().replace(",", "."));
-  return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : 0;
-}
-
-function getPlannedSetCount(exercise?: SessionComparisonExercise) {
-  const sequenceCount = exercise?.plannedSetReps?.filter(hasValue).length ?? 0;
-  return Math.max(readSetCount(exercise), sequenceCount);
-}
+const isRecordedSet = isCompletedSet;
+const getPlannedSetCount = getPrescribedSetCount;
 
 function getPlannedReps(exercise: SessionComparisonExercise | undefined, setIndex: number) {
-  const sequenceValue = exercise?.plannedSetReps?.[setIndex];
-  if (hasValue(sequenceValue)) return formatValue(sequenceValue);
   if (exercise?.setMethod === "cluster") {
     const cluster = exercise.clusterConfig?.repsPerMiniSet?.filter(hasValue) ?? [];
     if (cluster.length > 0) return cluster.map(formatValue).join("+");
   }
-  return formatValue(exercise?.plannedReps ?? exercise?.reps);
+  return formatValue(getSetTargets(exercise, setIndex + 1).reps);
 }
 
 function getSetIntensityLabel(exercise: SessionComparisonExercise | undefined, detail?: SessionSetDetail) {
@@ -171,13 +149,16 @@ function getSetIntensityLabel(exercise: SessionComparisonExercise | undefined, d
 
 function formatPlannedSet(exercise: SessionComparisonExercise | undefined, setIndex: number) {
   if (!exercise) return "—";
-  const load = exercise.plannedLoad ?? exercise.load;
+  const dropSet = getDropSetPlan(exercise, setIndex + 1);
+  if (dropSet) return `Drop set · ${formatDropSetCount(dropSet.segments)} · ${formatDropSetPlanList(dropSet.segments).join(" / ")}`;
+  const { load } = getSetTargets(exercise, setIndex + 1);
   const reps = getPlannedReps(exercise, setIndex);
   const effort = getSetIntensityLabel(exercise);
   return [hasPositiveLoad(load) ? `${formatValue(load)} kg` : "", reps ? `${reps} reps` : "", effort].filter(Boolean).join(" × ").replace(" × R", " · R") || "—";
 }
 
 function formatActualSet(exercise: SessionComparisonExercise | undefined, detail?: SessionSetDetail) {
+  if (detail?.segments?.length) return formatDropSetResult(detail);
   if (!isRecordedSet(detail)) return "—";
   const load = detail?.load;
   const reps = formatValue(detail?.reps);
@@ -199,6 +180,7 @@ function getMethodLabel(method?: SetMethod | null) {
   if (method === "ascending") return "Ascendente";
   if (method === "descending") return "Descendente";
   if (method === "cluster") return "Cluster";
+  if (method === "drop_set") return "Drop set";
   return "";
 }
 
@@ -266,10 +248,13 @@ export function SessionPlanVsActual({
                   const highestActualSetNumber = actualSets.reduce((highest, entry) => Math.max(highest, entry.setNumber), 0);
                   const totalSets = Math.max(plannedSetCount, highestActualSetNumber);
                   const plannedCompletedCount = actualSets.filter((entry) => entry.setNumber <= plannedSetCount && isRecordedSet(entry.detail)).length;
-                  const omittedCount = (row.performed?.omittedSetNumbers ?? []).filter((setNumber) => setNumber <= plannedSetCount).length;
+                  const omittedNumbers = new Set(row.performed?.omittedSetNumbers ?? []);
+                  actualSets.forEach(({ detail, setNumber }) => { if (isOmittedDropSet(detail)) omittedNumbers.add(setNumber); });
+                  const omittedCount = [...omittedNumbers].filter((setNumber) => setNumber <= plannedSetCount).length;
                   const additionalCount = actualSets.filter((entry) => entry.setNumber > plannedSetCount && isRecordedSet(entry.detail)).length;
                   const method = getMethodLabel(reference?.setMethod);
                   const tempo = formatExerciseTempo(reference?.tempo);
+                  const volume = row.performed ? formatExternalVolume(getExternalVolume(row.performed)) : "";
                   if (completionOnly) {
                     const completed = row.performed?.completion?.completed === true;
                     return (
@@ -314,6 +299,7 @@ export function SessionPlanVsActual({
                           );
                         })}
                       </div>
+                      {volume ? <p className="mt-2 text-xs font-semibold text-ink/60">{volume}</p> : null}
                       {row.performed?.exerciseEffort ? <p className="mt-3 text-sm font-semibold text-ink">{row.performed.exerciseEffort.type.toUpperCase()} del ejercicio: {row.performed.exerciseEffort.value}</p> : null}
                       {reference?.setMethod === "cluster" ? <p className="mt-3 text-xs text-ink/45">La ejecución corresponde a la serie externa; los mini-bloques no se registran por separado.</p> : null}
                       </div>

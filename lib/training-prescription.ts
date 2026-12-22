@@ -1,4 +1,4 @@
-export type SetMethod = "straight" | "ascending" | "descending" | "cluster";
+export type SetMethod = "straight" | "ascending" | "descending" | "cluster" | "drop_set";
 
 export type ClusterConfig = {
   intraClusterRestSeconds?: number | string | null;

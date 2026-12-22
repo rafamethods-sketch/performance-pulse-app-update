@@ -11,6 +11,8 @@ export type MuscleFatigueResult = {
   score: number;
 };
 
+import { getRecordedSetReps, type SetRecord } from "./session-set-methods";
+
 export type MuscleFatigueExercise = {
   actualRpe?: number | string | null;
   exerciseId?: string | null;
@@ -22,10 +24,7 @@ export type MuscleFatigueExercise = {
   reps?: number | string | null;
   rpe?: number | string | null;
   sets?: number | string | null;
-  setDetails?: Array<{
-    reps?: number | string | null;
-    setNumber: number;
-  }>;
+  setDetails?: SetRecord[];
 };
 
 export type MuscleFatigueSession = {
@@ -94,7 +93,7 @@ function getExerciseRpe(exercise: MuscleFatigueExercise, session: MuscleFatigueS
 }
 
 function getSetDetailsRepSum(exercise: MuscleFatigueExercise) {
-  return (exercise.setDetails ?? []).reduce((total, detail) => total + parsePositiveNumber(detail.reps), 0);
+  return (exercise.setDetails ?? []).reduce((total, detail) => total + (getRecordedSetReps(detail) ?? 0), 0);
 }
 
 function getMuscleLevel(relative: number): MuscleFatigueLevel {

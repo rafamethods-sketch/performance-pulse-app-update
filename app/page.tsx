@@ -54,6 +54,8 @@ import { CoachTodayView } from "@/components/coach/coach-today-view";
 import { ResistanceMethodsView } from "@/components/coach/resistance-methods-view";
 import { RepetitionSpectrum } from "@/components/shared/repetition-spectrum";
 import { AthleteSessionPlan } from "@/components/shared/athlete-session-plan";
+import { SetMethodFields } from "@/components/coach/set-method-fields";
+import { formatDropSetCount, formatDropSetResult, formatExternalVolume, formatSetTargets, getExternalVolume, getPrescribedRepsBounds, getPrescribedSetCount, getRecordedSetReps, getSetStructureError, getSetTargets, isCompletedSet, isProgressiveMethod, type SetRecord, type SetStructure } from "@/lib/session-set-methods";
 import { AthleteObservation, AthleteSessionObservations } from "@/components/shared/athlete-exercise-options";
 import { ExerciseTempoEditor } from "@/components/shared/exercise-tempo-editor";
 import { getSessionPlanVsActualProgress, SessionPlanVsActual, type SessionComparisonBlock } from "@/components/shared/session-plan-vs-actual";
@@ -1453,7 +1455,7 @@ type CoachPrivateNote = {
   updatedAt?: string;
 };
 
-type ConnectedSessionExercise = SessionExerciseInput & {
+type ConnectedSessionExercise = SessionExerciseInput & SetStructure & {
   balanceConfiguration?: BalanceExerciseConfiguration | null;
   actualRest?: number | string | null;
   athleteNotes?: string | null;
@@ -1479,8 +1481,7 @@ type ConnectedSessionExercise = SessionExerciseInput & {
   selectedEquipment?: string | null;
   selectedVariantId?: string | null;
   selectedVariantName?: string | null;
-  setDetails?: Array<{ reps?: number | string | null; setNumber: number }>;
-  plannedSetReps?: Array<number | string> | null;
+  setDetails?: Array<SetRecord & { setNumber: number }>;
   setMethod?: SetMethod | null;
   clusterConfig?: ClusterConfig | null;
   tempo?: ExerciseTempo | null;
@@ -12622,7 +12623,7 @@ type StrengthSessionBlock = "activation" | "auxiliary" | "main";
 type SessionExerciseBlock = "activation" | "main" | "complementary";
 type StrengthIntensityMethod = "rir" | "rpe" | "percent_1rm" | "velocity" | "kg" | "external_load";
 type EnduranceIntensityMethod = "zones" | "rounds" | "thresholds";
-type PlannedStrengthExerciseDraft = {
+type PlannedStrengthExerciseDraft = SetStructure & {
   balanceConfiguration?: BalanceExerciseConfiguration;
   bandColor?: string;
   bandResistance?: string;
@@ -12648,7 +12649,6 @@ type PlannedStrengthExerciseDraft = {
   selectedEquipment?: string;
   selectedVariantId?: string;
   selectedVariantName?: string;
-  plannedSetReps?: string[];
   setMethod?: SetMethod;
   clusterConfig?: ClusterConfig;
   clusterRepsDraft?: string;
@@ -12694,7 +12694,8 @@ const setMethodOptions: Array<{ description: string; id: SetMethod; label: strin
   { description: "Misma estructura entre series", id: "straight", label: "Lineal", visual: "▆ ▆ ▆ ▆" },
   { description: "Evolución progresiva", id: "ascending", label: "Ascendente", visual: "▂ ▄ ▆ █" },
   { description: "Evolución descendente", id: "descending", label: "Descendente", visual: "█ ▆ ▄ ▂" },
-  { description: "Repeticiones agrupadas", id: "cluster", label: "Cluster", visual: "▮▮ · ▮▮ · ▮▮" }
+  { description: "Repeticiones agrupadas", id: "cluster", label: "Cluster", visual: "▮▮ · ▮▮ · ▮▮" },
+  { description: "Reducciones dentro de una serie", id: "drop_set", label: "Drop set", visual: "█ ▅ ▂" }
 ];
 
 function getSetMethodLabel(method?: SetMethod | null) {
@@ -13456,7 +13457,10 @@ function CoachTrainingPlanner({
           exercise.selectedEquipment ||
           exercise.selectedVariantId
         ) ? "custom" : "standard"),
-        plannedSetReps: exercise.plannedSetReps?.map(String),
+        plannedSetReps: exercise.plannedSetReps,
+        plannedSetLoads: exercise.plannedSetLoads,
+        progressionVariable: exercise.progressionVariable,
+        dropSets: exercise.dropSets,
         setMethod: exercise.setMethod ?? undefined,
         clusterConfig: exercise.clusterConfig ?? undefined,
         clusterRepsDraft: (exercise.clusterConfig?.repsPerMiniSet ?? []).join("+"),
@@ -13666,15 +13670,11 @@ function CoachTrainingPlanner({
       clusterRepsDraft: exercise.clusterRepsDraft ?? (exercise.clusterConfig?.repsPerMiniSet ?? []).join("+"),
       clusterRepsError: "",
       plannedSetReps: exercise.plannedSetReps ?? [],
+      progressionVariable: isProgressiveMethod(setMethod) ? exercise.progressionVariable ?? "reps" : exercise.progressionVariable,
       prescriptionMode: "custom",
+      ...(setMethod === "drop_set" || isProgressiveMethod(setMethod) ? { executionMode: "set_tracking" as const } : {}),
       setMethod
     });
-  };
-  const updatePlannedSetSequence = (exerciseId: string, index: number, value: string) => {
-    const exercise = strengthExercises.find((candidate) => candidate.id === exerciseId);
-    const sequence = [...(exercise?.plannedSetReps ?? [])];
-    sequence[index] = value;
-    updateStrengthPrescription(exerciseId, { plannedSetReps: sequence });
   };
   const getRecommendationRest = (defaults?: PlanningPrescriptionDefault) =>
     defaults ? formatPrescriptionRest(getPrescriptionRange(defaults.restMinSeconds, defaults.restMaxSeconds)) : "";
@@ -13727,7 +13727,8 @@ function CoachTrainingPlanner({
       balanceConfiguration: getDefaultBalanceExerciseConfiguration(libraryExercise.balanceConfigurationOptions),
       exerciseId: libraryExercise.id,
       exerciseSearch: libraryExercise.name,
-      executionMode: getDefaultSessionExerciseExecutionMode(libraryExercise.id),
+      executionMode: exercise?.setMethod === "drop_set" || isProgressiveMethod(exercise?.setMethod)
+        ? "set_tracking" : getDefaultSessionExerciseExecutionMode(libraryExercise.id),
       ...(exercise?.exerciseId !== libraryExercise.id ? initialSelection : undefined)
     });
   };
@@ -13884,6 +13885,9 @@ function CoachTrainingPlanner({
     prescriptionSource: exercise.prescriptionSource,
     sessionBlock: exercise.sessionBlock,
     plannedSetReps: exercise.plannedSetReps,
+    plannedSetLoads: exercise.plannedSetLoads,
+    progressionVariable: exercise.progressionVariable,
+    dropSets: exercise.dropSets,
     setMethod: exercise.setMethod,
     clusterConfig: exercise.clusterConfig,
     tempo: exercise.tempo,
@@ -13964,6 +13968,18 @@ function CoachTrainingPlanner({
       return;
     }
 
+    if (sessionType !== "Cardio") {
+      for (const exercise of strengthExercises) {
+        const error = getSetStructureError(exercise);
+        if (!error) continue;
+        setShowMixedStrength(true);
+        setSessionWizardStep(exercise.sessionBlock === "activation" ? 1 : exercise.sessionBlock === "complementary" && sessionType === "Fuerza" ? 3 : 2);
+        setExpandedStrengthExerciseId(exercise.id);
+        setSessionSendMessage(error);
+        return;
+      }
+    }
+
     const incompleteMainExercise = sessionType === "Cardio" ? undefined : strengthExercises.find((exercise) =>
       exercise.sessionBlock === "main" && !isContextualPrescriptionComplete(exercise)
     );
@@ -14016,7 +14032,10 @@ function CoachTrainingPlanner({
       prescriptionMode: exercise.prescriptionMode,
       prescriptionSource: exercise.prescriptionSource ?? "legacy",
       sessionBlock: exercise.sessionBlock,
-      plannedSetReps: exercise.plannedSetReps?.map((value) => Number(value)).filter((value) => Number.isFinite(value) && value > 0),
+      plannedSetReps: exercise.plannedSetReps ? Array.from(exercise.plannedSetReps, (value) => value ?? null) : undefined,
+      plannedSetLoads: exercise.plannedSetLoads ? Array.from(exercise.plannedSetLoads, (value) => value ?? null) : undefined,
+      progressionVariable: exercise.progressionVariable,
+      dropSets: exercise.dropSets,
       setMethod: exercise.setMethod,
       clusterConfig: exercise.clusterConfig ? {
         intraClusterRestSeconds: Number(exercise.clusterConfig.intraClusterRestSeconds) || undefined,
@@ -14199,12 +14218,13 @@ function CoachTrainingPlanner({
   const getExerciseSummaryLine = (exercise: PlannedStrengthExerciseDraft) => {
     const name = getExerciseById(exercise.exerciseId)?.name ?? (exercise.exerciseSearch.trim() || "Ejercicio sin especificar");
     const method = exercise.setMethod ?? "straight";
-    const sequence = (exercise.plannedSetReps ?? []).filter((value) => value.trim());
+    const sequence = isProgressiveMethod(method) ? Array.from({ length: getPrescribedSetCount(exercise) }, (_, index) =>
+      formatSetTargets(getSetTargets(exercise, index + 1)) || "—") : [];
     const clusterReps = (exercise.clusterConfig?.repsPerMiniSet ?? []).map(String).filter((value) => value.trim());
     const volume = method === "cluster" && clusterReps.length > 0
       ? `${exercise.sets || "—"} × (${clusterReps.join("+")})`
       : (method === "ascending" || method === "descending") && sequence.length > 0
-        ? `${exercise.sets || sequence.length} series · ${sequence.join("→")} reps`
+        ? `${exercise.sets || sequence.length} series · ${sequence.join(" → ")}`
         : [exercise.sets, exercise.reps].filter(Boolean).length === 2
           ? `${exercise.sets}×${exercise.reps}`
           : [exercise.sets ? `${exercise.sets} series` : "", exercise.reps ? `${exercise.reps} reps` : ""].filter(Boolean).join(" · ");
@@ -14434,7 +14454,7 @@ function CoachTrainingPlanner({
                   <button
                     className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold ${(exercise.prescriptionMode ?? "standard") === mode ? "border-ink bg-ink text-white" : "border-line bg-white text-ink/60"}`}
                     key={mode}
-                    onClick={() => updateStrengthExercise(exercise.id, { prescriptionMode: mode })}
+                    onClick={() => updateStrengthExercise(exercise.id, { prescriptionMode: mode, ...(mode === "standard" ? { setMethod: "straight" } : {}) })}
                     type="button"
                   >
                     {mode === "standard" ? "Estándar" : "Personalizado"}
@@ -14659,10 +14679,10 @@ function CoachTrainingPlanner({
                     </details>
                   ) : null}
                 </div>
-                <div className="mt-2 grid grid-cols-2 gap-2 xl:grid-cols-4">
+                <div className="mt-2 grid grid-cols-2 gap-2 xl:grid-cols-5">
                   {setMethodOptions.map((option) => {
                     const active = (exercise.setMethod ?? "straight") === option.id;
-                    const heights = option.id === "ascending" ? [7, 12, 17, 22] : option.id === "descending" ? [22, 17, 12, 7] : [16, 16, 16, 16];
+                    const heights = option.id === "ascending" ? [7, 12, 17, 22] : option.id === "descending" ? [22, 17, 12, 7] : option.id === "drop_set" ? [22, 14, 7] : [16, 16, 16, 16];
                     return (
                       <button
                         className={`flex min-h-24 flex-col rounded-md border p-2.5 text-left transition ${active ? "border-ink bg-ink text-white" : "border-line bg-white text-ink"}`}
@@ -14685,13 +14705,7 @@ function CoachTrainingPlanner({
                     );
                   })}
                 </div>
-                {(exercise.setMethod === "ascending" || exercise.setMethod === "descending") ? (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {Array.from({ length: Math.max(1, Number.parseInt(exercise.sets, 10) || exercise.plannedSetReps?.length || 4) }, (_, index) => (
-                      <label className="w-20 text-[10px] font-semibold text-ink/45" key={index}>Serie {index + 1}<input className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-sm font-semibold text-ink" inputMode="numeric" onChange={(event) => updatePlannedSetSequence(exercise.id, index, event.target.value)} value={exercise.plannedSetReps?.[index] ?? ""} /></label>
-                    ))}
-                  </div>
-                ) : null}
+                <SetMethodFields exercise={exercise} elastic={hasElasticMaterial} onChange={(changes) => updateStrengthPrescription(exercise.id, changes)} />
                 {exercise.setMethod === "cluster" ? (
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
                     <label className="text-xs font-semibold text-ink/55">
@@ -15408,7 +15422,8 @@ function CoachTrainingPlanner({
   );
 }
 
-type ReviewSessionExercise = SessionExerciseInput & {
+type ReviewSessionExercise = SessionExerciseInput & SetStructure & {
+  setMethod?: SetMethod | null;
   balanceConfiguration?: BalanceExerciseConfiguration | null;
   actualRest?: number | string | null;
   actualRpe?: number | string | null;
@@ -15433,7 +15448,7 @@ type ReviewSessionExercise = SessionExerciseInput & {
   selectedEquipment?: string | null;
   selectedVariantId?: string | null;
   selectedVariantName?: string | null;
-  setDetails?: Array<{ reps?: number | string | null; setNumber?: number }>;
+  setDetails?: SetRecord[];
   intensityMethod?: StrengthIntensityMethod | null;
   targetRir?: number | string | null;
   targetRpe?: number | string | null;
@@ -15634,17 +15649,21 @@ function formatReviewLoad(value: unknown) {
 
 function getSetDetailsReps(entry?: ReviewSessionExercise) {
   return (entry?.setDetails ?? [])
-    .map((detail) => parseReviewNumber(detail.reps))
+    .map(getRecordedSetReps)
     .filter((reps): reps is number => reps !== null && reps > 0);
 }
 
 function getExerciseMetaLabel(entry?: ReviewSessionExercise) {
   const bandSummary = formatExerciseElasticResistance(entry);
+  const dropSummary = entry?.setDetails?.filter(({ segments }) => segments?.length).map((detail) => `S${detail.setNumber ?? "—"} · ${formatDropSetResult(detail)}`).join(" · ");
+  const volume = entry?.setDetails?.length ? formatExternalVolume(getExternalVolume(entry)) : "";
   const selectionDisplay = getExerciseSelectionDisplay(getExerciseById(entry?.exerciseId ?? ""), entry ?? {});
   const meta = [
     selectionDisplay.equipment ? `Material: ${selectionDisplay.equipment}` : "",
     selectionDisplay.variant ? `Variante: ${selectionDisplay.variant}` : "",
-    bandSummary
+    bandSummary,
+    dropSummary,
+    volume
   ].filter(Boolean);
 
   return meta.join(" · ");
@@ -15653,8 +15672,9 @@ function getExerciseMetaLabel(entry?: ReviewSessionExercise) {
 function getExerciseDifferenceLabel(planned?: ReviewSessionExercise, performed?: ReviewSessionExercise) {
   if (!performed) return "Sin registro real";
 
-  const plannedSets = parseReviewNumber(getPlannedValue(planned, "sets"));
-  const performedSets = parseReviewNumber(getPerformedValue(performed, "sets"));
+  const structured = planned?.setMethod === "drop_set" || isProgressiveMethod(planned?.setMethod);
+  const plannedSets = structured ? getPrescribedSetCount(planned) : parseReviewNumber(getPlannedValue(planned, "sets"));
+  const performedSets = performed.setDetails?.length ? performed.setDetails.filter(isCompletedSet).length : parseReviewNumber(getPerformedValue(performed, "sets"));
   const plannedReps = parseReviewNumber(getPlannedValue(planned, "reps"));
   const setDetailsReps = getSetDetailsReps(performed).reduce((total, reps) => total + reps, 0);
   const performedReps = setDetailsReps > 0 ? setDetailsReps : parseReviewNumber(getPerformedValue(performed, "reps"));
@@ -15666,14 +15686,16 @@ function getExerciseDifferenceLabel(planned?: ReviewSessionExercise, performed?:
     changes.push(`${performedSets - plannedSets > 0 ? "+" : ""}${performedSets - plannedSets} series`);
   }
 
-  if (plannedReps !== null && performedReps !== null) {
-    const plannedTotalReps = plannedSets !== null ? plannedSets * plannedReps : plannedReps;
-    if (plannedTotalReps !== performedReps) {
-      changes.push(`${performedReps - plannedTotalReps > 0 ? "+" : ""}${performedReps - plannedTotalReps} reps`);
-    }
+  const bounds = planned && isProgressiveMethod(planned.setMethod) ? getPrescribedRepsBounds(planned) : null;
+  const expectedReps = bounds && performedReps !== null
+    ? Math.max(bounds.minimum, Math.min(bounds.maximum, performedReps))
+    : !structured && plannedReps !== null ? (plannedSets ?? 1) * plannedReps : null;
+  if (expectedReps !== null && performedReps !== null && expectedReps !== performedReps) {
+    const difference = performedReps - expectedReps;
+    changes.push(`${difference > 0 ? "+" : ""}${difference} reps`);
   }
 
-  if (plannedLoad !== null && performedLoad !== null && plannedLoad !== performedLoad) {
+  if (!structured && plannedLoad !== null && performedLoad !== null && plannedLoad !== performedLoad) {
     changes.push(`${performedLoad - plannedLoad > 0 ? "+" : ""}${performedLoad - plannedLoad} carga`);
   }
 
@@ -15801,7 +15823,18 @@ function getGroupedReviewRows(rows: Array<{ performed?: ReviewSessionExercise; p
 function getCompactSetLabel(entry?: ReviewSessionExercise, source: "planned" | "performed" = "planned") {
   if (!entry) return "Sin datos";
 
+  if (source === "planned" && entry.setMethod === "drop_set") {
+    return [`${getPrescribedSetCount(entry)} series`, ...(entry.dropSets ?? []).map((set) => `S${set.setNumber} · ${formatDropSetCount(set.segments)}`)].join(" · ");
+  }
+  if (source === "planned" && isProgressiveMethod(entry.setMethod)) {
+    return Array.from({ length: getPrescribedSetCount(entry) }, (_, index) =>
+      `S${index + 1} · ${formatSetTargets(getSetTargets(entry, index + 1)) || "Sin objetivo específico"}`).join(" / ");
+  }
+
   if (source === "performed") {
+    if (entry.setDetails?.some(({ segments }) => segments?.length)) {
+      return `${entry.setDetails.filter(isCompletedSet).length} series realizadas · ${getSetDetailsReps(entry).reduce((total, reps) => total + reps, 0)} reps totales`;
+    }
     const setDetails = getSetDetailsReps(entry);
     if (setDetails.length > 0) {
       const allSame = setDetails.every((reps) => reps === setDetails[0]);
@@ -15900,10 +15933,11 @@ function getReviewIntensityToneClass(label: string) {
 function getCompactExerciseLabel(planned?: ReviewSessionExercise, performed?: ReviewSessionExercise, source: "planned" | "performed" = "planned") {
   const entry = source === "planned" ? planned : performed;
   if (!entry) return source === "planned" ? "Sin datos planificados" : "Sin registro real";
+  const structured = entry.setMethod === "drop_set" || isProgressiveMethod(entry.setMethod);
   const pieces = [
     getCompactSetLabel(entry, source),
-    source === "planned" ? formatReviewLoad(getPlannedValue(entry, "load")) : "",
-    source === "performed" ? formatReviewLoad(getPerformedValue(entry, "load")) : "",
+    source === "planned" && !structured ? formatReviewLoad(getPlannedValue(entry, "load")) : "",
+    source === "performed" && !structured ? formatReviewLoad(getPerformedValue(entry, "load")) : "",
     getReviewIntensityLabel(planned, performed, source)
   ].filter(Boolean);
 
@@ -16173,7 +16207,7 @@ function SessionHistoryPanel({
             const reviewStatus = getSessionReviewStatus(session);
             const { plannedExercises, performedExercises } = getReviewExercises(session);
             const setProgress = getSessionPlanVsActualProgress({ plannedExercises, performedExercises });
-            const hasSetExecution = setProgress.completedSets > 0;
+            const hasSetExecution = setProgress.completedSets > 0 || performedExercises.some((exercise) => exercise.setDetails?.some((set) => set.segments?.length));
             const hasOmittedSets = performedExercises.some((exercise) => Boolean(exercise.omittedSetNumbers?.length));
             const executionBlockOptions = setProgress.blocks;
             const isExecutionDetailOpen = executionDetail?.sessionKey === sessionKey;

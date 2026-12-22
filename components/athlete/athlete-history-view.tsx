@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Activity, Bike, Dumbbell, History } from "lucide-react";
 import { calculateSessionLoad } from "@/lib/client-metrics";
 import { getSessionImpact, getSessionImpactStyle } from "@/lib/session-impact";
+import { formatDropSetCount, formatDropSetResult, formatExternalVolume, formatSetTargets, getExternalVolume, getPrescribedSetCount, getRecordedSetReps, getSetTargets, isCompletedSet, isProgressiveMethod, type SetRecord, type SetStructure } from "@/lib/session-set-methods";
 import { analyzeCardioDeviation, type CardioPlan, type CardioResult } from "@/lib/cardio-deviation";
 import { getCardioPrescriptionLines, hasSeparateCardioPhases, isLegacyActivation, isMixedSessionType, type MixedBlockOrder } from "@/lib/cardio-prescription";
 import { CardioPhaseSummary } from "@/components/shared/cardio-warmup-summary";
@@ -36,7 +37,10 @@ type AthleteWellness = {
   stress?: number;
 };
 
-type ReviewSessionExercise = {
+import type { SetMethod } from "@/lib/training-prescription";
+
+type ReviewSessionExercise = SetStructure & {
+  setMethod?: SetMethod | null;
   balanceConfiguration?: BalanceExerciseConfiguration | null;
   actualRest?: number | string | null;
   athleteNotes?: string | null;
@@ -69,10 +73,7 @@ type ReviewSessionExercise = {
   selectedEquipment?: string | null;
   selectedVariantName?: string | null;
   sets?: number | string | null;
-  setDetails?: Array<{
-    reps?: number | string | null;
-    setNumber: number;
-  }>;
+  setDetails?: SetRecord[];
   targetRir?: number | string | null;
   techniqueReview?: {
     checklist?: Array<{
@@ -216,8 +217,8 @@ function getAverageReadiness(wellness?: AthleteWellness) {
 
 function getSetDetailsReps(entry?: ReviewSessionExercise) {
   return (entry?.setDetails ?? [])
-    .map((detail) => parsePositiveNumber(detail.reps))
-    .filter((reps) => reps > 0);
+    .map(getRecordedSetReps)
+    .filter((reps): reps is number => reps !== null);
 }
 
 function getSetDetailsRepSum(entry?: ReviewSessionExercise) {
@@ -310,10 +311,22 @@ function formatExerciseLoad(value: unknown) {
 
 function getExerciseSummary(entry: ReviewSessionExercise | undefined, mode: "planned" | "performed") {
   if (!entry) return "";
+  if (mode === "planned" && (entry.setMethod === "drop_set" || isProgressiveMethod(entry.setMethod))) {
+    const sets = getPrescribedSetCount(entry);
+    return entry.setMethod === "drop_set"
+      ? [`${sets} series`, ...(entry.dropSets ?? []).map((set) => `S${set.setNumber} · ${formatDropSetCount(set.segments)}`)].join(" · ")
+      : Array.from({ length: sets }, (_, index) => {
+        const target = formatSetTargets(getSetTargets(entry, index + 1));
+        return target ? `S${index + 1} · ${target}` : `S${index + 1} · Sin objetivo específico`;
+      }).join(" / ");
+  }
+  if (mode === "performed" && entry.setDetails?.some(({ segments }) => segments?.length)) {
+    return `${entry.setDetails.filter(isCompletedSet).length} series realizadas · ${getSetDetailsRepSum(entry)} reps totales`;
+  }
   const setDetails = getSetDetailsReps(entry);
   const sets = mode === "planned"
     ? getPlannedValue(entry, "sets")
-    : setDetails.length || getPerformedValue(entry, "sets");
+    : entry.setDetails?.length ? entry.setDetails.filter(isCompletedSet).length : getPerformedValue(entry, "sets");
   const reps = mode === "planned"
     ? getPlannedValue(entry, "reps")
     : setDetails.length > 0 && setDetails.every((value) => value === setDetails[0])
@@ -721,7 +734,7 @@ export function AthleteHistoryView({ client }: { client: AthleteHistoryClient | 
                                 : getExerciseSummary(performed, "performed");
                               const hasExtraDetail = Boolean(
                                 hasDisplayValue(performed?.athleteNotes) ||
-                                (!completionOnly && getSetDetailsReps(performed).length > 0) ||
+                                (!completionOnly && Boolean(performed?.setDetails?.length)) ||
                                 (!completionOnly && Boolean(performed?.omittedSetNumbers?.length)) ||
                                 (!completionOnly && Boolean(performed?.exerciseEffort)) ||
                                 performed?.techniqueVideoUrl
@@ -742,6 +755,10 @@ export function AthleteHistoryView({ client }: { client: AthleteHistoryClient | 
                               <details className="mt-2 border-t border-line pt-2 text-sm text-ink/65">
                                 <summary className="cursor-pointer text-xs font-semibold text-ink/60">{completionOnly ? "Detalles de ejecución" : "Detalle por serie"}</summary>
                                 {hasDisplayValue(performed?.athleteNotes) ? <p className="mt-2">{performed?.athleteNotes}</p> : null}
+                                {performed?.setDetails?.filter(({ segments }) => segments?.length).map((detail, index) => (
+                                  <p className="mt-2 text-xs" key={detail.setNumber ?? index}>Serie {detail.setNumber ?? index + 1} · Drop set · {formatDropSetResult(detail)}</p>
+                                ))}
+                                {performed && formatExternalVolume(getExternalVolume(performed)) ? <p className="mt-1 text-xs">{formatExternalVolume(getExternalVolume(performed))}</p> : null}
                                 {getSetDetailsReps(performed).length > 0 ? (
                                   <p className="mt-2"><span className="font-semibold text-ink">Detalle por serie: </span>{getSetDetailsReps(performed).join(" / ")} reps</p>
                                 ) : null}

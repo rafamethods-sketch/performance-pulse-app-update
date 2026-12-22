@@ -1,21 +1,17 @@
 import type { ExerciseDefinition } from "./exercises";
 import type { ClusterConfig, SetMethod } from "./training-prescription";
 
-type PlyometricSetDetail = {
-  reps?: number | string | null;
-  setNumber?: number | null;
-};
+import { getDropSetState, getPrescribedRepsBounds, getRecordedSetReps, isProgressiveMethod, type SetRecord, type SetStructure } from "./session-set-methods";
 
-export type PlyometricVolumeExercise = {
+export type PlyometricVolumeExercise = SetStructure & {
   clusterConfig?: ClusterConfig | null;
   exerciseId?: string | null;
   exerciseName?: string | null;
   omittedSetNumbers?: number[] | null;
   plannedReps?: number | string | null;
-  plannedSetReps?: Array<number | string> | null;
   plannedSets?: number | string | null;
   reps?: number | string | null;
-  setDetails?: PlyometricSetDetail[] | null;
+  setDetails?: SetRecord[] | null;
   setMethod?: SetMethod | null;
   sets?: number | string | null;
 };
@@ -117,7 +113,11 @@ function getEligiblePlyometricExercise(
 }
 
 function getPlannedContacts(entry: PlyometricVolumeExercise) {
-  if (entry.plannedSetReps?.length) {
+  if (isProgressiveMethod(entry.setMethod) || entry.setMethod === "drop_set") {
+    const bounds = getPrescribedRepsBounds(entry);
+    return bounds && bounds.minimum === bounds.maximum ? bounds.minimum : null;
+  }
+  if (entry.setMethod == null && entry.plannedSetReps?.length) {
     const repetitions = entry.plannedSetReps.map(readExactPositiveInteger);
     if (repetitions.some((value) => value === null)) return null;
     return repetitions.reduce<number>((total, value) => total + (value ?? 0), 0);
@@ -150,6 +150,12 @@ function getActualContacts(entry: PlyometricVolumeExercise) {
   let contacts = 0;
   let incomplete = false;
   entry.setDetails.forEach((detail) => {
+    if (detail.segments?.length) {
+      contacts += getRecordedSetReps(detail) ?? 0;
+      const state = getDropSetState(detail.segments);
+      incomplete ||= state === "partial" || state === "pending";
+      return;
+    }
     const reps = readExactPositiveInteger(detail.reps);
     if (reps === null) {
       incomplete = true;

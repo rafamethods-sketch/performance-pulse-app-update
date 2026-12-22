@@ -14,7 +14,10 @@ import {
 import type { ResistanceSport, ResistanceZoneId } from "@/lib/resistance-zones";
 import { getSessionExerciseExecutionMode, type SessionExerciseExecutionMode } from "@/lib/session-execution";
 
+import { formatExternalVolume, isCompletedSet, sumExternalVolume, type SetRecord } from "@/lib/session-set-methods";
+
 type AthleteWeeklyExercise = MuscleFatigueExercise & {
+  selectedEquipment?: string | null;
   actualRpe?: number | string | null;
   exerciseName?: string | null;
   exerciseRpe?: number | string | null;
@@ -27,10 +30,7 @@ type AthleteWeeklyExercise = MuscleFatigueExercise & {
   reps?: number | string | null;
   rpe?: number | string | null;
   sets?: number | string | null;
-  setDetails?: Array<{
-    reps?: number | string | null;
-    setNumber: number;
-  }>;
+  setDetails?: SetRecord[];
 };
 
 type CardioZone = "Z1" | "Z2" | "Z3" | "Z4" | "Z5";
@@ -152,36 +152,8 @@ function getExerciseSets(exercise: AthleteWeeklyExercise) {
 
 function getExerciseSeriesCount(exercise: AthleteWeeklyExercise) {
   if (getSessionExerciseExecutionMode(exercise) === "completion_only") return 0;
-  const setDetailsCount = exercise.setDetails?.length ?? 0;
-  if (setDetailsCount > 0) return setDetailsCount;
+  if (exercise.setDetails?.length) return exercise.setDetails.filter(isCompletedSet).length;
   return getExerciseSets(exercise);
-}
-
-function getExerciseReps(exercise: AthleteWeeklyExercise) {
-  const setDetailsRepSum = getSetDetailsRepSum(exercise);
-  if (setDetailsRepSum > 0) return setDetailsRepSum;
-  return parsePositiveNumber(exercise.reps ?? exercise.plannedReps);
-}
-
-function getExerciseLoad(exercise: AthleteWeeklyExercise) {
-  return parsePositiveNumber(exercise.load ?? exercise.plannedLoad);
-}
-
-function getSetDetailsRepSum(exercise: AthleteWeeklyExercise) {
-  return (exercise.setDetails ?? []).reduce((total, detail) => total + parsePositiveNumber(detail.reps), 0);
-}
-
-function calculateWeeklyTonnage(sessions: AthleteWeeklySession[]) {
-  return sessions.reduce((sessionTotal, session) => (
-    sessionTotal + getSessionExercises(session).reduce((exerciseTotal, exercise) => {
-      if (getSessionExerciseExecutionMode(exercise) === "completion_only") return exerciseTotal;
-      const load = getExerciseLoad(exercise);
-      if (load <= 0) return exerciseTotal;
-      const setDetailsRepSum = getSetDetailsRepSum(exercise);
-      const totalReps = setDetailsRepSum > 0 ? setDetailsRepSum : getExerciseSets(exercise) * getExerciseReps(exercise);
-      return exerciseTotal + totalReps * load;
-    }, 0)
-  ), 0);
 }
 
 function isCardioSession(session: AthleteWeeklySession) {
@@ -422,7 +394,7 @@ export function AthleteWeeklyLoadView({ client }: { client: AthleteWeeklyClient 
   const maxSrpe = Math.max(1, ...weeklySessions.map((session) => getSessionSrpe(session) ?? 0));
   const loadIndex = getLoadIndex(totalSrpe);
   const muscleFatigue = calculateWeeklyMuscleFatigue(weeklySessions);
-  const totalTonnage = calculateWeeklyTonnage(weeklySessions);
+  const totalTonnage = sumExternalVolume(weeklySessions.flatMap((session) => session.performedExercises ?? []));
   const strengthSessions = weeklySessions.filter(isStrengthSession);
   const cardioSessions = weeklySessions.filter(isCardioSession);
   const patternSets = calculateWeeklyPatternSets(weeklySessions);
@@ -597,7 +569,7 @@ export function AthleteWeeklyLoadView({ client }: { client: AthleteWeeklyClient 
         </summary>
         <div className="grid gap-4 border-t border-line p-3 sm:p-4">
       <section className="grid gap-4">
-        <ClientInfoCard label="Volumen de fuerza" value={`${Math.round(totalTonnage).toLocaleString("es-ES")} kg`} />
+        <ClientInfoCard label="Volumen de fuerza" value={formatExternalVolume(totalTonnage) || "Sin carga externa registrada"} />
         <article className="min-w-0 rounded-md border border-line bg-white p-3 shadow-soft sm:p-5">
           <h3 className="font-semibold text-ink">Series semanales por patrón de movimiento</h3>
           <p className="mt-1 text-sm text-ink/60">Estimación según ejercicios registrados esta semana.</p>

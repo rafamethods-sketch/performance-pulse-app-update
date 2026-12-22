@@ -1,5 +1,8 @@
 import { getSessionExerciseExecutionMode, type SessionExerciseCompletion, type SessionExerciseExecutionMode } from "./session-execution";
 
+import type { SetMethod } from "./training-prescription";
+import { getPrescribedRepsBounds, getRecordedSetReps, isProgressiveMethod, type SetRecord, type SetStructure } from "./session-set-methods";
+
 export type SessionDiscomfort = {
   bodyArea?: string;
   exerciseId?: string;
@@ -10,7 +13,8 @@ export type SessionDiscomfort = {
   phase?: string;
 };
 
-type SessionDeviationExercise = {
+type SessionDeviationExercise = SetStructure & {
+  setMethod?: SetMethod | null;
   completion?: SessionExerciseCompletion | null;
   executionMode?: SessionExerciseExecutionMode | null;
   exerciseId?: string | null;
@@ -24,10 +28,7 @@ type SessionDeviationExercise = {
   actualRpe?: number | string | null;
   exerciseRpe?: number | string | null;
   perceivedExertion?: number | string | null;
-  setDetails?: Array<{
-    reps?: number | string | null;
-    setNumber?: number;
-  }>;
+  setDetails?: SetRecord[];
   sets?: number | string | null;
   targetRir?: number | string | null;
 };
@@ -106,7 +107,7 @@ function getExerciseName(entry?: SessionDeviationExercise) {
 
 function getSetDetailsReps(entry?: SessionDeviationExercise) {
   return (entry?.setDetails ?? [])
-    .map((detail) => getPositiveNumber(detail.reps))
+    .map(getRecordedSetReps)
     .filter((reps): reps is number => reps !== null);
 }
 
@@ -119,7 +120,7 @@ function getPlannedRepsTotal(entry?: SessionDeviationExercise) {
 
 function getPerformedRepsTotal(entry?: SessionDeviationExercise) {
   const setDetailsTotal = getSetDetailsReps(entry).reduce((total, reps) => total + reps, 0);
-  if (setDetailsTotal > 0) return setDetailsTotal;
+  if (entry?.setDetails?.length) return setDetailsTotal;
 
   const sets = getPositiveNumber(entry?.sets);
   const reps = getPositiveNumber(entry?.reps);
@@ -220,14 +221,20 @@ function buildExerciseSummary(planned?: SessionDeviationExercise, performed?: Se
       plannedRepsTotal: null
     };
   }
-  const plannedRepsTotal = getPlannedRepsTotal(planned);
+  const method = planned?.setMethod ?? performed?.setMethod;
   const performedRepsTotal = getPerformedRepsTotal(performed);
+  const bounds = planned && isProgressiveMethod(method) ? getPrescribedRepsBounds(planned) : null;
+  const plannedRepsTotal = method === "drop_set" ? null : isProgressiveMethod(method)
+    ? bounds ? Math.min(bounds.maximum, Math.max(bounds.minimum, performedRepsTotal ?? bounds.minimum)) : null
+    : getPlannedRepsTotal(planned);
   const completionPct =
     plannedRepsTotal !== null && plannedRepsTotal > 0 && performedRepsTotal !== null
       ? (performedRepsTotal / plannedRepsTotal) * 100
       : null;
   const completionStatus = getCompletionStatus(completionPct);
-  const drop = getPerformanceDrop(performed);
+  const drop = isProgressiveMethod(method) || method === "drop_set"
+    ? { dropLabel: "La estructura prescrita varía entre series o segmentos.", dropPct: null, dropStatus: "insufficient" as const }
+    : getPerformanceDrop(performed);
   const effort = getEffortDeviation(planned, performed);
 
   return {
@@ -279,7 +286,7 @@ export function calculateSessionDeviation(session: SessionDeviationRecord): Sess
     buildExerciseSummary(plannedExercises[index], performedExercises[index])
   );
   const totalPlannedReps = exerciseSummaries.reduce((total, exercise) => total + (exercise.plannedRepsTotal ?? 0), 0);
-  const totalPerformedReps = exerciseSummaries.reduce((total, exercise) => total + (exercise.performedRepsTotal ?? 0), 0);
+  const totalPerformedReps = exerciseSummaries.reduce((total, exercise) => total + (exercise.plannedRepsTotal === null ? 0 : exercise.performedRepsTotal ?? 0), 0);
   const globalCompletionPct = totalPlannedReps > 0 ? (totalPerformedReps / totalPlannedReps) * 100 : null;
   const hasRelevantDeviation = exerciseSummaries.some((exercise) =>
     ["below", "slightly-below", "above"].includes(exercise.completionStatus) ||

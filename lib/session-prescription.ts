@@ -1,6 +1,9 @@
+import type { SetMethod } from "./training-prescription";
+
 export type SessionPrescriptionContext = "activation" | "main" | "complementary";
 
 export type ContextualPrescriptionDraft = {
+  setMethod?: SetMethod;
   exerciseId?: string;
   exerciseSearch?: string;
   intensityMethod?: string;
@@ -129,9 +132,10 @@ export function getContextualPrescriptionMissingFields(exercise: ContextualPresc
 
   if (!hasValue(exercise.exerciseId) && !hasValue(exercise.exerciseSearch)) missing.push("exercise");
   if (!hasValue(exercise.sets)) missing.push("sets");
-  if (!hasValue(exercise.reps)) missing.push("reps");
+  const structured = exercise.setMethod === "ascending" || exercise.setMethod === "descending" || exercise.setMethod === "drop_set";
+  if (!structured && !hasValue(exercise.reps)) missing.push("reps");
   if (rules.requireRest && !hasValue(exercise.rest)) missing.push("rest");
-  if (exercise.sessionBlock !== "activation" && hasValue(exercise.intensityMethod) && !hasIntensityValue(exercise)) {
+  if (exercise.setMethod !== "drop_set" && exercise.sessionBlock !== "activation" && hasValue(exercise.intensityMethod) && !hasIntensityValue(exercise)) {
     missing.push("intensity");
   }
 

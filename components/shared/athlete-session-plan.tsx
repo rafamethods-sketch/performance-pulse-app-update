@@ -7,6 +7,7 @@ import { getExerciseById } from "@/lib/exercises";
 import { formatExerciseElasticResistance, getExerciseSelectionDisplay } from "@/lib/exercise-variant-options";
 import { formatBalanceExerciseConfiguration, normalizeBalanceExerciseConfiguration, type BalanceExerciseConfiguration } from "@/lib/exercise-balance-configuration";
 import type { ClusterConfig, SetMethod } from "@/lib/training-prescription";
+import { formatDropSetCount, formatDropSetPlanList, formatSetTargets, getPrescribedSetCount, getSetTargets, isProgressiveMethod, type SetStructure } from "@/lib/session-set-methods";
 import {
   getExerciseGroupMethodLabel,
   getExerciseGroupPosition,
@@ -16,7 +17,7 @@ import {
   type ExerciseGroup
 } from "@/lib/session-exercise-groups";
 
-export type AthleteSessionPlanExercise = {
+export type AthleteSessionPlanExercise = SetStructure & {
   balanceConfiguration?: BalanceExerciseConfiguration | null;
   bandColor?: string | null;
   bandResistance?: string | null;
@@ -36,7 +37,6 @@ export type AthleteSessionPlanExercise = {
   plannedRest?: number | string | null;
   plannedRir?: number | string | null;
   plannedRpe?: number | string | null;
-  plannedSetReps?: Array<number | string> | null;
   plannedSets?: number | string | null;
   reps?: number | string | null;
   rest?: number | string | null;
@@ -119,6 +119,7 @@ function getIntensity(exercise: AthleteSessionPlanExercise) {
 
 function getVolume(exercise: AthleteSessionPlanExercise) {
   const sets = exercise.plannedSets ?? exercise.sets;
+  if (isProgressiveMethod(exercise.setMethod) || exercise.setMethod === "drop_set") return `${getPrescribedSetCount(exercise)} series`;
   const reps = exercise.plannedReps ?? exercise.reps;
   const method = exercise.setMethod ?? "straight";
   const cluster = (exercise.clusterConfig?.repsPerMiniSet ?? []).filter((value) => hasValue(value));
@@ -154,7 +155,7 @@ export function AthleteSessionPlan({ exerciseGroups = [], exercises }: { exercis
             <div className="mt-3 grid gap-2">
               {blockExercises.map((exercise, index) => {
                 const method = exercise.setMethod ?? "straight";
-                const sequence = (exercise.plannedSetReps ?? []).filter((value) => hasValue(value));
+                const sequence = isProgressiveMethod(method) ? Array.from({ length: getPrescribedSetCount(exercise) }, (_, index) => formatSetTargets(getSetTargets(exercise, index + 1))) : [];
                 const exerciseRest = exercise.plannedRest ?? exercise.rest;
                 const load = exercise.plannedLoad ?? exercise.load;
                 const intensity = getIntensity(exercise);
@@ -189,7 +190,7 @@ export function AthleteSessionPlan({ exerciseGroups = [], exercises }: { exercis
                           <p className="mt-1 text-xl font-bold tracking-tight text-ink">{getVolume(exercise)}</p>
                         </div>
                         <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold text-ink/65 sm:justify-end">
-                          {hasPositiveLoad(load) ? <span className="rounded-md bg-panel/55 px-2.5 py-1.5 text-ink">{load} kg</span> : null}
+                          {!isProgressiveMethod(method) && hasPositiveLoad(load) ? <span className="rounded-md bg-panel/55 px-2.5 py-1.5 text-ink">{load} kg</span> : null}
                           {intensity ? <span className="rounded-md bg-panel/55 px-2.5 py-1.5">{intensity}</span> : null}
                           {rest ? <span className="rounded-md bg-panel/55 px-2.5 py-1.5">Descanso {rest}</span> : null}
                           {material ? <span className="rounded-md bg-panel/55 px-2.5 py-1.5">{material}</span> : null}
@@ -204,10 +205,16 @@ export function AthleteSessionPlan({ exerciseGroups = [], exercises }: { exercis
                           <div>
                             <p className="font-semibold text-ink">{method === "ascending" ? "Secuencia ascendente" : "Secuencia descendente"}</p>
                             <div className="mt-2 grid gap-1 sm:grid-cols-2">
-                              {sequence.map((reps, setIndex) => <p key={`${exercise.id}-set-${setIndex}`}>Serie {setIndex + 1} · {reps} reps</p>)}
+                              {sequence.map((target, setIndex) => <p key={`${exercise.id}-set-${setIndex}`}>Serie {setIndex + 1} · {target || "Sin objetivo específico"}</p>)}
                             </div>
                           </div>
                         ) : null}
+                        {method === "drop_set" ? exercise.dropSets?.filter(({ setNumber }) => setNumber <= getPrescribedSetCount(exercise)).map((set) => (
+                          <div key={set.setNumber}>
+                            <p className="font-semibold text-ink">Serie {set.setNumber} · Drop set · {formatDropSetCount(set.segments)}</p>
+                            {formatDropSetPlanList(set.segments).map((label, index) => <p className="text-xs" key={set.segments[index].id}>{label}</p>)}
+                          </div>
+                        )) : null}
                         {method === "cluster" && exercise.clusterConfig?.intraClusterRestSeconds ? <p><span className="font-semibold text-ink">Pausa entre mini-bloques:</span> {formatRest(exercise.clusterConfig.intraClusterRestSeconds)}</p> : null}
                         {variant ? <p><span className="font-semibold text-ink">Variante:</span> {variant}</p> : null}
                         {balanceSummary ? <p><span className="font-semibold text-ink">Configuración:</span> {balanceSummary}</p> : null}

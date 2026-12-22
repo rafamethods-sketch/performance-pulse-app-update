@@ -65,7 +65,12 @@ type AthleteWellness = {
   stress: number;
 };
 
+import { DropSetExecution } from "@/components/athlete/drop-set-execution";
+import { getDropSetPlan, getPrescribedSetCount, getRecordedSetReps, getSetTargets, hasSetValue, isCompletedSet, isOmittedDropSet, type DropSegmentResult, type SetStructure } from "@/lib/session-set-methods";
+import type { SetMethod } from "@/lib/training-prescription";
+
 type AthleteSetDetail = {
+  segments?: DropSegmentResult[];
   load?: number | string | null;
   percent1RM?: number | string | null;
   rpe?: number | string | null;
@@ -75,7 +80,7 @@ type AthleteSetDetail = {
   velocity?: number | string | null;
 };
 
-type AthleteExercise = {
+type AthleteExercise = SetStructure & {
   balanceConfiguration?: BalanceExerciseConfiguration | null;
   actualRest?: number | string | null;
   athleteNotes?: string | null;
@@ -100,14 +105,13 @@ type AthleteExercise = {
   plannedRest?: number | string | null;
   plannedRir?: number | string | null;
   plannedRpe?: number | string | null;
-  plannedSetReps?: Array<number | string> | null;
   plannedSets?: number | string | null;
   reps?: number | string | null;
   rest?: number | string | null;
   rir?: number | string | null;
   section?: string | null;
   sessionBlock?: "activation" | "main" | "complementary" | null;
-  setMethod?: "straight" | "ascending" | "descending" | "cluster" | null;
+  setMethod?: SetMethod | null;
   clusterConfig?: { intraClusterRestSeconds?: number | string | null; repsPerMiniSet?: Array<number | string> | null } | null;
   completion?: SessionExerciseCompletion | null;
   executionMode?: SessionExerciseExecutionMode | null;
@@ -365,7 +369,7 @@ function getReadinessScore(wellness: AthleteWellness) {
 }
 
 function getSetDetailsRepSum(setDetails?: AthleteSetDetail[]) {
-  return (setDetails ?? []).reduce((total, detail) => total + parsePositiveNumber(detail.reps), 0);
+  return (setDetails ?? []).reduce((total, detail) => total + (getRecordedSetReps(detail) ?? 0), 0);
 }
 
 function normalizeSetDetails(exercise: AthleteExercise) {
@@ -376,6 +380,7 @@ function normalizeSetDetails(exercise: AthleteExercise) {
     rpe: detail.rpe ?? "",
     rir: detail.rir ?? "",
     setNumber,
+    segments: detail.segments,
     velocity: detail.velocity ?? ""
   }));
 }
@@ -1238,7 +1243,7 @@ export function AthleteTodayView<TClient extends AthleteClient>({
             const completedExercises = completionExercises.filter(({ exercise }) => exercise.completion?.completed).length;
             const plannedSets = trackedExercises.reduce((total, { exercise }) => total + getFinalizePlannedSetCount(exercise), 0);
             const completedSets = trackedExercises.reduce((total, { exercise }) =>
-              total + getFinalizeRecordedSetCount(exercise) + (exercise.omittedSetNumbers ?? []).filter((setNumber) => setNumber <= getFinalizePlannedSetCount(exercise)).length, 0
+              total + getFinalizeRecordedSetCount(exercise), 0
             );
             const blockFinished = blockExercises.every(({ exercise, index }) =>
               getSessionExerciseExecutionMode(exercise) === "completion_only"
@@ -1301,6 +1306,11 @@ export function AthleteTodayView<TClient extends AthleteClient>({
                             groupMethodLabel={groupMethodLabel}
                             navigationLabel={explicitGroup && explicitGroupPosition ? `${explicitGroupLabel}${explicitGroupPosition}` : undefined}
                             plannedRestOverride={plannedRestOverride}
+                            onNextGroupedSet={explicitGroupPosition && explicitGroupPosition < explicitGroupMembers.length ? () => {
+                              const nextExercise = explicitGroupMembers[explicitGroupPosition];
+                              const nextIndex = performedExercises.indexOf(nextExercise);
+                              setOpenExerciseKey(getAthleteExerciseUiKey(nextExercise, nextIndex));
+                            } : undefined}
                             onFinish={() => finishExercise(index)}
                             onOpen={() => setOpenExerciseKey((current) => current === exerciseKey ? null : exerciseKey)}
                             onUpdateExecution={persistExerciseExecution}
@@ -1666,7 +1676,7 @@ export function AthleteTodayView<TClient extends AthleteClient>({
                   {cardioRegister}
                 </>
               )}
-                {shouldShowStrengthRegister && performedExercises.some((exercise) => exercise.completion?.completed || exercise.exerciseEffort || exercise.omittedSetNumbers?.length || (exercise.setDetails ?? []).some((detail) => [detail.load, detail.reps, detail.rir, detail.rpe, detail.percent1RM, detail.velocity].some(hasAthleteDisplayValue))) ? (
+                {shouldShowStrengthRegister && performedExercises.some((exercise) => exercise.completion?.completed || exercise.exerciseEffort || exercise.omittedSetNumbers?.length || (exercise.setDetails ?? []).some((detail) => isCompletedSet(detail) || Boolean(detail.segments?.length))) ? (
                   <details className="group rounded-md border border-line bg-white p-4 shadow-soft sm:p-5">
                     <summary className="cursor-pointer list-none text-sm font-bold text-ink marker:hidden">
                       <span className="flex items-center justify-between gap-3">
@@ -1750,16 +1760,12 @@ export function AthleteTodayView<TClient extends AthleteClient>({
 
 function getFinalizePlannedSetCount(exercise: AthleteExercise) {
   if (getSessionExerciseExecutionMode(exercise) === "completion_only") return 0;
-  const sequenceCount = (exercise.plannedSetReps ?? []).filter(hasAthleteDisplayValue).length;
-  const parsedSets = Number(`${exercise.plannedSets ?? exercise.sets ?? ""}`.replace(",", "."));
-  return Math.max(sequenceCount, Number.isFinite(parsedSets) && parsedSets > 0 ? Math.trunc(parsedSets) : 0);
+  return getPrescribedSetCount(exercise);
 }
 
 function getFinalizeRecordedSetCount(exercise: AthleteExercise) {
   if (getSessionExerciseExecutionMode(exercise) === "completion_only") return 0;
-  return (exercise.setDetails ?? []).filter((detail) =>
-    [detail.load, detail.reps, detail.rir, detail.rpe, detail.percent1RM, detail.velocity].some(hasAthleteDisplayValue)
-  ).length;
+  return (exercise.setDetails ?? []).filter(isCompletedSet).length;
 }
 
 function AthleteFinalizeSessionModal({
@@ -1799,7 +1805,14 @@ function AthleteFinalizeSessionModal({
 }) {
   const plannedSetTotal = plannedExercises.reduce((total, exercise) => total + getFinalizePlannedSetCount(exercise), 0);
   const recordedSetTotal = performedExercises.reduce((total, exercise) => total + getFinalizeRecordedSetCount(exercise), 0);
-  const omittedSetTotal = performedExercises.reduce((total, exercise) => total + (exercise.omittedSetNumbers ?? []).filter((setNumber) => setNumber <= getFinalizePlannedSetCount(exercise)).length, 0);
+  const omittedSetTotal = performedExercises.reduce((total, exercise) => {
+    const plannedCount = getFinalizePlannedSetCount(exercise);
+    const omitted = new Set(exercise.omittedSetNumbers ?? []);
+    resolveSessionSetNumbers(exercise.setDetails).forEach(({ detail, setNumber }) => {
+      if (isOmittedDropSet(detail)) omitted.add(setNumber);
+    });
+    return total + [...omitted].filter((setNumber) => setNumber <= plannedCount).length;
+  }, 0);
   const pendingSetTotal = Math.max(0, plannedSetTotal - recordedSetTotal - omittedSetTotal);
   const completionOnlyExercises = plannedExercises.filter((exercise) => getSessionExerciseExecutionMode(exercise) === "completion_only");
   const completedExerciseTotal = performedExercises.filter((exercise) => getSessionExerciseExecutionMode(exercise) === "completion_only" && exercise.completion?.completed).length;
@@ -2122,6 +2135,7 @@ function getCleanSetDetails(setDetails: AthleteSetDetail[], method: string) {
       setNumber: Number.isInteger(detail.setNumber) && detail.setNumber > 0 ? detail.setNumber : index + 1
     };
 
+    if (detail.segments?.length) nextDetail.segments = detail.segments;
     if (hasAthleteDisplayValue(detail.reps)) nextDetail.reps = detail.reps;
     if (hasAthleteDisplayValue(detail.load)) nextDetail.load = detail.load;
     if (method === "rir" && hasAthleteDisplayValue(detail.rir)) nextDetail.rir = detail.rir;
@@ -2138,13 +2152,13 @@ function getUpdatedExerciseFromSetDetails(exercise: AthleteExercise, setDetails:
   const method = getAthleteExerciseIntensityMethod(exercise);
   const cleanSetDetails = getCleanSetDetails(setDetails, method);
   const updates: Partial<AthleteExercise> = {
-    reps: repSum > 0 ? `${repSum}` : exercise.reps,
+    reps: cleanSetDetails.some((detail) => getRecordedSetReps(detail) !== null) ? `${repSum}` : "",
     setDetails: cleanSetDetails,
-    sets: setDetails.length > 0 ? `${setDetails.length}` : ""
+    sets: `${cleanSetDetails.filter(isCompletedSet).length}`
   };
 
   const lastLoad = getLastSetValue(setDetails, "load");
-  if (hasAthleteDisplayValue(lastLoad as number | string | null)) updates.load = lastLoad as number | string;
+  updates.load = hasAthleteDisplayValue(lastLoad as number | string | null) ? lastLoad as number | string : "";
 
   if (method === "rir") {
     const lastRir = getLastSetValue(setDetails, "rir");
@@ -2159,7 +2173,7 @@ function getUpdatedExerciseFromSetDetails(exercise: AthleteExercise, setDetails:
   return updates;
 }
 
-function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLabel, isFinished, isOpen, navigationLabel, plannedRestOverride, onFinish, onOpen, onToggleCompletion, onUpdate, onUpdateExecution }: {
+function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLabel, isFinished, isOpen, navigationLabel, plannedRestOverride, onFinish, onNextGroupedSet, onOpen, onToggleCompletion, onUpdate, onUpdateExecution }: {
   exercise: AthleteExercise;
   prescribedOptions: AthleteExercise;
   index: number;
@@ -2169,6 +2183,7 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
   navigationLabel?: string;
   plannedRestOverride?: number | string | null;
   onFinish: () => void;
+  onNextGroupedSet?: () => void;
   onOpen: () => void;
   onToggleCompletion: (index: number, completed: boolean) => void;
   onUpdate: (index: number, updates: Partial<AthleteExercise>) => void;
@@ -2181,11 +2196,7 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
   const intensityMethod = getAthleteExerciseIntensityMethod(exercise);
   const exerciseKey = `${exercise.id || exercise.exerciseId || exerciseName}-${index}`;
   const hasElasticMaterial = isElasticExerciseMaterial(getExerciseSelectionDisplay(getExerciseById(exercise.exerciseId ?? ""), exercise).equipment);
-  const plannedSequence = (exercise.plannedSetReps ?? []).filter(hasAthleteDisplayValue);
-  const plannedSetCount = Math.max(
-    plannedSequence.length,
-    Math.max(0, Math.trunc(parsePositiveNumber(exercise.plannedSets ?? exercise.sets)))
-  );
+  const plannedSetCount = getPrescribedSetCount(exercise);
   const highestActualSetNumber = resolveSessionSetNumbers(setDetails).reduce((highest, entry) => Math.max(highest, entry.setNumber), 0);
   const totalSetCount = Math.max(plannedSetCount, highestActualSetNumber, 1);
   const completionOnly = getSessionExerciseExecutionMode(exercise) === "completion_only";
@@ -2209,13 +2220,14 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
     if (exercise.setMethod === "cluster" && exercise.clusterConfig?.repsPerMiniSet?.length) {
       return exercise.clusterConfig.repsPerMiniSet.join(" + ");
     }
-    return plannedSequence[setIndex] ?? exercise.plannedReps ?? "";
+    return getSetTargets(exercise, setIndex + 1).reps ?? "";
   }
 
   function getPlannedReference(setNumber: number) {
     const setIndex = setNumber - 1;
+    const { load } = getSetTargets(exercise, setNumber);
     const reference = [
-      hasAthleteDisplayValue(exercise.plannedLoad) ? `${exercise.plannedLoad} kg` : "",
+      hasSetValue(load) ? `${load} kg` : "",
       hasAthleteDisplayValue(getPlannedReps(setIndex)) ? `${getPlannedReps(setIndex)} reps` : "",
       hasAthleteDisplayValue(
         intensityMethod === "rir" ? exercise.plannedRir ?? exercise.targetRir
@@ -2232,8 +2244,9 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
       ? exercise.clusterConfig.repsPerMiniSet.reduce<number>((total, value) => total + parsePositiveNumber(value), 0)
       : getPlannedReps(setNumber - 1);
     const result: AthleteSetDetail = { setNumber };
-    if (Number.isInteger(Number(`${reps}`.trim())) && Number(reps) >= 0) result.reps = reps;
-    if (hasAthleteDisplayValue(exercise.plannedLoad)) result.load = exercise.plannedLoad;
+    if (hasSetValue(reps) && Number.isInteger(Number(`${reps}`.trim())) && Number(reps) >= 0) result.reps = reps;
+    const { load } = getSetTargets(exercise, setNumber);
+    if (hasSetValue(load)) result.load = load;
     if (intensityMethod === "rir" && hasAthleteDisplayValue(exercise.plannedRir ?? exercise.targetRir)) result.rir = exercise.plannedRir ?? exercise.targetRir;
     if (intensityMethod === "velocity" && hasAthleteDisplayValue(exercise.targetVelocity)) result.velocity = exercise.targetVelocity;
     return result;
@@ -2242,7 +2255,7 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
   function upsertSet(detail: AthleteSetDetail) {
     const withoutSet = resolveSessionSetNumbers(setDetails).filter((entry) => entry.setNumber !== detail.setNumber).map((entry) => ({ ...entry.detail, setNumber: entry.setNumber }));
     const nextSetDetails = [...withoutSet, detail].sort((a, b) => a.setNumber - b.setNumber);
-    onUpdateExecution(index, { omittedSetNumbers: omittedSetNumbers.filter((value) => value < detail.setNumber), setDetails: nextSetDetails });
+    onUpdateExecution(index, { omittedSetNumbers: omittedSetNumbers.includes(detail.setNumber) ? omittedSetNumbers.filter((value) => value < detail.setNumber) : omittedSetNumbers, setDetails: nextSetDetails });
   }
 
   function beginEdit(setNumber: number) {
@@ -2344,15 +2357,16 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
   }
 
   const isMobility = getExerciseById(exercise.exerciseId || "")?.exerciseType === "mobility";
-  const recordedPlannedSetNumbers = new Set(resolveSessionSetNumbers(setDetails).filter((entry) => entry.setNumber <= plannedSetCount).map((entry) => entry.setNumber));
+  const plannedEntries = resolveSessionSetNumbers(setDetails).filter((entry) => entry.setNumber <= plannedSetCount);
+  const recordedPlannedSetNumbers = new Set(plannedEntries.filter(({ detail }) => isCompletedSet(detail)).map(({ setNumber }) => setNumber));
+  const resolvedSetNumbers = new Set([...omittedSetNumbers, ...recordedPlannedSetNumbers, ...plannedEntries.filter(({ detail }) =>
+    isOmittedDropSet(detail)).map(({ setNumber }) => setNumber)]);
   const requiresEffort = !completionOnly && !isMobility && recordedPlannedSetNumbers.size > 0;
   const firstOmittedSetNumber = omittedSetNumbers.length > 0 ? Math.min(...omittedSetNumbers) : null;
-  const nextPendingSetNumber = Array.from({ length: plannedSetCount }, (_, offset) => offset + 1).find((setNumber) => !recordedPlannedSetNumbers.has(setNumber) && !omittedSetNumbers.includes(setNumber)) ?? null;
+  const nextPendingSetNumber = Array.from({ length: plannedSetCount }, (_, offset) => offset + 1).find((setNumber) => !resolvedSetNumbers.has(setNumber)) ?? null;
   const nextActionableSetNumber = firstOmittedSetNumber ?? nextPendingSetNumber;
   const allPlannedSetsRecorded = plannedSetCount > 0 && Array.from({ length: plannedSetCount }, (_, offset) => offset + 1).every((setNumber) => recordedPlannedSetNumbers.has(setNumber));
-  const resolvedPlannedSets = Array.from({ length: plannedSetCount }, (_, offset) => offset + 1).filter((setNumber) =>
-    Boolean(getSessionSetByNumber(setDetails, setNumber)) || omittedSetNumbers.includes(setNumber)
-  ).length;
+  const resolvedPlannedSets = resolvedSetNumbers.size;
   const seriesResolved = !completionOnly && plannedSetCount > 0 && resolvedPlannedSets === plannedSetCount;
   const exerciseStatus = completionOnly
     ? exerciseCompleted ? "Completado" : "Pendiente"
@@ -2419,6 +2433,20 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
           const actual = getSessionSetByNumber(setDetails, setNumber);
           const omitted = setNumber <= plannedSetCount && omittedSetNumbers.includes(setNumber);
           const extra = setNumber > plannedSetCount;
+          const dropPlan = getDropSetPlan(exercise, setNumber) ?? (actual?.segments?.length ? {
+            setNumber, segments: actual.segments.map(({ id }) => ({ id }))
+          } : undefined);
+          if (dropPlan && (!actual || actual.segments?.length)) return (
+            <DropSetExecution
+              key={`${exerciseKey}-drop-${setNumber}`}
+              plan={dropPlan}
+              recorded={actual?.segments}
+              elastic={hasElasticMaterial}
+              canEdit={Boolean(actual) || setNumber === nextActionableSetNumber}
+              onChange={(segments) => upsertSet({ setNumber, segments })}
+              onNext={onNextGroupedSet}
+            />
+          );
           const isEditing = editingSetNumber === setNumber;
           const equalToPlan = Boolean(actual && !extra && isSetEqualToPlan(actual, setNumber));
           const canActOnPlannedSet = Boolean(actual) || setNumber === nextActionableSetNumber;
@@ -2440,7 +2468,7 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
                 <div className="border-t border-line bg-panel/20 px-3 py-3">
                   <p className="text-xs text-ink/50">{extra ? "Serie adicional" : `Plan · ${getPlannedReference(setNumber)}`}</p>
                   <div className="mt-2 grid grid-cols-2 gap-2">
-                    {(!hasElasticMaterial || hasAthleteDisplayValue(exercise.plannedLoad) || hasAthleteDisplayValue(setDraft.load)) ? (
+                    {(!hasElasticMaterial || hasSetValue(getSetTargets(exercise, setNumber).load) || hasAthleteDisplayValue(setDraft.load)) ? (
                       <AthleteExerciseInput dataField={`${exerciseKey}-${setNumber}-load`} inputMode="decimal" label={hasElasticMaterial ? "Carga adicional (kg)" : "Carga (kg)"} onChange={(value) => updateDraft("load", value)} value={setDraft.load} />
                     ) : null}
                     <AthleteExerciseInput dataField={`${exerciseKey}-${setNumber}-reps`} inputMode="numeric" label="Reps" onChange={(value) => updateDraft("reps", value)} value={setDraft.reps} />
