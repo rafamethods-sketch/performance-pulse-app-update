@@ -2,6 +2,8 @@
 
 import { formatExerciseTempo, type ExerciseTempo } from "@/lib/exercise-tempo";
 import { getExerciseById } from "@/lib/exercises";
+import { getExerciseSelectionDisplay } from "@/lib/exercise-variant-options";
+import { getExecutionMaterialLabel } from "@/lib/session-execution-material";
 import { formatBalanceExerciseConfiguration, type BalanceExerciseConfiguration } from "@/lib/exercise-balance-configuration";
 import type { ClusterConfig, SetMethod } from "@/lib/training-prescription";
 import { formatDropSetCount, formatDropSetPlanList, formatDropSetResult, formatExternalVolume, getDropSetPlan, getExternalVolume, getPrescribedSetCount, getSetTargets, isCompletedSet, isOmittedDropSet, type SetRecord, type SetStructure } from "@/lib/session-set-methods";
@@ -17,6 +19,9 @@ import {
 type SessionSetDetail = SetRecord;
 
 export type SessionComparisonExercise = SetStructure & {
+  materialSubstituted?: boolean;
+  selectedVariantId?: string | null;
+  selectedVariantName?: string | null;
   selectedEquipment?: string | null;
   balanceConfiguration?: BalanceExerciseConfiguration | null;
   block?: string | null;
@@ -255,6 +260,12 @@ export function SessionPlanVsActual({
                   const method = getMethodLabel(reference?.setMethod);
                   const tempo = formatExerciseTempo(reference?.tempo);
                   const volume = row.performed ? formatExternalVolume(getExternalVolume(row.performed)) : "";
+                  const equipment = row.performed?.materialSubstituted
+                    ? getExerciseSelectionDisplay(getExerciseById(row.performed.exerciseId ?? ""), row.performed)
+                    : null;
+                  const equipmentLabel = equipment?.equipment
+                    ? [getExecutionMaterialLabel(row.performed), equipment.equipment, equipment.variant].filter(Boolean).join(" · ")
+                    : "";
                   if (completionOnly) {
                     const completed = row.performed?.completion?.completed === true;
                     return (
@@ -265,7 +276,7 @@ export function SessionPlanVsActual({
                         </summary>
                       <div className="grid gap-2 border-t border-line p-3 sm:grid-cols-2 sm:p-4">
                           <div className="rounded-lg border border-line bg-panel/20 p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-ink/40">Plan</p><p className="mt-1 text-sm text-ink/65">{formatCompletionPlan(row.planned ?? reference)}</p></div>
-                          <div className="rounded-lg border border-line bg-panel/20 p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-ink/40">Real</p><p className="mt-1 text-sm font-semibold text-ink">{completed ? "✓ Completado" : "No completado"}</p></div>
+                          <div className="rounded-lg border border-line bg-panel/20 p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-ink/40">Real</p><p className="mt-1 text-sm font-semibold text-ink">{completed ? "✓ Completado" : "No completado"}</p>{equipmentLabel ? <p className="mt-1 text-xs text-ink/65">{equipmentLabel}</p> : null}</div>
                         </div>
                       </details>
                     );
@@ -280,6 +291,7 @@ export function SessionPlanVsActual({
                         <span className="shrink-0 text-lg text-ink/35 transition group-open:rotate-90">›</span>
                       </summary>
                       <div className="border-t border-line p-3 sm:p-4">
+                      {equipmentLabel ? <p className="mb-2 text-xs font-semibold text-ink/65">{equipmentLabel}</p> : null}
                       {(method || tempo) ? <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink/50">{method ? <span>{method}</span> : null}{tempo ? <span>Tempo {tempo}</span> : null}</div> : null}
                       <div className="mt-3 hidden grid-cols-[4rem_minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line px-2 pb-2 text-[10px] font-bold uppercase tracking-wide text-ink/40 sm:grid">
                         <span>Serie</span><span>Plan</span><span>Real</span>
