@@ -27,6 +27,7 @@ import { MobileNav } from "@/components/mobile-nav";
 import { Sidebar } from "@/components/sidebar";
 import { AthleteCalendarView } from "@/components/athlete/athlete-calendar-view";
 import { AthleteHistoryView } from "@/components/athlete/athlete-history-view";
+import { getExecutionMaterialLabel } from "@/lib/session-execution-material";
 import { AthleteIntakeQuestionnaire } from "@/components/athlete/athlete-intake-questionnaire";
 import { AthletePlanningView } from "@/components/athlete/athlete-planning-view";
 import { AthleteProfileView } from "@/components/athlete/athlete-profile-view";
@@ -1456,6 +1457,7 @@ type CoachPrivateNote = {
 };
 
 type ConnectedSessionExercise = SessionExerciseInput & SetStructure & {
+  materialSubstituted?: boolean;
   balanceConfiguration?: BalanceExerciseConfiguration | null;
   actualRest?: number | string | null;
   athleteNotes?: string | null;
@@ -15423,6 +15425,7 @@ function CoachTrainingPlanner({
 }
 
 type ReviewSessionExercise = SessionExerciseInput & SetStructure & {
+  materialSubstituted?: boolean;
   setMethod?: SetMethod | null;
   balanceConfiguration?: BalanceExerciseConfiguration | null;
   actualRest?: number | string | null;
@@ -15659,7 +15662,7 @@ function getExerciseMetaLabel(entry?: ReviewSessionExercise) {
   const volume = entry?.setDetails?.length ? formatExternalVolume(getExternalVolume(entry)) : "";
   const selectionDisplay = getExerciseSelectionDisplay(getExerciseById(entry?.exerciseId ?? ""), entry ?? {});
   const meta = [
-    selectionDisplay.equipment ? `Material: ${selectionDisplay.equipment}` : "",
+    selectionDisplay.equipment ? `${getExecutionMaterialLabel(entry)}: ${selectionDisplay.equipment}` : "",
     selectionDisplay.variant ? `Variante: ${selectionDisplay.variant}` : "",
     bandSummary,
     dropSummary,
@@ -15695,7 +15698,7 @@ function getExerciseDifferenceLabel(planned?: ReviewSessionExercise, performed?:
     changes.push(`${difference > 0 ? "+" : ""}${difference} reps`);
   }
 
-  if (!structured && plannedLoad !== null && performedLoad !== null && plannedLoad !== performedLoad) {
+  if (!structured && !performed.materialSubstituted && plannedLoad !== null && performedLoad !== null && plannedLoad !== performedLoad) {
     changes.push(`${performedLoad - plannedLoad > 0 ? "+" : ""}${performedLoad - plannedLoad} carga`);
   }
 

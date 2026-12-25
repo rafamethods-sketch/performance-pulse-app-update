@@ -18,6 +18,8 @@ import { SessionPlanVsActual } from "@/components/shared/session-plan-vs-actual"
 import type { ExerciseTempo } from "@/lib/exercise-tempo";
 import { getExerciseById } from "@/lib/exercises";
 import { formatExerciseElasticResistance, getExerciseSelectionDisplay, isElasticExerciseMaterial } from "@/lib/exercise-variant-options";
+import { ExecutionMaterialControl } from "@/components/athlete/execution-material-control";
+import { getExecutionMaterialLabel } from "@/lib/session-execution-material";
 import { formatBalanceExerciseConfiguration, type BalanceExerciseConfiguration } from "@/lib/exercise-balance-configuration";
 import type { CardioPlan, CardioResult, CardioZone } from "@/lib/cardio-deviation";
 import { getCardioPrescriptionLines, getCardioResultMeasurements, hasSeparateCardioPhases, isLegacyActivation, isMixedSessionType, type MixedBlockOrder } from "@/lib/cardio-prescription";
@@ -81,6 +83,7 @@ type AthleteSetDetail = {
 };
 
 type AthleteExercise = SetStructure & {
+  materialSubstituted?: boolean;
   balanceConfiguration?: BalanceExerciseConfiguration | null;
   actualRest?: number | string | null;
   athleteNotes?: string | null;
@@ -518,7 +521,7 @@ function getAthleteExerciseMaterialVariant(exercise: AthleteExercise) {
   const balanceSummary = formatBalanceExerciseConfiguration(exercise.balanceConfiguration);
 
   return [
-    hasAthleteDisplayValue(selectionDisplay.equipment) ? `Material: ${selectionDisplay.equipment}` : "",
+    hasAthleteDisplayValue(selectionDisplay.equipment) ? `${getExecutionMaterialLabel(exercise)}: ${selectionDisplay.equipment}` : "",
     hasAthleteDisplayValue(selectionDisplay.variant) ? `Variante: ${selectionDisplay.variant}` : "",
     bandSummary,
     balanceSummary ? `Configuración: ${balanceSummary}` : ""
@@ -1295,10 +1298,12 @@ export function AthleteTodayView<TClient extends AthleteClient>({
                           const groupMethodLabel = explicitGroup && explicitGroupPosition === 1
                             ? getExerciseGroupMethodLabel(explicitGroup.method, explicitGroupMembers.length)
                             : undefined;
+                          const prescribedExercise = session.plannedExercises?.find((planned) => exercise.id && planned.id === exercise.id);
                           return (
                           <AthleteExerciseCard
                             exercise={exercise}
-                            prescribedOptions={session.plannedExercises?.find((planned) => exercise.id && planned.id === exercise.id) ?? exercise}
+                            prescribedOptions={prescribedExercise ?? exercise}
+                            prescribedMaterialOptions={prescribedExercise}
                             index={index}
                             isFinished={finishedExerciseKeys.has(exerciseKey)}
                             isOpen={openExerciseKey === exerciseKey}
@@ -2173,9 +2178,10 @@ function getUpdatedExerciseFromSetDetails(exercise: AthleteExercise, setDetails:
   return updates;
 }
 
-function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLabel, isFinished, isOpen, navigationLabel, plannedRestOverride, onFinish, onNextGroupedSet, onOpen, onToggleCompletion, onUpdate, onUpdateExecution }: {
+function AthleteExerciseCard({ exercise, prescribedOptions, prescribedMaterialOptions, index, groupMethodLabel, isFinished, isOpen, navigationLabel, plannedRestOverride, onFinish, onNextGroupedSet, onOpen, onToggleCompletion, onUpdate, onUpdateExecution }: {
   exercise: AthleteExercise;
   prescribedOptions: AthleteExercise;
+  prescribedMaterialOptions?: AthleteExercise;
   index: number;
   groupMethodLabel?: string;
   isFinished: boolean;
@@ -2189,7 +2195,8 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
   onUpdate: (index: number, updates: Partial<AthleteExercise>) => void;
   onUpdateExecution: (index: number, updates: Partial<AthleteExercise>) => void;
 }) {
-  const exerciseName = exercise.exerciseName || getExerciseById(exercise.exerciseId || "")?.name || "Ejercicio sin especificar";
+  const definition = getExerciseById(exercise.exerciseId || "");
+  const exerciseName = exercise.exerciseName || definition?.name || "Ejercicio sin especificar";
   const setDetails = normalizeSetDetails(exercise);
   const materialVariant = getAthleteExerciseMaterialVariant(exercise);
   const prescription = getAthleteExercisePrescription(exercise, plannedRestOverride);
@@ -2266,6 +2273,7 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
   }
 
   function confirmAccordingToPlan(setNumber: number) {
+    if (exercise.materialSubstituted) return;
     upsertSet(getPlannedSetValues(setNumber));
     setEditingSetNumber(null);
   }
@@ -2412,6 +2420,14 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
 
       {isOpen ? <div className="border-t border-line px-3 pb-3 pt-3">
         {materialVariant ? <p className="text-sm font-medium text-ink/65">{materialVariant}</p> : null}
+        {definition && prescribedMaterialOptions ? (
+          <ExecutionMaterialControl exercise={exercise} plan={prescribedMaterialOptions} definition={definition} onChange={(patch) => {
+            setEditingSetNumber(null);
+            setSetDraft({ setNumber: totalSetCount + 1 });
+            setSetValidation("");
+            onUpdateExecution(index, patch);
+          }} />
+        ) : null}
         {prescription.length > 0 ? <p className="mt-1 text-sm font-medium text-ink/65">Plan · {prescription.join(" · ")}</p> : null}
         <AthleteExerciseOptions exercise={prescribedOptions} />
 
@@ -2450,7 +2466,7 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
           const isEditing = editingSetNumber === setNumber;
           const equalToPlan = Boolean(actual && !extra && isSetEqualToPlan(actual, setNumber));
           const canActOnPlannedSet = Boolean(actual) || setNumber === nextActionableSetNumber;
-          const canConfirmPlan = hasAthleteDisplayValue(getPlannedSetValues(setNumber).reps);
+          const canConfirmPlan = !exercise.materialSubstituted && hasAthleteDisplayValue(getPlannedSetValues(setNumber).reps);
           const display = omitted ? "No realizada" : actual ? [hasAthleteDisplayValue(actual.load) ? `${actual.load} kg` : "", `${actual.reps ?? "—"} reps`, hasAthleteDisplayValue(actual.rir) ? `RIR ${actual.rir}` : "", hasAthleteDisplayValue(actual.velocity) ? `${actual.velocity} m/s` : ""].filter(Boolean).join(" · ") : extra ? "Serie adicional" : getPlannedReference(setNumber) || "Sin detalle";
           return (
             <div className={`${setNumber > 1 ? "border-t border-line" : ""} ${omitted ? "bg-clay/5" : ""}`} key={`${exerciseKey}-${setNumber}`}>
@@ -2458,7 +2474,7 @@ function AthleteExerciseCard({ exercise, prescribedOptions, index, groupMethodLa
                 <span className="w-10 shrink-0 text-xs font-bold text-ink/50">S{setNumber}</span>
                 <span className="min-w-[9rem] flex-1 break-words text-sm font-semibold text-ink">{display}</span>
                 {!isEditing ? <div className="ml-auto flex shrink-0 items-center gap-1">
-                  {!extra ? <button aria-label="Realizada según el plan" className={`grid h-11 w-11 place-items-center rounded-md text-base font-bold disabled:cursor-not-allowed disabled:opacity-35 ${equalToPlan ? "bg-[rgb(var(--color-success))]/10 text-[rgb(var(--color-success))]" : "text-ink/50 hover:bg-panel"}`} disabled={!canConfirmPlan || !canActOnPlannedSet} onClick={() => confirmAccordingToPlan(setNumber)} title={canConfirmPlan ? "Realizada según el plan" : "Modifica la serie para registrar un rango planificado"} type="button">✓</button> : null}
+                  {!extra && !exercise.materialSubstituted ? <button aria-label="Realizada según el plan" className={`grid h-11 w-11 place-items-center rounded-md text-base font-bold disabled:cursor-not-allowed disabled:opacity-35 ${equalToPlan ? "bg-[rgb(var(--color-success))]/10 text-[rgb(var(--color-success))]" : "text-ink/50 hover:bg-panel"}`} disabled={!canConfirmPlan || !canActOnPlannedSet} onClick={() => confirmAccordingToPlan(setNumber)} title={canConfirmPlan ? "Realizada según el plan" : "Modifica la serie para registrar un rango planificado"} type="button">✓</button> : null}
                   <button aria-label="Modificar serie" className={`grid h-11 w-11 place-items-center rounded-md text-sm disabled:cursor-not-allowed disabled:opacity-35 ${actual && !equalToPlan ? "bg-amber-50 text-amber-800" : "text-ink/50 hover:bg-panel"}`} disabled={!extra && !canActOnPlannedSet} onClick={() => beginEdit(setNumber)} title="Modificar serie" type="button">✎</button>
                   <button aria-label={extra ? "Eliminar serie adicional" : "No realizar esta serie ni las siguientes"} className={`grid h-11 w-11 place-items-center rounded-md text-base disabled:cursor-not-allowed disabled:opacity-35 ${omitted ? "bg-clay/10 text-clay" : "text-ink/50 hover:bg-panel"}`} disabled={!extra && !actual && setNumber !== nextPendingSetNumber} onClick={() => extra ? deleteExtraSet(setNumber) : omitSet(setNumber)} title={extra ? "Eliminar serie adicional" : "No realizar esta serie ni las siguientes"} type="button">×</button>
                 </div> : null}

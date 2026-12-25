@@ -2,6 +2,8 @@
 
 import { formatExerciseTempo, type ExerciseTempo } from "@/lib/exercise-tempo";
 import { getExerciseById } from "@/lib/exercises";
+import { getExerciseSelectionDisplay } from "@/lib/exercise-variant-options";
+import { getExecutionMaterialLabel } from "@/lib/session-execution-material";
 import { formatBalanceExerciseConfiguration, type BalanceExerciseConfiguration } from "@/lib/exercise-balance-configuration";
 import type { ClusterConfig, SetMethod } from "@/lib/training-prescription";
 import { formatDropSetCount, formatDropSetPlanList, formatDropSetResult, formatExternalVolume, getDropSetPlan, getExternalVolume, getPrescribedSetCount, getSetTargets, isCompletedSet, isOmittedDropSet, type SetRecord, type SetStructure } from "@/lib/session-set-methods";
@@ -17,6 +19,9 @@ import {
 type SessionSetDetail = SetRecord;
 
 export type SessionComparisonExercise = SetStructure & {
+  materialSubstituted?: boolean;
+  selectedVariantId?: string | null;
+  selectedVariantName?: string | null;
   selectedEquipment?: string | null;
   balanceConfiguration?: BalanceExerciseConfiguration | null;
   block?: string | null;
@@ -255,6 +260,9 @@ export function SessionPlanVsActual({
                   const method = getMethodLabel(reference?.setMethod);
                   const tempo = formatExerciseTempo(reference?.tempo);
                   const volume = row.performed ? formatExternalVolume(getExternalVolume(row.performed)) : "";
+                  const equipment = row.performed?.materialSubstituted
+                    ? getExerciseSelectionDisplay(getExerciseById(row.performed.exerciseId ?? ""), row.performed)
+                    : null;
                   if (completionOnly) {
                     const completed = row.performed?.completion?.completed === true;
                     return (
@@ -280,6 +288,7 @@ export function SessionPlanVsActual({
                         <span className="shrink-0 text-lg text-ink/35 transition group-open:rotate-90">›</span>
                       </summary>
                       <div className="border-t border-line p-3 sm:p-4">
+                      {equipment?.equipment ? <p className="mb-2 text-xs font-semibold text-ink/65">{getExecutionMaterialLabel(row.performed)} · {equipment.equipment}{equipment.variant ? ` · ${equipment.variant}` : ""}</p> : null}
                       {(method || tempo) ? <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink/50">{method ? <span>{method}</span> : null}{tempo ? <span>Tempo {tempo}</span> : null}</div> : null}
                       <div className="mt-3 hidden grid-cols-[4rem_minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line px-2 pb-2 text-[10px] font-bold uppercase tracking-wide text-ink/40 sm:grid">
                         <span>Serie</span><span>Plan</span><span>Real</span>

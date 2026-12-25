@@ -13,6 +13,7 @@ import { AthleteExerciseOptions, AthleteObservation, AthleteSessionObservations 
 import type { ExerciseTempo } from "@/lib/exercise-tempo";
 import { getExerciseById } from "@/lib/exercises";
 import { formatExerciseElasticResistance, getExerciseSelectionDisplay } from "@/lib/exercise-variant-options";
+import { getExecutionMaterialLabel } from "@/lib/session-execution-material";
 import { formatBalanceExerciseConfiguration, type BalanceExerciseConfiguration } from "@/lib/exercise-balance-configuration";
 import { getResistanceMethodById, type ResistanceMethod } from "@/lib/resistance-methods";
 import { getSportZoneProfile, type ResistanceSport, type ResistanceZone } from "@/lib/resistance-zones";
@@ -40,6 +41,8 @@ type AthleteWellness = {
 import type { SetMethod } from "@/lib/training-prescription";
 
 type ReviewSessionExercise = SetStructure & {
+  materialSubstituted?: boolean;
+  selectedVariantId?: string | null;
   setMethod?: SetMethod | null;
   balanceConfiguration?: BalanceExerciseConfiguration | null;
   actualRest?: number | string | null;
@@ -248,7 +251,7 @@ function getExerciseMetaLabel(entry?: ReviewSessionExercise) {
   const selectionDisplay = getExerciseSelectionDisplay(getExerciseById(entry?.exerciseId ?? ""), entry ?? {});
   const balanceSummary = formatBalanceExerciseConfiguration(entry?.balanceConfiguration);
   return [
-    hasDisplayValue(selectionDisplay.equipment) ? `Material: ${selectionDisplay.equipment}` : "",
+    hasDisplayValue(selectionDisplay.equipment) ? `${getExecutionMaterialLabel(entry)}: ${selectionDisplay.equipment}` : "",
     hasDisplayValue(selectionDisplay.variant) ? `Variante: ${selectionDisplay.variant}` : "",
     bandSummary,
     balanceSummary ? `Configuración: ${balanceSummary}` : ""

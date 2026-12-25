@@ -185,6 +185,68 @@ export function getExerciseVariantOptions(exercise: ExerciseDefinition, selectio
   };
 }
 
+export type ExecutionMaterialChoice = ReturnType<typeof selectionFor>;
+export type ExecutionMaterialOption = {
+  material: string;
+  direct?: ExecutionMaterialChoice;
+  choices: ExecutionMaterialChoice[];
+};
+
+function isAttachment(material: string) {
+  return /^(agarre|cuerda|tobillera|arnes|cinturon|disco|chaleco lastrado|barra larga)( |$)/.test(normalizeComparableMaterial(material));
+}
+
+function isSupport(material: string) {
+  return /^(banco|cajon|cajones|step|escalon|soporte|soportes|plataforma|plataformas|pared|silla|mesa|apoyo|bloques|barandilla)( |$)/.test(normalizeComparableMaterial(material));
+}
+
+export function getExecutionMaterialOptions(exercise: ExerciseDefinition, current: ExerciseSelection): ExecutionMaterialOption[] {
+  const materials = getSessionMaterialOptions(exercise);
+  const resolved = resolveExerciseVariantOptions(exercise, current, materials);
+  const variant = resolved.selectedTechnicalVariant;
+  if (resolved.hasUnknownVariant || resolved.conflictingMaterial) return [];
+
+  const baseHasSupport = exercise.equipment.some(isSupport);
+  const baseHasResistance = exercise.equipment.some((item) => !isSupport(item) && !isAttachment(item));
+  const options = materials.allMaterials.flatMap((material): ExecutionMaterialOption[] => {
+    if (materialsMatch(resolved.selectedEquipment, material)) return [];
+    const matches = (items: readonly string[]) => items.some((item) => materialsMatch(item, material));
+    const equivalents = materials.equivalents.filter((item) => materialsMatch(item.material, material));
+    const additional = matches(exercise.compatibleEquipment ?? []);
+    const supportOnly = isSupport(material) && baseHasResistance;
+    const bodyweightNeedsSupport = materialsMatch(material, "Peso corporal") && baseHasSupport &&
+      exercise.equipment.every((item) => materialsMatch(item, "Peso corporal") || isSupport(item));
+    const hasBase = additional || (matches(exercise.equipment) && !supportOnly && !bodyweightNeedsSupport);
+    const explicit = resolved.technicalVariants.filter((item) => {
+      const equipment = materials.materialsForVariant(item);
+      const classification = materials.classes.get(item);
+      return matches(equipment) && (!isSupport(material) || !supportOnly || classification?.kind === "combined" || equipment.length === 1);
+    });
+    // An attachment alone is not an implement unless the catalog defines it as a complete setup.
+    if (isAttachment(material) && !additional && !equivalents.length && !explicit.some((item) =>
+      materials.materialsForVariant(item).length === 1)) return [];
+    const automatic = getExerciseSelectionAfterMaterialChange(exercise, {}, material);
+    if (!automatic || (!hasBase && !equivalents.length && !explicit.length)) return [];
+
+    if (variant && supportsMaterial(materials.materialsForVariant(variant), material)) {
+      const direct = getExerciseSelectionAfterMaterialChange(exercise, current, material);
+      if (direct) return [{ material, direct, choices: [] }];
+    }
+    const combined = explicit.some((item) => materials.classes.get(item)?.kind === "combined");
+    const base = automatic.selectedVariantId || (hasBase && (!combined || additional)) ? automatic : undefined;
+    if (!variant && base && equivalents.length <= 1) return [{ material, direct: base, choices: [] }];
+
+    const choices = [
+      ...(base ? [base] : []),
+      ...equivalents.map(({ variant: item }) => selectionFor(material, item)),
+      ...explicit.flatMap((item) => getExerciseSelectionAfterTechnicalVariantChange(exercise, automatic, item) ?? [])
+    ].filter((item, index, list) => list.findIndex((entry) => entry.selectedVariantId === item.selectedVariantId) === index);
+    return choices.length ? [{ material, choices }] : [];
+  });
+  return !resolved.selectedEquipment && options.length < 2 ? [] : options;
+}
+
+
 export function getExerciseSelectionDisplay(exercise: ExerciseDefinition | null, selection: ExerciseSelection) {
   if (!exercise) {
     return {
