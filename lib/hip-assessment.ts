@@ -1,4 +1,4 @@
-import { calculateKneeDifference } from "@/lib/knee-assessment";
+import { calculateKneeDifference, type KneeAssessment } from "@/lib/knee-assessment";
 
 export type HipDomain = "tolerance" | "rom" | "strength" | "control" | "performance";
 export type HipDomainStatus = "incomplete" | "adequate" | "finding" | "priority";
@@ -8,7 +8,15 @@ export type HipStrengthPattern = "abduction" | "adduction" | "extension" | "flex
 export type HipStrengthMethod = "dynamometer" | "load_repetitions" | "isometric" | "qualitative";
 export type HipControlResult = "adequate" | "mild_compensation" | "clear_compensation" | "discomfort" | "not_performed";
 
+export type HipMeasureContext = {
+  position?: string;
+  instrument?: string;
+};
+
+export type HipRomMovement = "flexion" | "internalRotation" | "externalRotation" | "extension";
+
 export type HipStrengthResult = {
+  context?: HipMeasureContext;
   method?: HipStrengthMethod;
   unit?: string;
   right: number | null;
@@ -34,19 +42,39 @@ export type HipAssessment = {
     externalRotationLeft: number | null;
     extensionRight?: number | null;
     extensionLeft?: number | null;
+    context?: Partial<Record<HipRomMovement, HipMeasureContext>>;
     affectsTask?: "yes" | "no" | "inconclusive";
   };
   strength: Record<HipStrengthPattern, HipStrengthResult>;
   control: { right?: HipControlResult; left?: HipControlResult };
   notes?: string;
+  hopReference?: HipHopReference;
 };
 
-export type HipSharedPerformance = {
+export type HipHopReference = {
+  source: "knee";
+  test: "single-leg-hop-for-distance";
   assessmentId: string;
   date: string;
   right: number;
   left: number;
 };
+
+export function captureHipHopReference(
+  kneeAssessments: readonly KneeAssessment[],
+  hipDate: string
+): HipHopReference | undefined {
+  let reference: HipHopReference | undefined;
+  for (const { id, date, performance } of kneeAssessments) {
+    const right = performance?.right;
+    const left = performance?.left;
+    if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > hipDate) continue;
+    if (typeof right !== "number" || !Number.isFinite(right) || typeof left !== "number" || !Number.isFinite(left)) continue;
+    if (reference && reference.date >= date) continue;
+    reference = { assessmentId: id, date, right, left, source: "knee", test: "single-leg-hop-for-distance" };
+  }
+  return reference;
+}
 
 export const hipAssessmentConfig = {
   version: "hip-v1",
@@ -76,8 +104,7 @@ export const hipStatusLabels: Record<HipDomainStatus, string> = {
 export const calculateHipDifference = calculateKneeDifference;
 
 export function getHipDomainStatuses(
-  assessment: HipAssessment,
-  sharedPerformance?: HipSharedPerformance | null
+  assessment: HipAssessment
 ): Record<HipDomain, HipDomainStatus> {
   const taskValues = Object.values(assessment.tolerance);
   const tolerance: HipDomainStatus = taskValues.length < 4
@@ -126,8 +153,9 @@ export function getHipDomainStatuses(
         ? "finding"
         : "adequate";
 
-  const performanceDifference = sharedPerformance
-    ? calculateHipDifference(sharedPerformance.right, sharedPerformance.left)
+  const reference = assessment.hopReference;
+  const performanceDifference = reference
+    ? calculateHipDifference(reference.right, reference.left)
     : null;
   const performance: HipDomainStatus = !performanceDifference
     ? "incomplete"

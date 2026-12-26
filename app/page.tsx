@@ -92,7 +92,7 @@ import {
 } from "@/lib/planning-session-guide";
 import { ankleStatusLabels, getAnkleDomainStatuses, type AnkleAssessment, type AnkleDomainStatus } from "@/lib/ankle-assessment";
 import { getKneeDomainStatuses, kneeStatusLabels, type KneeAssessment, type KneeDomainStatus } from "@/lib/knee-assessment";
-import { getHipDomainStatuses, hipStatusLabels, type HipAssessment, type HipDomainStatus, type HipSharedPerformance } from "@/lib/hip-assessment";
+import { getHipDomainStatuses, hipStatusLabels, type HipAssessment, type HipDomainStatus } from "@/lib/hip-assessment";
 import {
   acwrRanges,
   calculateACWR,
@@ -126,6 +126,7 @@ import {
   getFunctionalAssessmentGroupKey,
   getFunctionalAssessmentHistory,
   getFunctionalAssessmentRegion,
+  getFunctionalAssessmentSeries,
   type FunctionalAssessmentHistoryItem,
   type FunctionalAssessmentRecord,
   type FunctionalAssessmentRegion
@@ -10760,6 +10761,48 @@ function buildAssessmentGroups(assessments: AssessmentEntry[]) {
   }));
 }
 
+const regionalEvolutionMethodLabels: Record<string, string> = {
+  dynamometer: "Dinamometría",
+  isometric: "Isométrico",
+  load_repetitions: "Carga / repeticiones",
+  machine: "Máquina"
+};
+
+function FunctionalAssessmentEvolution({ history }: { history: FunctionalAssessmentHistoryItem[] }) {
+  const series = useMemo(() => getFunctionalAssessmentSeries(history), [history]);
+  const [selectedId, setSelectedId] = useState("");
+  const selected = series.find((item) => item.id === selectedId) ?? series[0];
+  if (!selected) return <p className="px-2 py-1 text-xs text-ink/55">Aún no hay medidas con datos suficientes para mostrar la evolución.</p>;
+
+  const { entries, measure } = selected;
+  const latest = entries[entries.length - 1];
+  const previous = entries[entries.length - 2];
+  const change = previous ? Number((latest.parsedValue - previous.parsedValue).toFixed(2)) : null;
+  const best = measure.preferHigher ? entries.reduce((highest, entry) => Math.max(highest, entry.parsedValue), latest.parsedValue) : null;
+
+  return (
+    <section className="grid min-w-0 gap-2 rounded-md border border-line bg-panel/25 p-2.5">
+      <label className="grid gap-1 text-xs font-semibold text-ink">
+        Evolución regional · medida
+        <select className="h-9 w-full min-w-0 rounded-md border border-line bg-white px-2 font-normal" onChange={(event) => setSelectedId(event.target.value)} value={selected.id}>
+          {series.map(({ id, measure }) => {
+            const method = regionalEvolutionMethodLabels[measure.protocol.split(":").at(-1) ?? ""];
+            const label = [measure.label, measure.side === "right" ? "derecha" : "izquierda", measure.unit, method, measure.context?.position, measure.context?.instrument]
+              .filter(Boolean).join(" · ");
+            return <option key={id} value={id}>{label}</option>;
+          })}
+        </select>
+      </label>
+      <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink/65">
+        <div><dt className="font-semibold">Último · {formatDisplayDate(latest.date)}</dt><dd>{latest.parsedValue} {measure.unit}</dd></div>
+        {best !== null && entries.length > 1 ? <div><dt className="font-semibold">Mejor</dt><dd>{best} {measure.unit}</dd></div> : null}
+        {change !== null && previous ? <div><dt className="font-semibold">Cambio · desde {formatDisplayDate(previous.date)}</dt><dd>{change > 0 ? "+" : ""}{change} {measure.unit}</dd></div> : null}
+      </dl>
+      <AssessmentEvolutionChart compact entries={entries} unit={measure.unit} />
+    </section>
+  );
+}
+
 function FunctionalAssessmentHistoryCard({
   disabled,
   highlighted,
@@ -10812,31 +10855,29 @@ function FunctionalAssessmentHistoryCard({
       {latest ? (
         <details className="mt-3 rounded-md border border-line bg-white">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-semibold text-ink/65">
-            <span>Historial completo</span>
+            <span>Evolución e historial completo</span>
             <span>{history.length} ›</span>
           </summary>
           <div className="grid gap-2 border-t border-line p-2">
+            <FunctionalAssessmentEvolution history={history} />
             {history.map((item) => (
               <div className="rounded-md bg-panel/35 p-2.5" key={item.id}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-semibold text-ink">{formatDisplayDate(item.date)}</p>
-                    <p className="mt-0.5 text-[11px] text-ink/45">ID histórico conservado</p>
-                  </div>
+                  <p className="text-xs font-semibold text-ink">{formatDisplayDate(item.date)}</p>
                   <button className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/60" onClick={() => onOpen(item.assessment)} type="button">Ver valoración</button>
                 </div>
                 {item.changes.length > 0 ? (
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-[11px] font-semibold text-moss">{item.changes.length} cambios comparables vs. anterior</summary>
+                    <summary className="cursor-pointer text-[11px] font-semibold text-moss">{item.changes.length} cambios frente a la última medida compatible</summary>
                     <div className="mt-1.5 grid gap-1 text-[11px] text-ink/55">
                       {item.changes.map((change) => (
                         <p key={`${change.protocol}-${change.key}`}>
-                          {change.label} · {change.side === "right" ? "derecha" : "izquierda"}: {change.previousValue} → {change.value} {change.unit} ({change.delta > 0 ? "+" : ""}{change.delta})
+                          {change.label} · {change.side === "right" ? "derecha" : "izquierda"}: {change.previousValue} → {change.value} {change.unit} ({change.delta > 0 ? "+" : ""}{change.delta}) · {formatDisplayDate(change.previousDate)}
                         </p>
                       ))}
                     </div>
                   </details>
-                ) : <p className="mt-2 text-[11px] text-ink/40">Sin mediciones anteriores comparables por protocolo, unidad y lado.</p>}
+                ) : <p className="mt-2 text-[11px] text-ink/40">Sin mediciones anteriores compatibles.</p>}
               </div>
             ))}
           </div>
@@ -11373,17 +11414,6 @@ function AssessmentsView({
     }
   }
 
-  const sharedHipPerformance: HipSharedPerformance | null = (() => {
-    const kneeAssessment = client?.kneeAssessments?.find((assessment) => (
-      assessment.performance.right !== null && assessment.performance.left !== null
-    ));
-    return kneeAssessment ? {
-      assessmentId: kneeAssessment.id,
-      date: kneeAssessment.date,
-      right: kneeAssessment.performance.right as number,
-      left: kneeAssessment.performance.left as number
-    } : null;
-  })();
   const recentAssessmentResults = useMemo(() => assessmentGroups
     .map((group) => ({ group, latest: group.entries[group.entries.length - 1] }))
     .sort((left, right) => getAssessmentDateValue(right.latest.date) - getAssessmentDateValue(left.latest.date))
@@ -11432,9 +11462,10 @@ function AssessmentsView({
     const timeoutId = window.setTimeout(() => setIsContextHighlightVisible(false), 5000);
     return () => window.clearTimeout(timeoutId);
   }, [client?.id, focusRequest]);
+  const hipHistory = getFunctionalAssessmentHistory("hip", client?.hipAssessments ?? []);
   const functionalAssessmentItems = [
     {
-      history: getFunctionalAssessmentHistory("hip", client?.hipAssessments ?? []),
+      history: hipHistory,
       onNew: () => { setSelectedHipAssessment(null); setShowHipAssessment(true); },
       onOpen: (assessment: FunctionalAssessmentRecord) => { setSelectedHipAssessment(assessment as HipAssessment); setShowHipAssessment(true); },
       region: "hip" as const
@@ -11560,7 +11591,7 @@ function AssessmentsView({
           <button className="w-fit rounded-md border border-line bg-white px-4 py-2 text-sm font-semibold text-ink disabled:opacity-45" disabled={!client} onClick={() => { setSelectedHipAssessment(null); setShowHipAssessment(true); }} type="button">{client?.hipAssessments?.length ? "Reevaluar" : "Iniciar valoración"}</button>
         </div>
         {client?.hipAssessments?.length ? <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-3">{client.hipAssessments.map((assessment) => {
-          const statuses = getHipDomainStatuses(assessment, sharedHipPerformance);
+          const statuses = getHipDomainStatuses(assessment);
           const tones: Record<HipDomainStatus, string> = { incomplete: "bg-panel text-ink/45", adequate: "bg-mint text-moss", finding: "bg-amber-50 text-amber-800", priority: "bg-orange-50 text-orange-800" };
           const dots: Record<HipDomainStatus, string> = { incomplete: "bg-ink/25", adequate: "bg-moss", finding: "bg-amber-500", priority: "bg-orange-500" };
           const mainStatus = (assessment.safetyFlag ? "priority" : Object.values(statuses).find((status) => status === "priority") ?? Object.values(statuses).find((status) => status === "finding") ?? Object.values(statuses).find((status) => status === "incomplete") ?? "adequate") as HipDomainStatus;
@@ -12110,7 +12141,9 @@ function AssessmentsView({
           })}
           requireRecordedResult={Boolean(recordingSchedule)}
           readOnly={Boolean(selectedHipAssessment)}
-          sharedPerformance={sharedHipPerformance}
+          kneeAssessments={client.kneeAssessments ?? []}
+          key={`${client.id}:${selectedHipAssessment?.id ?? "new"}`}
+          evolution={selectedHipAssessment ? <FunctionalAssessmentEvolution history={hipHistory} /> : null}
         />
       ) : null}
 
@@ -12132,15 +12165,21 @@ function AssessmentsView({
   );
 }
 
-function AssessmentEvolutionChart({ entries, unit }: { entries: AssessmentGroup["entries"]; unit: string }) {
-  const chartEntries = entries.slice(-6);
+function AssessmentEvolutionChart({ compact = false, entries, unit }: {
+  compact?: boolean;
+  entries: readonly { date: string; parsedValue: number | null }[];
+  unit: string;
+}) {
+  const chartEntries = entries.slice(compact ? -4 : -6);
   if (chartEntries.length === 0) {
     return <p className="rounded-md border border-dashed border-line bg-panel/30 p-5 text-center text-sm text-ink/50">No hay registros válidos y comparables para representar.</p>;
   }
 
-  const width = 720;
-  const height = 300;
-  const padding = { bottom: 48, left: 58, right: 24, top: 28 };
+  const width = compact ? 450 : 720;
+  const height = compact ? 160 : 300;
+  const padding = compact
+    ? { bottom: 32, left: 65, right: 45, top: 26 }
+    : { bottom: 48, left: 58, right: 24, top: 28 };
   const values = chartEntries.map((entry) => entry.parsedValue as number);
   const minValue = Math.min(...values);
   const maxValue = Math.max(...values);
@@ -12155,14 +12194,14 @@ function AssessmentEvolutionChart({ entries, unit }: { entries: AssessmentGroup[
 
   return (
     <div className="max-w-full overscroll-x-contain overflow-x-auto rounded-md border border-line bg-panel/40 p-2 sm:p-3">
-      <svg aria-label={`Evolución de las últimas ${chartEntries.length} valoraciones`} className="h-auto min-w-[34rem] w-full" role="img" viewBox={`0 0 ${width} ${height}`}>
+      <svg aria-label={`Evolución de las últimas ${chartEntries.length} valoraciones`} className={compact ? "mx-auto h-auto w-full max-w-[32rem]" : "h-auto min-w-[34rem] w-full"} role="img" viewBox={`0 0 ${width} ${height}`}>
         {[0, 0.5, 1].map((position) => {
           const y = padding.top + position * plotHeight;
           const value = paddedMax - position * (paddedMax - paddedMin);
           return (
             <g key={position}>
               <line className="text-ink/10" stroke="currentColor" strokeWidth="1" x1={padding.left} x2={width - padding.right} y1={y} y2={y} />
-              <text className="fill-ink/45 text-[11px] font-semibold" textAnchor="end" x={padding.left - 10} y={y + 4}>{Number(value.toFixed(2))}</text>
+              <text className={`fill-ink/45 font-semibold ${compact ? "text-sm" : "text-[11px]"}`} textAnchor="end" x={padding.left - 10} y={y + 4}>{Number(value.toFixed(2))}</text>
             </g>
           );
         })}
@@ -12171,11 +12210,11 @@ function AssessmentEvolutionChart({ entries, unit }: { entries: AssessmentGroup[
           const value = entry.parsedValue as number;
           const label = `${formatDisplayDate(entry.date)}: ${value}${unit ? ` ${unit}` : ""}`;
           return (
-            <g aria-label={label} key={`${entry.originalIndex}-${entry.date}`} role="img" tabIndex={0}>
+            <g aria-label={label} key={`${index}-${entry.date}`} role="img" tabIndex={0}>
               <title>{label}</title>
               <circle className="fill-moss stroke-white" cx={getX(index)} cy={getY(value)} r="6" strokeWidth="3" />
-              <text className="fill-ink/65 text-[11px] font-semibold" textAnchor="middle" x={getX(index)} y={getY(value) - 13}>{value}</text>
-              <text className="fill-ink/45 text-[10px] font-semibold" textAnchor="middle" x={getX(index)} y={height - 18}>{formatDisplayDate(entry.date)}</text>
+              <text className={`fill-ink/65 font-semibold ${compact ? "text-sm" : "text-[11px]"}`} textAnchor="middle" x={getX(index)} y={getY(value) - 13}>{value}</text>
+              <text className={`fill-ink/45 font-semibold ${compact ? "text-sm" : "text-[10px]"}`} textAnchor="middle" x={getX(index)} y={height - 18}>{formatDisplayDate(entry.date)}</text>
             </g>
           );
         })}
