@@ -27,6 +27,7 @@ type ScheduledAssessmentClient = {
   ankleAssessments?: ScheduledAssessmentResultLink[];
   kneeAssessments?: ScheduledAssessmentResultLink[];
   hipAssessments?: ScheduledAssessmentResultLink[];
+  lumbarAssessments?: ScheduledAssessmentResultLink[];
 };
 
 export type ScheduledAssessmentItem = {
@@ -74,7 +75,7 @@ export function formatScheduledAssessmentDate(date: string) {
 export function getCompletedScheduledAssessmentIds(client: ScheduledAssessmentClient) {
   return new Set([
     ...(client.assessments ?? []), ...(client.ankleAssessments ?? []),
-    ...(client.kneeAssessments ?? []), ...(client.hipAssessments ?? [])
+    ...(client.kneeAssessments ?? []), ...(client.hipAssessments ?? []), ...(client.lumbarAssessments ?? [])
   ].flatMap((record) => record.scheduledAssessmentId ? [record.scheduledAssessmentId] : []));
 }
 

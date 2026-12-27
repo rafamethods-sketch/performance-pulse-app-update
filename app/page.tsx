@@ -45,6 +45,7 @@ import { getPlanningProgressionIds, type PlanningProgressionId } from "@/lib/pla
 import { CoachAttentionCenter } from "@/components/coach/coach-attention-center";
 import { CoachAnkleAssessment } from "@/components/coach/coach-ankle-assessment";
 import { CoachHipAssessment } from "@/components/coach/coach-hip-assessment";
+import { CoachLumbarAssessment } from "@/components/coach/coach-lumbar-assessment";
 import { CoachKneeAssessment } from "@/components/coach/coach-knee-assessment";
 import { CoachAnalyticsView } from "@/components/coach/coach-analytics-view";
 import { ClientDashboardView } from "@/components/coach/client-dashboard-view";
@@ -93,6 +94,7 @@ import {
 import { ankleStatusLabels, getAnkleDomainStatuses, type AnkleAssessment, type AnkleDomainStatus } from "@/lib/ankle-assessment";
 import { getKneeDomainStatuses, kneeStatusLabels, type KneeAssessment, type KneeDomainStatus } from "@/lib/knee-assessment";
 import { getHipDomainStatuses, hipStatusLabels, type HipAssessment, type HipDomainStatus } from "@/lib/hip-assessment";
+import { canSaveLumbarAssessment, describeLumbarAssessment, hasLumbarAssessmentResult, isLumbarOnlySchedule, type LumbarAssessment } from "@/lib/lumbar-assessment";
 import {
   acwrRanges,
   calculateACWR,
@@ -1597,6 +1599,7 @@ type CoachClient = Omit<BaseCoachClient, "assessments" | "sessionRecords"> & {
   }>;
   ankleAssessments?: Array<AnkleAssessment & ScheduledAssessmentResultLink>;
   hipAssessments?: Array<HipAssessment & ScheduledAssessmentResultLink>;
+  lumbarAssessments?: Array<LumbarAssessment & ScheduledAssessmentResultLink>;
   kneeAssessments?: Array<KneeAssessment & ScheduledAssessmentResultLink>;
   availableEquipment?: string;
   business?: ClientBusinessData;
@@ -7454,7 +7457,8 @@ function PlanningView({
         assessments: removeDeletedScheduledAssessmentLinks(client.assessments, deletedIds),
         ankleAssessments: client.ankleAssessments && removeDeletedScheduledAssessmentLinks(client.ankleAssessments, deletedIds),
         kneeAssessments: client.kneeAssessments && removeDeletedScheduledAssessmentLinks(client.kneeAssessments, deletedIds),
-        hipAssessments: client.hipAssessments && removeDeletedScheduledAssessmentLinks(client.hipAssessments, deletedIds)
+        hipAssessments: client.hipAssessments && removeDeletedScheduledAssessmentLinks(client.hipAssessments, deletedIds),
+        lumbarAssessments: client.lumbarAssessments && removeDeletedScheduledAssessmentLinks(client.lumbarAssessments, deletedIds)
       } : {}),
       ...preparePlanningGuideSave({
         ...client.planning,
@@ -10768,6 +10772,10 @@ const regionalEvolutionMethodLabels: Record<string, string> = {
   machine: "Máquina"
 };
 
+function getFunctionalAssessmentSideLabel(side?: "right" | "left") {
+  return side ? (side === "right" ? "derecha" : "izquierda") : "";
+}
+
 function FunctionalAssessmentEvolution({ history }: { history: FunctionalAssessmentHistoryItem[] }) {
   const series = useMemo(() => getFunctionalAssessmentSeries(history), [history]);
   const [selectedId, setSelectedId] = useState("");
@@ -10787,7 +10795,7 @@ function FunctionalAssessmentEvolution({ history }: { history: FunctionalAssessm
         <select className="h-9 w-full min-w-0 rounded-md border border-line bg-white px-2 font-normal" onChange={(event) => setSelectedId(event.target.value)} value={selected.id}>
           {series.map(({ id, measure }) => {
             const method = regionalEvolutionMethodLabels[measure.protocol.split(":").at(-1) ?? ""];
-            const label = [measure.label, measure.side === "right" ? "derecha" : "izquierda", measure.unit, method, measure.context?.position, measure.context?.instrument]
+            const label = [measure.label, getFunctionalAssessmentSideLabel(measure.side), measure.unit, method, measure.context?.position, measure.context?.instrument]
               .filter(Boolean).join(" · ");
             return <option key={id} value={id}>{label}</option>;
           })}
@@ -10800,6 +10808,19 @@ function FunctionalAssessmentEvolution({ history }: { history: FunctionalAssessm
       </dl>
       <AssessmentEvolutionChart compact entries={entries} unit={measure.unit} />
     </section>
+  );
+}
+
+function LumbarHistoryDescription({ assessment }: { assessment: LumbarAssessment }) {
+  const rows = describeLumbarAssessment(assessment);
+  if (!rows.length) return null;
+  return (
+    <details className="mt-2">
+      <summary className="cursor-pointer text-[11px] font-semibold text-ink/70">Movilidad y tareas observadas</summary>
+      <ul className="mt-1 grid gap-1 break-words text-xs text-ink/65">
+        {rows.map(({ id, label, details }) => <li key={id}><strong>{label}</strong> · {details}</li>)}
+      </ul>
+    </details>
   );
 }
 
@@ -10827,6 +10848,7 @@ function FunctionalAssessmentHistoryCard({
   const [startDraft, setStartDraft] = useState(reassessmentDate);
   const [endDraft, setEndDraft] = useState(reassessmentEndDate);
   const latest = history[0] ?? null;
+  const latestLumbar = latest && region === "lumbar" ? describeLumbarAssessment(latest.assessment as LumbarAssessment)[0] : undefined;
   const reassessmentState = getAssessmentReassessmentState(reassessmentDate, reassessmentEndDate);
   const invalidRange = Boolean(endDraft) && (!startDraft || endDraft < startDraft);
   const scheduleChanged = startDraft !== reassessmentDate || endDraft !== reassessmentEndDate;
@@ -10851,6 +10873,10 @@ function FunctionalAssessmentHistoryCard({
         </div>
         <button className="rounded-md border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-moss disabled:opacity-45" disabled={disabled} onClick={onNew} type="button">+ Nueva</button>
       </div>
+      {latestLumbar ? <p className="mt-2 break-words text-xs text-ink/70"><strong>{latestLumbar.label}</strong> · {latestLumbar.details}</p> : null}
+      {region === "lumbar" && reassessmentDate ? (
+        <p className="mt-2 text-xs text-ink/65">Próxima reevaluación · {formatAssessmentReassessmentPeriod(reassessmentDate, reassessmentEndDate, formatDisplayDate)}</p>
+      ) : null}
 
       {latest ? (
         <details className="mt-3 rounded-md border border-line bg-white">
@@ -10866,13 +10892,14 @@ function FunctionalAssessmentHistoryCard({
                   <p className="text-xs font-semibold text-ink">{formatDisplayDate(item.date)}</p>
                   <button className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/60" onClick={() => onOpen(item.assessment)} type="button">Ver valoración</button>
                 </div>
+                {region === "lumbar" ? <LumbarHistoryDescription assessment={item.assessment as LumbarAssessment} /> : null}
                 {item.changes.length > 0 ? (
                   <details className="mt-2">
                     <summary className="cursor-pointer text-[11px] font-semibold text-moss">{item.changes.length} cambios frente a la última medida compatible</summary>
                     <div className="mt-1.5 grid gap-1 text-[11px] text-ink/55">
                       {item.changes.map((change) => (
                         <p key={`${change.protocol}-${change.key}`}>
-                          {change.label} · {change.side === "right" ? "derecha" : "izquierda"}: {change.previousValue} → {change.value} {change.unit} ({change.delta > 0 ? "+" : ""}{change.delta}) · {formatDisplayDate(change.previousDate)}
+                          {[change.label, getFunctionalAssessmentSideLabel(change.side)].filter(Boolean).join(" · ")}: {change.previousValue} → {change.value} {change.unit} ({change.delta > 0 ? "+" : ""}{change.delta}) · {formatDisplayDate(change.previousDate)}
                         </p>
                       ))}
                     </div>
@@ -10926,6 +10953,8 @@ function AssessmentsView({
   const [selectedKneeAssessment, setSelectedKneeAssessment] = useState<KneeAssessment | null>(null);
   const [showHipAssessment, setShowHipAssessment] = useState(false);
   const [selectedHipAssessment, setSelectedHipAssessment] = useState<HipAssessment | null>(null);
+  const [showLumbarAssessment, setShowLumbarAssessment] = useState(false);
+  const [selectedLumbarAssessment, setSelectedLumbarAssessment] = useState<LumbarAssessment | null>(null);
   const [assessmentDraft, setAssessmentDraft] = useState(emptyAssessmentDraft);
   const [assessmentFlowCategory, setAssessmentFlowCategory] = useState<AssessmentCatalogCategoryId | null>(null);
   const [assessmentFlowStep, setAssessmentFlowStep] = useState<"category" | "tests" | "manual" | "structured" | "loadVelocity">("category");
@@ -10951,7 +10980,8 @@ function AssessmentsView({
     ...assessments,
     ...(client.ankleAssessments ?? []).map((result) => ({ ...result, name: "Tobillo" })),
     ...(client.kneeAssessments ?? []).map((result) => ({ ...result, name: "Rodilla" })),
-    ...(client.hipAssessments ?? []).map((result) => ({ ...result, name: "Cadera" }))
+    ...(client.hipAssessments ?? []).map((result) => ({ ...result, name: "Cadera" })),
+    ...(client.lumbarAssessments ?? []).map((result) => ({ ...result, name: "Lumbar" }))
   ].filter((result) => result.scheduledAssessmentId === scheduledContext.id) : [];
   const requiresMeasuredResult = Boolean(recordingSchedule ||
     (editingAssessmentIndex !== null && assessments[editingAssessmentIndex]?.scheduledAssessmentId));
@@ -10980,6 +11010,8 @@ function AssessmentsView({
     setShowKneeAssessment(false);
     setSelectedHipAssessment(null);
     setShowHipAssessment(false);
+    setSelectedLumbarAssessment(null);
+    setShowLumbarAssessment(false);
   }, [client?.id]);
 
   useEffect(() => {
@@ -10996,7 +11028,7 @@ function AssessmentsView({
   }, [onConsumeKneeRequest, openKneeOnLoad]);
 
   useEffect(() => {
-    if (!showNewAssessmentForm && !selectedEvolutionGroup) return;
+    if (!showNewAssessmentForm && !selectedEvolutionGroup && !showLumbarAssessment) return;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -11004,6 +11036,11 @@ function AssessmentsView({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         if (showNewAssessmentForm) resetAssessmentForm();
+        if (showLumbarAssessment) {
+          setShowLumbarAssessment(false);
+          setSelectedLumbarAssessment(null);
+          setRecordingScheduledId(null);
+        }
         setSelectedEvolutionKey(null);
       }
     };
@@ -11014,7 +11051,7 @@ function AssessmentsView({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [showNewAssessmentForm, selectedEvolutionGroup]);
+  }, [showNewAssessmentForm, selectedEvolutionGroup, showLumbarAssessment]);
 
   const updateAssessmentDraft = (field: keyof typeof assessmentDraft, value: string) => {
     setAssessmentDraft((currentDraft) => ({ ...currentDraft, [field]: value }));
@@ -11032,7 +11069,24 @@ function AssessmentsView({
     setShowNewAssessmentForm(false);
   };
 
+  function openLumbarAssessment(scheduledId: string | null = null) {
+    resetAssessmentForm();
+    setRecordingScheduledId(scheduledId);
+    setSelectedLumbarAssessment(null);
+    setShowLumbarAssessment(true);
+  }
+
+  function closeLumbarAssessment() {
+    setShowLumbarAssessment(false);
+    setSelectedLumbarAssessment(null);
+    setRecordingScheduledId(null);
+  }
+
   const openNewAssessmentForm = (schedule?: ScheduledAssessment) => {
+    if (schedule && isLumbarOnlySchedule(schedule)) {
+      openLumbarAssessment(schedule.id);
+      return;
+    }
     setRecordingScheduledId(schedule?.id ?? null);
     setAssessmentDraft(schedule ? { ...emptyAssessmentDraft, date: getLocalAssessmentDate() } : emptyAssessmentDraft);
     const category = schedule?.testIds?.length ? null : schedule?.categoryId ?? null;
@@ -11071,6 +11125,11 @@ function AssessmentsView({
       setRecordingScheduledId(scheduledId);
       setSelectedHipAssessment(null);
       setShowHipAssessment(true);
+      return;
+    }
+
+    if (test.mode === "lumbar") {
+      openLumbarAssessment(scheduledId);
       return;
     }
 
@@ -11463,6 +11522,7 @@ function AssessmentsView({
     return () => window.clearTimeout(timeoutId);
   }, [client?.id, focusRequest]);
   const hipHistory = getFunctionalAssessmentHistory("hip", client?.hipAssessments ?? []);
+  const lumbarHistory = getFunctionalAssessmentHistory("lumbar", client?.lumbarAssessments ?? []);
   const functionalAssessmentItems = [
     {
       history: hipHistory,
@@ -11481,6 +11541,12 @@ function AssessmentsView({
       onNew: () => { setSelectedAnkleAssessment(null); setShowAnkleAssessment(true); },
       onOpen: (assessment: FunctionalAssessmentRecord) => { setSelectedAnkleAssessment(assessment as AnkleAssessment); setShowAnkleAssessment(true); },
       region: "ankle" as const
+    },
+    {
+      history: lumbarHistory,
+      onNew: () => openLumbarAssessment(),
+      onOpen: (assessment: FunctionalAssessmentRecord) => { setSelectedLumbarAssessment(assessment as LumbarAssessment); setShowLumbarAssessment(true); },
+      region: "lumbar" as const
     }
   ];
 
@@ -11562,7 +11628,7 @@ function AssessmentsView({
           <h3 className="font-semibold text-ink">Valoración funcional</h3>
           <p className="mt-1 text-sm text-ink/55">Accesos a los protocolos y su historial.</p>
         </div>
-        <div className="mt-3 grid gap-2 lg:grid-cols-3">
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 2xl:grid-cols-4">
           {functionalAssessmentItems.map((item) => (
             <FunctionalAssessmentHistoryCard
               disabled={!client}
@@ -12144,6 +12210,24 @@ function AssessmentsView({
           kneeAssessments={client.kneeAssessments ?? []}
           key={`${client.id}:${selectedHipAssessment?.id ?? "new"}`}
           evolution={selectedHipAssessment ? <FunctionalAssessmentEvolution history={hipHistory} /> : null}
+        />
+      ) : null}
+
+      {showLumbarAssessment && client && onUpdateClient ? (
+        <CoachLumbarAssessment
+          assessment={selectedLumbarAssessment ?? undefined}
+          clientName={client.name}
+          createId={createPlanningLocalId}
+          evolution={selectedLumbarAssessment ? <FunctionalAssessmentEvolution history={lumbarHistory} /> : null}
+          key={`${client.id}:${selectedLumbarAssessment?.id ?? "new"}`}
+          onClose={closeLumbarAssessment}
+          onSave={(assessment) => {
+            if (!canSaveLumbarAssessment(assessment)) return;
+            const linked = linkScheduledAssessmentResult(assessment, recordingScheduledId, plannedAssessments ?? [], hasLumbarAssessmentResult(assessment));
+            onUpdateClient({ ...client, lumbarAssessments: [linked, ...(client.lumbarAssessments ?? [])] });
+            closeLumbarAssessment();
+          }}
+          scheduled={Boolean(recordingSchedule)}
         />
       ) : null}
 
