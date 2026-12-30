@@ -10,7 +10,7 @@ export type AssessmentCatalogTest = {
   id: string;
   label: string;
   metrics?: AssessmentMetricDefinition[];
-  mode: "manual" | "structured" | "load_velocity" | "ankle" | "knee" | "hip" | "lumbar";
+  mode: "manual" | "structured" | "load_velocity" | "ankle" | "knee" | "hip" | "lumbar" | "shoulder";
   summary?: {
     metricIds: string[];
     mode: "bilateral";
@@ -240,7 +240,8 @@ export const assessmentCatalog: AssessmentCatalogCategory[] = [
           { id: "ankle", label: "Tobillo", mode: "ankle" },
           { id: "knee", label: "Rodilla", mode: "knee" },
           { id: "hip", label: "Cadera", mode: "hip" },
-          { id: "lumbar", label: "Lumbar", mode: "lumbar" }
+          { id: "lumbar", label: "Lumbar", mode: "lumbar" },
+          { id: "shoulder", label: "Hombro y escápula", mode: "shoulder" }
         ]
       },
       { id: "general-functional-capacity", label: "Capacidad funcional general", tests: [] }

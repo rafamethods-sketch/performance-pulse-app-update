@@ -3,8 +3,13 @@ import type { HipAssessment, HipMeasureContext, HipRomMovement, HipStrengthPatte
 import type { KneeAssessment } from "./knee-assessment";
 import { getComparableLumbarMeasurement, lumbarInstruments, lumbarMovementIds, lumbarMovements, lumbarPositions, type LumbarAssessment } from "./lumbar-assessment";
 
-export type FunctionalAssessmentRegion = "ankle" | "knee" | "hip" | "lumbar";
-export type FunctionalAssessmentRecord = AnkleAssessment | KneeAssessment | HipAssessment | LumbarAssessment;
+import {
+  getComparableShoulderMeasurement, shoulderInstruments, shoulderMovementIds, shoulderMovements, shoulderPositions,
+  shoulderSideIds, type ShoulderAssessment
+} from "./shoulder-assessment";
+
+export type FunctionalAssessmentRegion = "ankle" | "knee" | "hip" | "lumbar" | "shoulder";
+export type FunctionalAssessmentRecord = AnkleAssessment | KneeAssessment | HipAssessment | LumbarAssessment | ShoulderAssessment;
 
 export type FunctionalAssessmentMeasure = {
   key: string;
@@ -41,7 +46,8 @@ export const functionalAssessmentRegionLabels: Record<FunctionalAssessmentRegion
   ankle: "Tobillo",
   knee: "Rodilla",
   hip: "Cadera",
-  lumbar: "Lumbar"
+  lumbar: "Lumbar",
+  shoulder: "Hombro y escápula"
 };
 
 export function getFunctionalAssessmentGroupKey(region: FunctionalAssessmentRegion) {
@@ -143,11 +149,31 @@ function getLumbarMeasures(assessment: LumbarAssessment): FunctionalAssessmentMe
   });
 }
 
+function getShoulderMeasures(assessment: ShoulderAssessment): FunctionalAssessmentMeasure[] {
+  return shoulderMovementIds.flatMap((id) => shoulderSideIds.flatMap((side) => {
+    const measurement = getComparableShoulderMeasurement(assessment.mobility[id]?.[side]);
+    if (!measurement) return [];
+    return [{
+      key: `${id}:${side}`,
+      label: shoulderMovements[id],
+      side,
+      protocol: `shoulder-v1:active:${id}:${measurement.position}:${measurement.method}`,
+      unit: "°",
+      value: measurement.degrees,
+      context: {
+        position: `${shoulderPositions[measurement.position]} · ${measurement.protocol}`,
+        instrument: shoulderInstruments[measurement.instrument]
+      }
+    }];
+  }));
+}
+
 export function getFunctionalAssessmentMeasures(region: FunctionalAssessmentRegion, assessment: FunctionalAssessmentRecord) {
   if (region === "ankle") return getAnkleMeasures(assessment as AnkleAssessment);
   if (region === "knee") return getKneeMeasures(assessment as KneeAssessment);
   if (region === "hip") return getHipMeasures(assessment as HipAssessment);
-  return getLumbarMeasures(assessment as LumbarAssessment);
+  if (region === "lumbar") return getLumbarMeasures(assessment as LumbarAssessment);
+  return getShoulderMeasures(assessment as ShoulderAssessment);
 }
 
 function normalize(value?: string) {

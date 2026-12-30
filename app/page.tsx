@@ -46,6 +46,7 @@ import { CoachAttentionCenter } from "@/components/coach/coach-attention-center"
 import { CoachAnkleAssessment } from "@/components/coach/coach-ankle-assessment";
 import { CoachHipAssessment } from "@/components/coach/coach-hip-assessment";
 import { CoachLumbarAssessment } from "@/components/coach/coach-lumbar-assessment";
+import { CoachShoulderAssessment } from "@/components/coach/coach-shoulder-assessment";
 import { CoachKneeAssessment } from "@/components/coach/coach-knee-assessment";
 import { CoachAnalyticsView } from "@/components/coach/coach-analytics-view";
 import { ClientDashboardView } from "@/components/coach/client-dashboard-view";
@@ -95,6 +96,7 @@ import { ankleStatusLabels, getAnkleDomainStatuses, type AnkleAssessment, type A
 import { getKneeDomainStatuses, kneeStatusLabels, type KneeAssessment, type KneeDomainStatus } from "@/lib/knee-assessment";
 import { getHipDomainStatuses, hipStatusLabels, type HipAssessment, type HipDomainStatus } from "@/lib/hip-assessment";
 import { canSaveLumbarAssessment, describeLumbarAssessment, hasLumbarAssessmentResult, isLumbarOnlySchedule, type LumbarAssessment } from "@/lib/lumbar-assessment";
+import { describeShoulderAssessment, isShoulderOnlySchedule, saveShoulderAssessment, shoulderMethods, type ShoulderAssessment } from "@/lib/shoulder-assessment";
 import {
   acwrRanges,
   calculateACWR,
@@ -1600,6 +1602,7 @@ type CoachClient = Omit<BaseCoachClient, "assessments" | "sessionRecords"> & {
   ankleAssessments?: Array<AnkleAssessment & ScheduledAssessmentResultLink>;
   hipAssessments?: Array<HipAssessment & ScheduledAssessmentResultLink>;
   lumbarAssessments?: Array<LumbarAssessment & ScheduledAssessmentResultLink>;
+  shoulderAssessments?: ShoulderAssessment[];
   kneeAssessments?: Array<KneeAssessment & ScheduledAssessmentResultLink>;
   availableEquipment?: string;
   business?: ClientBusinessData;
@@ -7458,7 +7461,8 @@ function PlanningView({
         ankleAssessments: client.ankleAssessments && removeDeletedScheduledAssessmentLinks(client.ankleAssessments, deletedIds),
         kneeAssessments: client.kneeAssessments && removeDeletedScheduledAssessmentLinks(client.kneeAssessments, deletedIds),
         hipAssessments: client.hipAssessments && removeDeletedScheduledAssessmentLinks(client.hipAssessments, deletedIds),
-        lumbarAssessments: client.lumbarAssessments && removeDeletedScheduledAssessmentLinks(client.lumbarAssessments, deletedIds)
+        lumbarAssessments: client.lumbarAssessments && removeDeletedScheduledAssessmentLinks(client.lumbarAssessments, deletedIds),
+        shoulderAssessments: client.shoulderAssessments && removeDeletedScheduledAssessmentLinks(client.shoulderAssessments, deletedIds)
       } : {}),
       ...preparePlanningGuideSave({
         ...client.planning,
@@ -10769,7 +10773,8 @@ const regionalEvolutionMethodLabels: Record<string, string> = {
   dynamometer: "Dinamometría",
   isometric: "Isométrico",
   load_repetitions: "Carga / repeticiones",
-  machine: "Máquina"
+  machine: "Máquina",
+  ...shoulderMethods
 };
 
 function getFunctionalAssessmentSideLabel(side?: "right" | "left") {
@@ -10811,12 +10816,17 @@ function FunctionalAssessmentEvolution({ history }: { history: FunctionalAssessm
   );
 }
 
-function LumbarHistoryDescription({ assessment }: { assessment: LumbarAssessment }) {
-  const rows = describeLumbarAssessment(assessment);
+function getRegionalAssessmentDescription(region: FunctionalAssessmentRegion, assessment: FunctionalAssessmentRecord) {
+  if (region === "lumbar") return describeLumbarAssessment(assessment as LumbarAssessment);
+  if (region === "shoulder") return describeShoulderAssessment(assessment as ShoulderAssessment);
+  return [];
+}
+
+function RegionalHistoryDescription({ rows }: { rows: ReturnType<typeof getRegionalAssessmentDescription> }) {
   if (!rows.length) return null;
   return (
     <details className="mt-2">
-      <summary className="cursor-pointer text-[11px] font-semibold text-ink/70">Movilidad y tareas observadas</summary>
+      <summary className="cursor-pointer text-[11px] font-semibold text-ink/70">Observaciones de la valoración</summary>
       <ul className="mt-1 grid gap-1 break-words text-xs text-ink/65">
         {rows.map(({ id, label, details }) => <li key={id}><strong>{label}</strong> · {details}</li>)}
       </ul>
@@ -10848,7 +10858,7 @@ function FunctionalAssessmentHistoryCard({
   const [startDraft, setStartDraft] = useState(reassessmentDate);
   const [endDraft, setEndDraft] = useState(reassessmentEndDate);
   const latest = history[0] ?? null;
-  const latestLumbar = latest && region === "lumbar" ? describeLumbarAssessment(latest.assessment as LumbarAssessment)[0] : undefined;
+  const latestDescription = latest ? getRegionalAssessmentDescription(region, latest.assessment)[0] : undefined;
   const reassessmentState = getAssessmentReassessmentState(reassessmentDate, reassessmentEndDate);
   const invalidRange = Boolean(endDraft) && (!startDraft || endDraft < startDraft);
   const scheduleChanged = startDraft !== reassessmentDate || endDraft !== reassessmentEndDate;
@@ -10873,8 +10883,8 @@ function FunctionalAssessmentHistoryCard({
         </div>
         <button className="rounded-md border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-moss disabled:opacity-45" disabled={disabled} onClick={onNew} type="button">+ Nueva</button>
       </div>
-      {latestLumbar ? <p className="mt-2 break-words text-xs text-ink/70"><strong>{latestLumbar.label}</strong> · {latestLumbar.details}</p> : null}
-      {region === "lumbar" && reassessmentDate ? (
+      {latestDescription ? <p className="mt-2 break-words text-xs text-ink/70"><strong>{latestDescription.label}</strong> · {latestDescription.details}</p> : null}
+      {(region === "lumbar" || region === "shoulder") && reassessmentDate ? (
         <p className="mt-2 text-xs text-ink/65">Próxima reevaluación · {formatAssessmentReassessmentPeriod(reassessmentDate, reassessmentEndDate, formatDisplayDate)}</p>
       ) : null}
 
@@ -10892,7 +10902,7 @@ function FunctionalAssessmentHistoryCard({
                   <p className="text-xs font-semibold text-ink">{formatDisplayDate(item.date)}</p>
                   <button className="rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-ink/60" onClick={() => onOpen(item.assessment)} type="button">Ver valoración</button>
                 </div>
-                {region === "lumbar" ? <LumbarHistoryDescription assessment={item.assessment as LumbarAssessment} /> : null}
+                <RegionalHistoryDescription rows={getRegionalAssessmentDescription(region, item.assessment)} />
                 {item.changes.length > 0 ? (
                   <details className="mt-2">
                     <summary className="cursor-pointer text-[11px] font-semibold text-moss">{item.changes.length} cambios frente a la última medida compatible</summary>
@@ -10928,6 +10938,10 @@ function FunctionalAssessmentHistoryCard({
     </article>
   );
 }
+type RegionalAssessmentEditor =
+  | { region: "lumbar"; assessment?: LumbarAssessment }
+  | { region: "shoulder"; assessment?: ShoulderAssessment };
+
 function AssessmentsView({
   client,
   focusRequest,
@@ -10953,8 +10967,7 @@ function AssessmentsView({
   const [selectedKneeAssessment, setSelectedKneeAssessment] = useState<KneeAssessment | null>(null);
   const [showHipAssessment, setShowHipAssessment] = useState(false);
   const [selectedHipAssessment, setSelectedHipAssessment] = useState<HipAssessment | null>(null);
-  const [showLumbarAssessment, setShowLumbarAssessment] = useState(false);
-  const [selectedLumbarAssessment, setSelectedLumbarAssessment] = useState<LumbarAssessment | null>(null);
+  const [regionalEditor, setRegionalEditor] = useState<RegionalAssessmentEditor | null>(null);
   const [assessmentDraft, setAssessmentDraft] = useState(emptyAssessmentDraft);
   const [assessmentFlowCategory, setAssessmentFlowCategory] = useState<AssessmentCatalogCategoryId | null>(null);
   const [assessmentFlowStep, setAssessmentFlowStep] = useState<"category" | "tests" | "manual" | "structured" | "loadVelocity">("category");
@@ -10976,12 +10989,14 @@ function AssessmentsView({
     const test = getAssessmentCatalogTest(id);
     return test ? [test] : [];
   });
+  const linkedShoulderAssessment = scheduledContext ? client?.shoulderAssessments?.find(({ scheduledAssessmentId }) => scheduledAssessmentId === scheduledContext.id) : undefined;
   const linkedResults = scheduledContext && client ? [
     ...assessments,
     ...(client.ankleAssessments ?? []).map((result) => ({ ...result, name: "Tobillo" })),
     ...(client.kneeAssessments ?? []).map((result) => ({ ...result, name: "Rodilla" })),
     ...(client.hipAssessments ?? []).map((result) => ({ ...result, name: "Cadera" })),
-    ...(client.lumbarAssessments ?? []).map((result) => ({ ...result, name: "Lumbar" }))
+    ...(client.lumbarAssessments ?? []).map((result) => ({ ...result, name: "Lumbar" })),
+    ...(client.shoulderAssessments ?? []).map((result) => ({ ...result, name: "Hombro y escápula" }))
   ].filter((result) => result.scheduledAssessmentId === scheduledContext.id) : [];
   const requiresMeasuredResult = Boolean(recordingSchedule ||
     (editingAssessmentIndex !== null && assessments[editingAssessmentIndex]?.scheduledAssessmentId));
@@ -11010,8 +11025,7 @@ function AssessmentsView({
     setShowKneeAssessment(false);
     setSelectedHipAssessment(null);
     setShowHipAssessment(false);
-    setSelectedLumbarAssessment(null);
-    setShowLumbarAssessment(false);
+    setRegionalEditor(null);
   }, [client?.id]);
 
   useEffect(() => {
@@ -11028,7 +11042,7 @@ function AssessmentsView({
   }, [onConsumeKneeRequest, openKneeOnLoad]);
 
   useEffect(() => {
-    if (!showNewAssessmentForm && !selectedEvolutionGroup && !showLumbarAssessment) return;
+    if (!showNewAssessmentForm && !selectedEvolutionGroup && !regionalEditor) return;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -11036,9 +11050,8 @@ function AssessmentsView({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         if (showNewAssessmentForm) resetAssessmentForm();
-        if (showLumbarAssessment) {
-          setShowLumbarAssessment(false);
-          setSelectedLumbarAssessment(null);
+        if (regionalEditor) {
+          setRegionalEditor(null);
           setRecordingScheduledId(null);
         }
         setSelectedEvolutionKey(null);
@@ -11051,7 +11064,7 @@ function AssessmentsView({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [showNewAssessmentForm, selectedEvolutionGroup, showLumbarAssessment]);
+  }, [showNewAssessmentForm, selectedEvolutionGroup, regionalEditor]);
 
   const updateAssessmentDraft = (field: keyof typeof assessmentDraft, value: string) => {
     setAssessmentDraft((currentDraft) => ({ ...currentDraft, [field]: value }));
@@ -11069,22 +11082,24 @@ function AssessmentsView({
     setShowNewAssessmentForm(false);
   };
 
-  function openLumbarAssessment(scheduledId: string | null = null) {
+  function openRegionalAssessment(editor: RegionalAssessmentEditor, scheduledId: string | null = null) {
     resetAssessmentForm();
     setRecordingScheduledId(scheduledId);
-    setSelectedLumbarAssessment(null);
-    setShowLumbarAssessment(true);
+    setRegionalEditor(editor);
   }
 
-  function closeLumbarAssessment() {
-    setShowLumbarAssessment(false);
-    setSelectedLumbarAssessment(null);
+  function closeRegionalAssessment() {
+    setRegionalEditor(null);
     setRecordingScheduledId(null);
   }
 
   const openNewAssessmentForm = (schedule?: ScheduledAssessment) => {
     if (schedule && isLumbarOnlySchedule(schedule)) {
-      openLumbarAssessment(schedule.id);
+      openRegionalAssessment({ region: "lumbar" }, schedule.id);
+      return;
+    }
+    if (schedule && isShoulderOnlySchedule(schedule)) {
+      openRegionalAssessment({ region: "shoulder" }, schedule.id);
       return;
     }
     setRecordingScheduledId(schedule?.id ?? null);
@@ -11128,8 +11143,8 @@ function AssessmentsView({
       return;
     }
 
-    if (test.mode === "lumbar") {
-      openLumbarAssessment(scheduledId);
+    if (test.mode === "lumbar" || test.mode === "shoulder") {
+      openRegionalAssessment({ region: test.mode }, scheduledId);
       return;
     }
 
@@ -11523,6 +11538,7 @@ function AssessmentsView({
   }, [client?.id, focusRequest]);
   const hipHistory = getFunctionalAssessmentHistory("hip", client?.hipAssessments ?? []);
   const lumbarHistory = getFunctionalAssessmentHistory("lumbar", client?.lumbarAssessments ?? []);
+  const shoulderHistory = getFunctionalAssessmentHistory("shoulder", client?.shoulderAssessments ?? []);
   const functionalAssessmentItems = [
     {
       history: hipHistory,
@@ -11544,9 +11560,15 @@ function AssessmentsView({
     },
     {
       history: lumbarHistory,
-      onNew: () => openLumbarAssessment(),
-      onOpen: (assessment: FunctionalAssessmentRecord) => { setSelectedLumbarAssessment(assessment as LumbarAssessment); setShowLumbarAssessment(true); },
+      onNew: () => openRegionalAssessment({ region: "lumbar" }),
+      onOpen: (assessment: FunctionalAssessmentRecord) => openRegionalAssessment({ region: "lumbar", assessment: assessment as LumbarAssessment }),
       region: "lumbar" as const
+    },
+    {
+      history: shoulderHistory,
+      onNew: () => openRegionalAssessment({ region: "shoulder" }),
+      onOpen: (assessment: FunctionalAssessmentRecord) => openRegionalAssessment({ region: "shoulder", assessment: assessment as ShoulderAssessment }),
+      region: "shoulder" as const
     }
   ];
 
@@ -11582,8 +11604,16 @@ function AssessmentsView({
           {getScheduledAssessmentScope(scheduledContext) ? <p className="text-xs text-ink/70">{getScheduledAssessmentScope(scheduledContext)}</p> : null}
           {scheduledContext.notes ? <p className="whitespace-pre-wrap text-xs text-ink/70">{scheduledContext.notes}</p> : null}
           {linkedResults.length ? <p className="text-xs text-ink/70">Resultados vinculados · {linkedResults.map((result) => `${result.name} (${result.date})`).join(" · ")}</p> : null}
-          <button type="button" className="w-fit rounded-md bg-ink px-3 py-1.5 text-sm font-semibold text-white"
-            onClick={() => openNewAssessmentForm(scheduledContext)}>Registrar valoración</button>
+          <div className="flex flex-wrap gap-2">
+            {linkedShoulderAssessment ? (
+              <button type="button" className="w-fit rounded-md border border-line bg-white px-3 py-1.5 text-sm font-semibold text-moss"
+                onClick={() => openRegionalAssessment({ region: "shoulder", assessment: linkedShoulderAssessment })}>Ver valoración de hombro</button>
+            ) : null}
+            {!linkedShoulderAssessment || !isShoulderOnlySchedule(scheduledContext) ? (
+              <button type="button" className="w-fit rounded-md bg-ink px-3 py-1.5 text-sm font-semibold text-white"
+                onClick={() => openNewAssessmentForm(scheduledContext)}>Registrar valoración</button>
+            ) : null}
+          </div>
         </section>
       ) : null}
 
@@ -11628,7 +11658,7 @@ function AssessmentsView({
           <h3 className="font-semibold text-ink">Valoración funcional</h3>
           <p className="mt-1 text-sm text-ink/55">Accesos a los protocolos y su historial.</p>
         </div>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 2xl:grid-cols-4">
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
           {functionalAssessmentItems.map((item) => (
             <FunctionalAssessmentHistoryCard
               disabled={!client}
@@ -12213,19 +12243,37 @@ function AssessmentsView({
         />
       ) : null}
 
-      {showLumbarAssessment && client && onUpdateClient ? (
+      {regionalEditor?.region === "lumbar" && client && onUpdateClient ? (
         <CoachLumbarAssessment
-          assessment={selectedLumbarAssessment ?? undefined}
+          assessment={regionalEditor.assessment}
           clientName={client.name}
           createId={createPlanningLocalId}
-          evolution={selectedLumbarAssessment ? <FunctionalAssessmentEvolution history={lumbarHistory} /> : null}
-          key={`${client.id}:${selectedLumbarAssessment?.id ?? "new"}`}
-          onClose={closeLumbarAssessment}
+          evolution={regionalEditor.assessment ? <FunctionalAssessmentEvolution history={lumbarHistory} /> : null}
+          key={`${client.id}:${regionalEditor.assessment?.id ?? "new"}`}
+          onClose={closeRegionalAssessment}
           onSave={(assessment) => {
             if (!canSaveLumbarAssessment(assessment)) return;
             const linked = linkScheduledAssessmentResult(assessment, recordingScheduledId, plannedAssessments ?? [], hasLumbarAssessmentResult(assessment));
             onUpdateClient({ ...client, lumbarAssessments: [linked, ...(client.lumbarAssessments ?? [])] });
-            closeLumbarAssessment();
+            closeRegionalAssessment();
+          }}
+          scheduled={Boolean(recordingSchedule)}
+        />
+      ) : null}
+
+      {regionalEditor?.region === "shoulder" && client && onUpdateClient ? (
+        <CoachShoulderAssessment
+          assessment={regionalEditor.assessment}
+          clientName={client.name}
+          createId={createPlanningLocalId}
+          evolution={regionalEditor.assessment ? <FunctionalAssessmentEvolution history={shoulderHistory} /> : null}
+          key={`${client.id}:${regionalEditor.assessment?.id ?? "new"}`}
+          onClose={closeRegionalAssessment}
+          onSave={(assessment) => {
+            const saved = saveShoulderAssessment(client.shoulderAssessments ?? [], assessment, recordingScheduledId, plannedAssessments ?? []);
+            if (!saved) return;
+            onUpdateClient({ ...client, shoulderAssessments: saved });
+            closeRegionalAssessment();
           }}
           scheduled={Boolean(recordingSchedule)}
         />

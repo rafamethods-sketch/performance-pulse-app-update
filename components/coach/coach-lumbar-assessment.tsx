@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { controlClass, FunctionalAssessmentDialog, labelClass, readNumber, SelectionChip, TextField } from "@/components/coach/functional-assessment-form";
 import {
   canSaveLumbarAssessment,
   getLumbarMovementLabel,
@@ -18,29 +18,7 @@ import {
   type LumbarTaskResult,
   type LumbarTolerance
 } from "@/lib/lumbar-assessment";
-import { formatScheduledAssessmentDate, getLocalAssessmentDate } from "@/lib/scheduled-assessments";
-
-const controlClass = "h-9 w-full min-w-0 rounded-md border border-line bg-white px-2 text-sm font-normal text-ink";
-const labelClass = "grid min-w-0 gap-1 text-xs font-semibold text-ink/70";
-
-function readNumber(value: string) {
-  const number = Number(value);
-  return value.trim() && Number.isFinite(number) && number >= 0 ? number : undefined;
-}
-
-function TextField({ label, value, onChange, readOnly }: {
-  label: string;
-  value?: string;
-  onChange: (value: string) => void;
-  readOnly: boolean;
-}) {
-  if (readOnly && !value?.trim()) return null;
-  return (
-    <label className={labelClass}>{label}
-      <input className={controlClass} onChange={(event) => onChange(event.target.value)} readOnly={readOnly} value={value ?? ""} />
-    </label>
-  );
-}
+import { getLocalAssessmentDate } from "@/lib/scheduled-assessments";
 
 function ToleranceField({ value, onChange, readOnly }: {
   value?: LumbarTolerance;
@@ -159,14 +137,6 @@ function TaskFields({ custom, label, result, onChange, readOnly }: {
   );
 }
 
-function SelectionChip({ active, children, onClick }: { active: boolean; children: ReactNode; onClick: () => void }) {
-  return (
-    <button aria-pressed={active} className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${active ? "border-moss/35 bg-mint text-moss" : "border-line bg-white text-ink/65"}`} onClick={onClick} type="button">
-      {children}
-    </button>
-  );
-}
-
 export function CoachLumbarAssessment({ assessment, clientName, createId, evolution, onClose, onSave, scheduled = false }: {
   assessment?: LumbarAssessment;
   clientName: string;
@@ -185,72 +155,63 @@ export function CoachLumbarAssessment({ assessment, clientName, createId, evolut
   const selectedTasks = lumbarTaskIds.filter((id) => draft.tasks[id]);
 
   return (
-    <div aria-label="Valoración funcional lumbar" aria-modal="true" className="assessment-modal-overlay" role="dialog">
-      <section className="assessment-modal-panel max-h-[92vh] max-w-3xl overflow-y-auto">
-        <header className="assessment-modal-header sticky top-0 z-10 flex items-start justify-between gap-3 px-4 py-3 sm:px-5">
-          <div>
-            <h2 className="text-lg font-semibold text-ink">Lumbar · {clientName}</h2>
-            <p className="text-xs text-ink/60">{formatScheduledAssessmentDate(draft.date)}</p>
-          </div>
-          <button aria-label="Cerrar valoración lumbar" className="grid size-9 shrink-0 place-items-center rounded-md border border-line bg-white" onClick={onClose} type="button"><X size={18} /></button>
-        </header>
-        <div className="assessment-modal-body grid gap-4 px-4 py-4 sm:px-5">
-          {readOnly ? evolution : null}
-          {!readOnly || draft.alarmReported !== undefined ? (
-            <section className="grid gap-2 rounded-md border border-line bg-panel/25 p-2.5">
-              <label className={labelClass}>Síntomas de alarma comunicados
-                <select className={controlClass} disabled={readOnly} onChange={(event) => update({
-                  alarmReported: event.target.value === "" ? undefined : event.target.value === "yes"
-                })} value={draft.alarmReported === undefined ? "" : draft.alarmReported ? "yes" : "no"}>
-                  <option value="">Sin registrar</option><option value="no">No</option><option value="yes">Sí</option>
-                </select>
-              </label>
-              {draft.alarmReported ? <>
-                <p className="rounded-md border border-coral/25 bg-coral/10 p-2 text-xs font-semibold text-ink" role="status">
-                  Interrumpe las pruebas y solicita valoración sanitaria. Si hay cambios nuevos en el control de vejiga o intestino, o entumecimiento en la zona genital o anal, solicita atención urgente.
-                </p>
-                <TextField label="Observaciones sobre los síntomas" onChange={(alarmNotes) => update({ alarmNotes })} readOnly={readOnly} value={draft.alarmNotes} />
-              </> : null}
-            </section>
-          ) : null}
-          {!readOnly || selectedMovements.length ? (
-            <section className="grid gap-2" aria-label="Movilidad activa">
-              <h3 className="text-sm font-semibold text-ink">Movilidad activa</h3>
-              {!readOnly ? <div className="flex flex-wrap gap-1.5">
-                {lumbarMovementIds.map((id) => <SelectionChip active={Boolean(draft.movements[id])} key={id} onClick={() => update({
-                  movements: { ...draft.movements, [id]: draft.movements[id] ? undefined : {} }
-                })}>{getLumbarMovementLabel(id)}</SelectionChip>)}
-              </div> : null}
-              {selectedMovements.map((id) => <MovementFields key={id} label={getLumbarMovementLabel(id)} onChange={(result) => update({
-                movements: { ...draft.movements, [id]: result }
-              })} readOnly={readOnly} result={draft.movements[id]!} />)}
-            </section>
-          ) : null}
-          {!readOnly || selectedTasks.length ? (
-            <section className="grid gap-2" aria-label="Tareas funcionales">
-              <h3 className="text-sm font-semibold text-ink">Tareas funcionales</h3>
-              {!readOnly ? <div className="flex flex-wrap gap-1.5">
-                {lumbarTaskIds.map((id) => <SelectionChip active={Boolean(draft.tasks[id])} key={id} onClick={() => update({
-                  tasks: { ...draft.tasks, [id]: draft.tasks[id] ? undefined : {} }
-                })}>{lumbarTasks[id]}</SelectionChip>)}
-              </div> : null}
-              {selectedTasks.map((id) => <TaskFields custom={id === "other"} key={id} label={lumbarTasks[id]} onChange={(result) => update({
-                tasks: { ...draft.tasks, [id]: result }
-              })} readOnly={readOnly} result={draft.tasks[id]!} />)}
-            </section>
-          ) : null}
-          {!readOnly || draft.notes ? <label className={labelClass}>Observaciones
-            <textarea className="min-w-0 rounded-md border border-line bg-white p-2 text-sm font-normal text-ink" onChange={(event) => update({ notes: event.target.value })} readOnly={readOnly} rows={2} value={draft.notes ?? ""} />
-          </label> : null}
-          {scheduled && canSaveLumbarAssessment(draft) && !hasLumbarAssessmentResult(draft) ? (
-            <p className="text-xs text-ink/60">La valoración programada seguirá pendiente hasta registrar un resultado funcional.</p>
-          ) : null}
-          <div className="flex flex-wrap justify-end gap-2">
-            <button className="rounded-md border border-line bg-white px-3 py-2 text-sm font-semibold text-ink" onClick={onClose} type="button">Cerrar</button>
-            {!readOnly ? <button className="rounded-md bg-ink px-3 py-2 text-sm font-semibold text-white disabled:opacity-45" disabled={!canSaveLumbarAssessment(draft)} onClick={() => onSave(draft)} type="button">Guardar valoración</button> : null}
-          </div>
-        </div>
-      </section>
-    </div>
+    <FunctionalAssessmentDialog
+      canSave={canSaveLumbarAssessment(draft)}
+      date={draft.date}
+      label="Valoración funcional lumbar"
+      onClose={onClose}
+      onSave={() => onSave(draft)}
+      pending={scheduled && canSaveLumbarAssessment(draft) && !hasLumbarAssessmentResult(draft)}
+      readOnly={readOnly}
+      title={`Lumbar · ${clientName}`}
+    >
+      {readOnly ? evolution : null}
+      {!readOnly || draft.alarmReported !== undefined ? (
+        <section className="grid gap-2 rounded-md border border-line bg-panel/25 p-2.5">
+          <label className={labelClass}>Síntomas de alarma comunicados
+            <select className={controlClass} disabled={readOnly} onChange={(event) => update({
+              alarmReported: event.target.value === "" ? undefined : event.target.value === "yes"
+            })} value={draft.alarmReported === undefined ? "" : draft.alarmReported ? "yes" : "no"}>
+              <option value="">Sin registrar</option><option value="no">No</option><option value="yes">Sí</option>
+            </select>
+          </label>
+          {draft.alarmReported ? <>
+            <p className="rounded-md border border-coral/25 bg-coral/10 p-2 text-xs font-semibold text-ink" role="status">
+              Interrumpe las pruebas y solicita valoración sanitaria. Si hay cambios nuevos en el control de vejiga o intestino, o entumecimiento en la zona genital o anal, solicita atención urgente.
+            </p>
+            <TextField label="Observaciones sobre los síntomas" onChange={(alarmNotes) => update({ alarmNotes })} readOnly={readOnly} value={draft.alarmNotes} />
+          </> : null}
+        </section>
+      ) : null}
+      {!readOnly || selectedMovements.length ? (
+        <section className="grid gap-2" aria-label="Movilidad activa">
+          <h3 className="text-sm font-semibold text-ink">Movilidad activa</h3>
+          {!readOnly ? <div className="flex flex-wrap gap-1.5">
+            {lumbarMovementIds.map((id) => <SelectionChip active={Boolean(draft.movements[id])} key={id} onClick={() => update({
+              movements: { ...draft.movements, [id]: draft.movements[id] ? undefined : {} }
+            })}>{getLumbarMovementLabel(id)}</SelectionChip>)}
+          </div> : null}
+          {selectedMovements.map((id) => <MovementFields key={id} label={getLumbarMovementLabel(id)} onChange={(result) => update({
+            movements: { ...draft.movements, [id]: result }
+          })} readOnly={readOnly} result={draft.movements[id]!} />)}
+        </section>
+      ) : null}
+      {!readOnly || selectedTasks.length ? (
+        <section className="grid gap-2" aria-label="Tareas funcionales">
+          <h3 className="text-sm font-semibold text-ink">Tareas funcionales</h3>
+          {!readOnly ? <div className="flex flex-wrap gap-1.5">
+            {lumbarTaskIds.map((id) => <SelectionChip active={Boolean(draft.tasks[id])} key={id} onClick={() => update({
+              tasks: { ...draft.tasks, [id]: draft.tasks[id] ? undefined : {} }
+            })}>{lumbarTasks[id]}</SelectionChip>)}
+          </div> : null}
+          {selectedTasks.map((id) => <TaskFields custom={id === "other"} key={id} label={lumbarTasks[id]} onChange={(result) => update({
+            tasks: { ...draft.tasks, [id]: result }
+          })} readOnly={readOnly} result={draft.tasks[id]!} />)}
+        </section>
+      ) : null}
+      {!readOnly || draft.notes ? <label className={labelClass}>Observaciones
+        <textarea className="min-w-0 rounded-md border border-line bg-white p-2 text-sm font-normal text-ink" onChange={(event) => update({ notes: event.target.value })} readOnly={readOnly} rows={2} value={draft.notes ?? ""} />
+      </label> : null}
+    </FunctionalAssessmentDialog>
   );
 }
