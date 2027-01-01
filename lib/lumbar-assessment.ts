@@ -1,5 +1,15 @@
 import type { ScheduledAssessment } from "./scheduled-assessments";
 
+export const lumbarPainLocationLabels = {
+  left: "Zona lumbar izquierda",
+  center: "Zona lumbar central",
+  right: "Zona lumbar derecha"
+} as const;
+
+export type LumbarPainLocation = keyof typeof lumbarPainLocationLabels;
+
+export const lumbarPainLocationIds = Object.keys(lumbarPainLocationLabels) as LumbarPainLocation[];
+
 export const lumbarMovements = {
   flexion: { label: "Flexión de tronco" },
   extension: { label: "Extensión" },
@@ -69,6 +79,7 @@ export type LumbarTaskResult = {
 export type LumbarAssessment = {
   id: string;
   date: string;
+  painLocations?: LumbarPainLocation[];
   movements: Partial<Record<LumbarMovement, LumbarMovementResult>>;
   tasks: Partial<Record<LumbarTask, LumbarTaskResult>>;
   alarmReported?: boolean;
@@ -78,6 +89,11 @@ export type LumbarAssessment = {
 
 export const lumbarMovementIds = Object.keys(lumbarMovements) as LumbarMovement[];
 export const lumbarTaskIds = Object.keys(lumbarTasks) as LumbarTask[];
+
+export function updateLumbarPainLocations<T extends LumbarAssessment>(assessment: T, locations: readonly LumbarPainLocation[]): T {
+  const selection = lumbarPainLocationIds.filter((location) => locations.includes(location));
+  return { ...assessment, painLocations: selection.length ? selection : undefined };
+}
 
 export function getLumbarMovementLabel(id: LumbarMovement) {
   const movement = lumbarMovements[id];
@@ -108,7 +124,7 @@ export function hasLumbarAssessmentResult(assessment: LumbarAssessment) {
 
 export function canSaveLumbarAssessment(assessment: LumbarAssessment) {
   if (assessment.tasks.other && !assessment.tasks.other.name?.trim()) return false;
-  if (assessment.alarmReported || assessment.notes?.trim()) return true;
+  if (assessment.painLocations?.length || assessment.alarmReported || assessment.notes?.trim()) return true;
   return lumbarMovementIds.some((id) => {
     const result = assessment.movements[id];
     return typeof result?.performed === "boolean" || Boolean(result?.tolerance || result?.limitations?.trim() || result?.discomfort?.trim());
@@ -152,5 +168,10 @@ export function describeLumbarAssessment(assessment: LumbarAssessment) {
     ].filter(Boolean);
     return details.length ? [{ id, label: id === "other" ? result.name?.trim() || lumbarTasks.other : lumbarTasks[id], details: details.join(" · ") }] : [];
   });
-  return [...movements, ...tasks];
+  const locations = (assessment.painLocations ?? []).map((location) => lumbarPainLocationLabels[location]).filter(Boolean);
+  return [
+    ...movements,
+    ...tasks,
+    ...(locations.length ? [{ id: "pain-locations", label: "Localización", details: locations.join(" · ") }] : [])
+  ];
 }

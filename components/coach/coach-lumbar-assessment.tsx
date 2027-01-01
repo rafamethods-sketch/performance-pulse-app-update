@@ -2,19 +2,24 @@
 
 import { useState, type ReactNode } from "react";
 import { controlClass, FunctionalAssessmentDialog, labelClass, readNumber, SelectionChip, TextField } from "@/components/coach/functional-assessment-form";
+import { FunctionalPainMap } from "@/components/coach/functional-pain-map";
 import {
   canSaveLumbarAssessment,
   getLumbarMovementLabel,
   hasLumbarAssessmentResult,
   lumbarInstruments,
   lumbarMovementIds,
+  lumbarPainLocationIds,
+  lumbarPainLocationLabels,
   lumbarPositions,
   lumbarTaskIds,
   lumbarTasks,
   lumbarTolerance,
+  updateLumbarPainLocations,
   type LumbarAssessment,
   type LumbarMeasurement,
   type LumbarMovementResult,
+  type LumbarPainLocation,
   type LumbarTaskResult,
   type LumbarTolerance
 } from "@/lib/lumbar-assessment";
@@ -137,11 +142,59 @@ function TaskFields({ custom, label, result, onChange, readOnly }: {
   );
 }
 
-export function CoachLumbarAssessment({ assessment, clientName, createId, evolution, onClose, onSave, scheduled = false }: {
+type LumbarPainDiagram = {
+  posteriorImageSrc: string;
+  points: readonly {
+    location: LumbarPainLocation;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }[];
+};
+
+function LumbarPainLocations({ values, readOnly, diagram, onChange }: {
+  values: readonly LumbarPainLocation[];
+  readOnly: boolean;
+  diagram?: LumbarPainDiagram;
+  onChange: (locations: LumbarPainLocation[]) => void;
+}) {
+  const selectedLabels = values.map((location) => lumbarPainLocationLabels[location]);
+  return (
+    <>
+      {readOnly ? (
+        <p className="text-sm text-ink/70">{selectedLabels.length ? selectedLabels.join(" · ") : "Sin localización registrada"}</p>
+      ) : (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Zonas lumbares">
+          {lumbarPainLocationIds.map((location) => (
+            <SelectionChip active={values.includes(location)} key={location} onClick={() =>
+              onChange(values.includes(location) ? values.filter((value) => value !== location) : [...values, location])
+            }>{lumbarPainLocationLabels[location]}</SelectionChip>
+          ))}
+        </div>
+      )}
+      {diagram ? (
+        <FunctionalPainMap
+          disabled={readOnly}
+          imageAlt="Mapa orientativo lumbar"
+          onValuesChange={(labels) => onChange(lumbarPainLocationIds.filter((location) => labels.includes(lumbarPainLocationLabels[location])))}
+          points={diagram.points.map(({ location, ...position }) => ({
+            ...position, label: lumbarPainLocationLabels[location], view: "posterior"
+          }))}
+          posteriorImageSrc={diagram.posteriorImageSrc}
+          values={selectedLabels}
+        />
+      ) : null}
+    </>
+  );
+}
+
+export function CoachLumbarAssessment({ assessment, clientName, createId, evolution, locationDiagram, onClose, onSave, scheduled = false }: {
   assessment?: LumbarAssessment;
   clientName: string;
   createId: () => string;
   evolution?: ReactNode;
+  locationDiagram?: LumbarPainDiagram;
   onClose: () => void;
   onSave: (value: LumbarAssessment) => void;
   scheduled?: boolean;
@@ -149,23 +202,47 @@ export function CoachLumbarAssessment({ assessment, clientName, createId, evolut
   const [draft, setDraft] = useState<LumbarAssessment>(() => assessment ?? {
     id: createId(), date: getLocalAssessmentDate(), movements: {}, tasks: {}
   });
+  const [editingLocations, setEditingLocations] = useState(false);
   const readOnly = Boolean(assessment);
+  const locations = draft.painLocations ?? [];
+  const originalLocations = assessment?.painLocations ?? [];
+  const locationsChanged = locations.length !== originalLocations.length ||
+    locations.some((location) => !originalLocations.includes(location));
   const update = (patch: Partial<LumbarAssessment>) => setDraft((current) => ({ ...current, ...patch }));
   const selectedMovements = lumbarMovementIds.filter((id) => draft.movements[id]);
   const selectedTasks = lumbarTaskIds.filter((id) => draft.tasks[id]);
 
   return (
     <FunctionalAssessmentDialog
-      canSave={canSaveLumbarAssessment(draft)}
+      canSave={editingLocations ? locationsChanged : canSaveLumbarAssessment(draft)}
       date={draft.date}
       label="Valoración funcional lumbar"
       onClose={onClose}
       onSave={() => onSave(draft)}
       pending={scheduled && canSaveLumbarAssessment(draft) && !hasLumbarAssessmentResult(draft)}
-      readOnly={readOnly}
+      readOnly={readOnly && !editingLocations}
       title={`Lumbar · ${clientName}`}
     >
       {readOnly ? evolution : null}
+      <section className="grid gap-2 rounded-md border border-line bg-panel/25 p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-ink">Localización lumbar</h3>
+          {assessment ? editingLocations ? (
+            <button type="button" className="text-xs font-semibold text-ink/70" onClick={() => {
+              setDraft(assessment);
+              setEditingLocations(false);
+            }}>Cancelar edición</button>
+          ) : (
+            <button type="button" className="text-xs font-semibold text-moss" onClick={() => setEditingLocations(true)}>Editar localización</button>
+          ) : null}
+        </div>
+        <LumbarPainLocations
+          diagram={locationDiagram}
+          onChange={(selection) => setDraft((current) => updateLumbarPainLocations(current, selection))}
+          readOnly={readOnly && !editingLocations}
+          values={locations}
+        />
+      </section>
       {!readOnly || draft.alarmReported !== undefined ? (
         <section className="grid gap-2 rounded-md border border-line bg-panel/25 p-2.5">
           <label className={labelClass}>Síntomas de alarma comunicados

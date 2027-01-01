@@ -95,7 +95,7 @@ import {
 import { ankleStatusLabels, getAnkleDomainStatuses, type AnkleAssessment, type AnkleDomainStatus } from "@/lib/ankle-assessment";
 import { getKneeDomainStatuses, kneeStatusLabels, type KneeAssessment, type KneeDomainStatus } from "@/lib/knee-assessment";
 import { getHipDomainStatuses, hipStatusLabels, type HipAssessment, type HipDomainStatus } from "@/lib/hip-assessment";
-import { canSaveLumbarAssessment, describeLumbarAssessment, hasLumbarAssessmentResult, isLumbarOnlySchedule, type LumbarAssessment } from "@/lib/lumbar-assessment";
+import { canSaveLumbarAssessment, describeLumbarAssessment, hasLumbarAssessmentResult, isLumbarOnlySchedule, updateLumbarPainLocations, type LumbarAssessment } from "@/lib/lumbar-assessment";
 import { describeShoulderAssessment, isShoulderOnlySchedule, saveShoulderAssessment, shoulderMethods, type ShoulderAssessment } from "@/lib/shoulder-assessment";
 import {
   acwrRanges,
@@ -12252,9 +12252,20 @@ function AssessmentsView({
           key={`${client.id}:${regionalEditor.assessment?.id ?? "new"}`}
           onClose={closeRegionalAssessment}
           onSave={(assessment) => {
-            if (!canSaveLumbarAssessment(assessment)) return;
-            const linked = linkScheduledAssessmentResult(assessment, recordingScheduledId, plannedAssessments ?? [], hasLumbarAssessmentResult(assessment));
-            onUpdateClient({ ...client, lumbarAssessments: [linked, ...(client.lumbarAssessments ?? [])] });
+            const records = client.lumbarAssessments ?? [];
+            if (regionalEditor.assessment) {
+              if (assessment.id !== regionalEditor.assessment.id) return;
+              onUpdateClient({
+                ...client,
+                lumbarAssessments: records.map((record) => record.id === assessment.id
+                  ? updateLumbarPainLocations(record, assessment.painLocations ?? [])
+                  : record)
+              });
+            } else {
+              if (!canSaveLumbarAssessment(assessment)) return;
+              const linked = linkScheduledAssessmentResult(assessment, recordingScheduledId, plannedAssessments ?? [], hasLumbarAssessmentResult(assessment));
+              onUpdateClient({ ...client, lumbarAssessments: [linked, ...records] });
+            }
             closeRegionalAssessment();
           }}
           scheduled={Boolean(recordingSchedule)}

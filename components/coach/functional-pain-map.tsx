@@ -31,7 +31,8 @@ export function FunctionalPainMap({
 }) {
   const selectedValues = values ?? (value ? [value] : []);
   const externalValue = values?.[values.length - 1] ?? value;
-  const initialView = points.find((point) => point.label === externalValue)?.view ?? "front";
+  const defaultView = !frontImageSrc && !imageSrc && posteriorImageSrc ? "posterior" : "front";
+  const initialView = points.find((point) => point.label === externalValue)?.view ?? defaultView;
   const [selectedView, setSelectedView] = useState<PainMapView>(initialView);
   const hasViewSelector = Boolean(frontImageSrc && posteriorImageSrc);
   const selectedImageSrc = selectedView === "posterior"
